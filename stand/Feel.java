@@ -1,0 +1,8 @@
+package com.shumtugle.calasal;
+/** What the hand gets: how fast up to speed, how fast stopped, how much a move of the finger turns, how soon the camera is behind. */
+public final class Feel { public static void main(String[] a){ Place pl=new Place(); pl.build(); World w=new World(); w.screen(1096,2560); w.shore=pl; w.tale.pup=pl.pup; w.stand(-200f,-8.5f,1.5708f); float dt=1/60f; for(int i=0;i<30;i++)w.update(dt);
+ w.press(500,1800); StringBuilder s=new StringBuilder("speed each 0.25 s:"); for(int i=1;i<=180;i++){ w.update(dt); if(i%15==0) s.append(String.format(" %.1f",w.speed)); } System.out.println(s);
+ float y0=w.yaw; w.move(500+440,1800); System.out.printf("finger 40%% of the glass aside: turned %.0f deg at once; ",Math.toDegrees(w.yaw-y0)); int n=0; float target=w.yaw; while(Math.abs(Math.IEEEremainder(w.eyeYaw-target,2*Math.PI))>0.17&&n<200){ w.update(dt); n++; } System.out.printf("camera within 10 deg after %.2f s%n",n*dt);
+ w.stand(-200f,-8.5f,1.5708f); w.press(500,1800); for(int i=0;i<150;i++)w.update(dt); w.lift(); float x=w.x; n=0; while(w.speed>0.05f&&n<300){w.update(dt);n++;} System.out.printf("let go at a run: stands after %.2f s, %.1f m%n",n*dt,w.x-x);
+ w.press(500,1800); w.move(620,1800); y0=w.yaw; float px=w.x; for(int i=0;i<20;i++)w.update(dt); System.out.printf("standing, moved aside: gone %.2f m in 0.33 s%n",Math.abs(w.x-px)); w.lift(); for(int i=0;i<60;i++)w.update(dt); System.out.printf("and lifted: speed %.2f%n",w.speed);
+ w.press(500,1800); for(int i=0;i<120;i++)w.update(dt); w.move(500,1850); w.update(dt); w.move(502,1960); w.update(dt); float v=w.speed; for(int i=0;i<30;i++)w.update(dt); System.out.printf("flicked down at %.1f: %.1f half a second later, state %d%n",v,w.speed,w.feet.state); } }

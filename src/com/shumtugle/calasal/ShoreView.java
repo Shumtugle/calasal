@@ -217,7 +217,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         } else if (what == MotionEvent.ACTION_CANCEL || what == MotionEvent.ACTION_UP || what == MotionEvent.ACTION_POINTER_UP && id == finger) {
             finger = -1;
             queueEvent(new Runnable() {
-                public void run() { world.release(); }
+                public void run() { world.lift(); }
             });
         }
         return true;

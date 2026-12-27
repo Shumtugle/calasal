@@ -38,10 +38,10 @@ final class Operator {
         base += (w.y - base) * Math.min(1f, dt * (f.state == Foot.GROUND ? 9f : 14f));
         py = base + HEAD;
         boolean air = f.state == Foot.AIR, climbs = f.state == Foot.CLIMB, swims = f.state == Foot.SWIM;
-        heading += wrap(w.yaw - heading) * Math.min(1f, dt * (climbs ? 2f : 2.8f + 3f * f.spin));
+        heading += wrap(w.yaw - heading) * Math.min(1f, dt * (climbs ? 2f : 4.5f));
 
         // what this moment asks for
-        float wantFar = 5.05f + 0.22f * Math.max(0f, w.speed - 1.9f), wantRise = 0.17f, wantRound = 0f, wantLook = 1.75f, ahead = 4f;
+        float wantFar = 5.05f + 0.15f * Math.max(0f, w.speed - 1.9f), wantRise = 0.17f, wantRound = 0f, wantLook = 1.75f, ahead = 4f;
         if (air) {
             float high = Math.min(1f, f.above / 9f);
             wantFar = 6.4f + 1.6f * high;

@@ -114,6 +114,8 @@ public final class Stand {
                 world.tale.touch();
                 world.update(0.02f);
                 world.tale.touch();
+            } else if (c[0].equals("slide")) {
+                world.feet.slide();
             } else if (c[0].equals("jump")) {
                 world.jump();
             } else if (c[0].equals("ride")) {

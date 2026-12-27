@@ -541,7 +541,7 @@ final class Prologue {
                 lost = 0f;
             }
         }
-        float want = go ? Math.min(8.2f, 1.2f + (d - near) * 1.5f) : 0f;
+        float want = go ? Math.min(11.8f, 1.2f + (d - near) * 1.5f) : 0f;
         pace += (want - pace) * Math.min(1f, dt * 5f);
         p.run += (Math.min(1f, pace / 2.6f) - p.run) * Math.min(1f, dt * 8f);
         float to = (float) Math.atan2(dx, -dz), turn = (float) Math.IEEEremainder(to - p.yaw, 2 * Math.PI);

@@ -18,5 +18,5 @@ public final class Roam { public static void main(String[] a){ Place pl=new Plac
     float d=(float)Math.sqrt(Math.pow(w.eyeX-w.x,2)+Math.pow(w.eyeZ-w.z,2)+Math.pow(w.eyeY-w.y-1.9,2)); if(d<1.6)near++;
     if(!f0){ double m=Math.sqrt(Math.pow(w.eyeX-ex,2)+Math.pow(w.eyeY-ey,2)+Math.pow(w.eyeZ-ez,2)); if(m>0.9){jumpcut++; if(shown++<30)System.out.printf("cut %.2f st %d at %.1f %.1f %.1f eye %.1f %.1f %.1f was %.1f %.1f %.1f since %.2f%n",m,w.feet.state,w.x,w.y,w.z,w.eyeX,w.eyeY,w.eyeZ,ex,ey,ez,w.feet.since);} }
     f0=false; ex=w.eyeX;ey=w.eyeY;ez=w.eyeZ; }
-   if(i%900==899){checks++; if(Math.hypot(w.x-lx,w.z-lz)+Math.abs(w.y-ly)<0.7)stuck++; lx=w.x;lz=w.z;ly=w.y;} } }
+   if(i%900==899){checks++; if(Math.hypot(w.x-lx,w.z-lz)+Math.abs(w.y-ly)<0.7){stuck++; System.out.printf("stuck %d st %d at %.1f %.1f %.1f yaw %.2f v %.1f%n",life,w.feet.state,w.x,w.y,w.z,w.yaw,w.speed);} lx=w.x;lz=w.z;ly=w.y;} } }
  System.out.printf("%.1f h: below %d inwall %d; eye in something %d, brum hidden %d (%.2f%%), nearer than 1.6 m %.2f%%, cuts %d; ground %d air %d swim %d climb %d; highest %.1f; stuck %d/%d; mounts %d refused %d%n",n/216000.,below,inwall,eyein,blind,100.*blind/n,100.*near/n,jumpcut,st[0],st[1],st[2],st[3],top,stuck,checks,rides,refuse); } }

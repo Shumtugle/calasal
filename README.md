@@ -9,9 +9,10 @@ the roofs; a water scooter by the pier's landing; and the prologue, a puppy gone
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
-- One finger does it. On foot: held, go; aside, turn; pulled down, stop; flicked up, or a second
-  finger's tap, jump, and again in the air for higher, and again to beat the arms. Ladders are
-  climbed by walking into them. Riding: held, gas; aside, steer; pulled down, brake, then back.
+- One finger does it. On foot: held, a run; moved aside, a turn by just as much; let go, a stop;
+  flicked up, or a second finger's tap, a jump, and again in the air for higher, and again to beat
+  the arms; flicked down, a slide. Ladders are climbed by running into them. On the water: held,
+  gas; aside, steer; pulled down, brake, then back.
 - Buttons, from the right: all stands still; the compass, which, touched, tells the place in meters
   (X along the shore, Z inland, H up; the sea is to the south); and, close to the water scooter or
   on it, on or off. The first opens the room behind the brow, where a slate has the rest: go on,
@@ -31,6 +32,6 @@ the roofs; a water scooter by the pier's landing; and the prologue, a puppy gone
 `stand/run.sh <scene> <folder> [width height]` plays a scene on a computer with the phone's own
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
-prologue through by itself; `stand/Roam.java` roams the town on foot and watches the camera.
+prologue through by itself; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets.
 
 Zero-Clause BSD License, see `LICENSE`.

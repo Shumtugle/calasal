@@ -16,7 +16,10 @@ final class Hearts {
     private final Random rnd = new Random(77);
     private float toPour, owed, drift, shown;
     private long total;
-    /** What is drawn: across (-1 to 1 of the column), how high of its way (0 to 1), how large, how much shows. */
+    /** How many reds there are; each heart's own, and how much of what is behind it shows through. */
+    static final int REDS = 5;
+    private final float[] red = new float[MOST], thin = new float[MOST];
+    /** What is drawn: across (-1 to 1 of the column), how high of its way (0 to 1), how large; its red and, after the point, how much it covers. */
     final float[] out = new float[MOST * 4];
     int count;
 
@@ -52,7 +55,11 @@ final class Hearts {
             side[n] = rnd.nextFloat() * 1.3f - 0.65f;
             sway[n] = 0.10f + 0.20f * rnd.nextFloat();
             phase[n] = 6.28f * rnd.nextFloat();
-            size[n] = 0.78f + 0.44f * rnd.nextFloat();
+            // a few large, more of them small; some whole, some hardly there
+            float k = rnd.nextFloat();
+            size[n] = 0.55f + 0.85f * k * k;
+            red[n] = rnd.nextInt(REDS);
+            thin[n] = rnd.nextFloat() < 0.4f ? 0.95f : 0.30f + 0.50f * rnd.nextFloat();
             n++;
         }
         count = 0;
@@ -60,7 +67,7 @@ final class Hearts {
             age[i] += dt;
             if (age[i] >= life[i]) {
                 n--;
-                age[i] = age[n]; life[i] = life[n]; side[i] = side[n]; sway[i] = sway[n]; phase[i] = phase[n]; size[i] = size[n];
+                age[i] = age[n]; life[i] = life[n]; side[i] = side[n]; sway[i] = sway[n]; phase[i] = phase[n]; size[i] = size[n]; red[i] = red[n]; thin[i] = thin[n];
                 i--;
                 continue;
             }
@@ -69,8 +76,9 @@ final class Hearts {
             // quick at first, slower as it rises
             out[o] = side[i] + sway[i] * M4.sin(phase[i] + age[i] * 3.1f);
             out[o + 1] = 1.25f * t - 0.25f * t * t;
-            out[o + 2] = size[i] * Math.min(1f, age[i] / 0.14f) * (1f + 0.18f * Math.max(0f, 1f - Math.abs(age[i] - 0.16f) / 0.10f));
-            out[o + 3] = Math.min(1f, age[i] / 0.08f) * (float) Math.pow(1f - t, 0.75f);
+            // smaller as it goes up
+            out[o + 2] = size[i] * Math.min(1f, age[i] / 0.14f) * (1.12f - 0.40f * t);
+            out[o + 3] = red[i] + 0.98f * thin[i] * Math.min(1f, age[i] / 0.08f) * (float) Math.pow(1f - t, 0.6f);
         }
         shown += (total - shown) * Math.min(1f, 3.2f * dt);
         if (Math.abs(total - shown) < 1f) shown = total;

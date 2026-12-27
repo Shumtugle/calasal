@@ -1,30 +1,40 @@
 package com.shumtugle.calasal;
 
 /**
- * The brum on foot. The finger held: a walk, then a jog, then, straight on, a run; moved aside, a
- * turn; pulled down, a stop. A flick up, or a tap of a second finger: a jump; again in the air, a
- * higher one; again, a beat of the arms. High over what is below, the arms go out and the fall
- * becomes a glide. A ladder is climbed by walking into it; deep water is swum.
+ * The brum on foot. The finger held: off at a run, picking up; let go, a stop in a step or two.
+ * Moved aside, the brum turns by just as much as the finger moved, at once: the hand has the way,
+ * not a wheel. Standing, a move aside turns it where it stands. A flick up, or a tap of a second
+ * finger: a jump; again in the air, a higher one; again, a beat of the arms. A flick down at a run:
+ * a slide. High over what is below, the arms go out and the fall becomes a glide. A ladder is
+ * climbed by running into it; deep water is swum.
  */
 final class Foot {
     static final int GROUND = 0, AIR = 1, SWIM = 2, CLIMB = 3;
     static final float GRAVITY = 22f, JUMP = 8.6f, LEAP = 12.8f, SINK = 2.1f, BEAT = 7.5f, GLIDE_ABOVE = 4f, STEP = 0.42f, TALL = 2.4f;
+    /** How fast a run is, how it picks up (a share of what is wanting, a second), how it stops (m/s a second). */
+    static final float RUN = 11.5f, PICK_UP = 1.1f, BRAKE = 12f;
+    // the finger, in parts of the hand's reach on the glass: how far it goes for a quarter turn; how still is still
+    private static final float QUARTER = 1.18f, STILL = 0.086f;
+    // standing, the finger down: held still so long, off; moved aside first, a turn on the spot, and only
+    // held on so long off; let go, on for so long yet, so that the thumb may be set down again
+    private static final float STILL_GO = 0.15f, TURN_GO = 0.45f, GRACE = 0.3f, SLIDE_LONG = 0.9f;
     private static final int BEATS = 4;
-    private static final float WALK = 1.9f, JOG = 4.9f, RUN = 7.6f, GLIDE = 8.2f, SWIM_TOP = 3f, CLIMB_UP = 3.2f, LATE = 0.2f, DEEP = 1.35f, LOW = 0.36f;
+    private static final float SWIM_TOP = 3.4f, WADE = 2.6f, CLIMB_UP = 3.2f, LATE = 0.2f, DEEP = 1.35f, LOW = 0.36f;
 
     private final World w;
     int state;
     /** How long in this state; how high over what is below; how hard the last landing was, fading. */
     float since, above, landed;
     boolean gliding;
-    private float vy, stepT, jog, sprint, held, jumpFrom, offEdge = 9f, beatAt = 9f, strokes, pulls, landT = 9f;
+    private float vy, stepT, jog, sprint, jumpFrom, offEdge = 9f, beatAt = 9f, strokes, pulls, landT = 9f;
     private boolean boosted;
     private int beats;
     private float[] ladder;
-    // turning where the brum stands: the finger went aside before setting off
-    boolean standing, turning;
-    float downFor, stillFor, wasAt, spin;
-    private float aside;
+    // the finger down and the brum still standing: for how long, how far aside it went; how long since it was let go
+    private boolean standing;
+    private float downFor, aside, upFor = 9f, wasYaw, slides = 9f;
+    /** How fast it turns where it stands, 0 to 1. */
+    float spin;
     private float freeX, freeZ;
     private final float[] at = new float[5];
 
@@ -32,7 +42,9 @@ final class Foot {
 
     /** Set down here, still. */
     void place() {
-        vy = jog = sprint = held = spin = aside = landed = 0f;
+        vy = jog = sprint = spin = landed = 0f;
+        slides = upFor = 9f;
+        wasYaw = w.yaw;
         gliding = boosted = false;
         beats = 0;
         ladder = null;
@@ -53,6 +65,27 @@ final class Foot {
         if (s == AIR) from = Solid.roofAt(w.x, w.z, w.y);
         state = s;
         since = 0f;
+    }
+
+    /** The finger comes down. */
+    void press() {
+        downFor = aside = 0f;
+        standing = state == GROUND && w.speed < 1f;
+    }
+
+    /** The finger moves aside by so much: the brum turns by as much, there and then. */
+    void turn(float by) {
+        if (state == CLIMB) return;
+        w.yaw += by / QUARTER * 1.5708f;
+        aside += Math.abs(by);
+    }
+
+    /** The finger lifted. */
+    void lift() { upFor = standing ? 9f : 0f; }
+
+    /** Down on one side at a run, and on a little way so. */
+    void slide() {
+        if (state == GROUND && w.speed > 3f && slides > SLIDE_LONG) slides = 0f;
     }
 
     /** Up; in the air, on up; that spent, a beat of the arms. */
@@ -110,59 +143,32 @@ final class Foot {
         beatAt += dt;
         landT += dt;
         landed *= (float) Math.exp(-dt * 5f);
-        float want = 0f, go = 0f, turned = 0f;
+        upFor += dt;
+        slides += dt;
         if (w.down) {
             downFor += dt;
-            float moved = w.atX - wasAt;
-            wasAt = w.atX;
-            stillFor = Math.abs(moved) > w.unit * 0.004f ? 0f : stillFor + dt;
-            if (standing && state == GROUND) {
-                // the finger down, the brum still standing: held a moment, off it goes; moved aside first,
-                // a turn on the spot, with the finger, and off only once it has rested a while
-                if (Math.abs(w.atX - w.downX) > w.unit * 0.06f) turning = true;
-                if (turning) turned = moved / w.unit * 1.85f;
-                if (turning ? stillFor > 0.45f && downFor > 0.45f : downFor > 0.16f) {
-                    standing = turning = false;
-                    w.downX = w.atX;
-                    w.downY = w.atY;
-                }
-            } else {
-                standing = turning = false;
-                float s = (w.atX - w.downX) / w.unit;
-                want = Math.signum(s) * Math.min(1f, (float) Math.pow(Math.abs(s), 1.25));
-                go = w.atY - w.downY < 0.35f * w.unit ? 1f : -1f;
-            }
-        } else {
-            standing = turning = false;
+            if (state != GROUND || downFor > (aside < STILL ? STILL_GO : TURN_GO)) standing = false;
         }
-        aside += turned;
-        // a heavy one: round after the finger, not with it
-        float turn = aside * Math.min(1f, dt * 11f);
-        aside -= turn;
-        w.yaw += turn;
-        spin += (Math.min(1f, Math.abs(turn / dt) / 1.6f) - spin) * Math.min(1f, dt * 9f);
-        stepT += Math.abs(turn) * 0.62f;
-        w.steer += (want - w.steer) * Math.min(1f, dt * 7f);
+        boolean runs = w.down ? !standing : upFor < GRACE;
+        float turned = Math.abs(wrap(w.yaw - wasYaw));
+        wasYaw = w.yaw;
+        spin += (Math.min(1f, turned / dt / 2.2f) - spin) * Math.min(1f, dt * 9f);
+        if (w.speed < 0.5f) stepT += turned * 0.62f;
+        w.steer = 0f;
         w.afloat = 0f;
         w.splash *= (float) Math.exp(-dt * 3f);
         w.wetGlass *= (float) Math.exp(-dt * 0.45f);
         w.rev = 0f;
         w.pitch = w.roll = 0f;
 
-        if (state == CLIMB) { climb(dt, go); return; }
+        if (state == CLIMB) { climb(dt, !w.down ? 0f : w.atY - w.downY < 0.35f * w.unit ? 1f : -1f); return; }
 
-        // the pace
-        float top;
-        if (state == SWIM) top = go > 0f ? SWIM_TOP : 0f;
-        else if (state == AIR) top = go > 0f ? (gliding ? GLIDE : Math.max(JOG, w.speed)) : go < 0f ? 1.2f : w.speed;
-        else {
-            held = go > 0f ? held + dt : 0f;
-            if (Math.abs(w.steer) > 0.45f && held > 3.6f) held = 3.6f;
-            top = go <= 0f ? 0f : held < 1.3f ? WALK : held < 4.2f ? JOG : RUN;
-        }
-        float rate = state == AIR ? (gliding ? 1.6f : top < w.speed ? 1.6f : 2.4f) : state == SWIM ? 1.8f : top > w.speed ? 2.2f : 6f;
-        w.speed += (top - w.speed) * Math.min(1f, dt * rate);
-        w.yaw += w.steer * dt * (state == AIR ? 1.5f : state == SWIM ? 1.6f : w.speed > 0.3f ? 1.7f : 2.4f);
+        // the pace; in the air it is kept
+        if (slides < SLIDE_LONG && state == GROUND) w.speed = Math.max(w.speed - 3f * dt, 2f);
+        else if (runs) w.speed += (RUN - w.speed) * Math.min(1f, dt * PICK_UP);
+        else if (state != AIR) w.speed = Math.max(0f, w.speed - BRAKE * dt);
+        if (state == SWIM) w.speed = Math.min(w.speed, SWIM_TOP);
+        else if (state == GROUND && w.speed > WADE && w.water(w.x, w.z) - w.y > 0.5f) w.speed += (WADE - w.speed) * Math.min(1f, dt * 6f);
         w.vx = M4.sin(w.yaw) * w.speed;
         w.vz = -M4.cos(w.yaw) * w.speed;
         float px = w.x, pz = w.z;
@@ -197,7 +203,7 @@ final class Foot {
         }
         w.x = at[0];
         w.z = at[1];
-        if (at[4] > 0f && (state == GROUND || state == SWIM) && go > 0f) mount();
+        if (at[4] > 0f && (state == GROUND || state == SWIM) && runs) mount();
         if (state == CLIMB) return;
         float made = (float) Math.sqrt((w.x - px) * (w.x - px) + (w.z - pz) * (w.z - pz)) / Math.max(dt, 1e-4f);
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
@@ -291,7 +297,6 @@ final class Foot {
             w.x = l[0] + l[4] * 1.0f;
             w.y = Solid.floor(w.x, w.z, l[3] + 2f);
             w.speed = 1.2f;
-            held = 0f;
             ladder = null;
             down(GROUND);
         } else if (w.y < l[2]) {
@@ -301,6 +306,8 @@ final class Foot {
             down(GROUND);
         }
     }
+
+    private static float wrap(float a) { return (float) Math.IEEEremainder(a, 2 * Math.PI); }
 
     /** The figure as it is now. */
     void pose(Brum b) {
@@ -321,6 +328,15 @@ final class Foot {
             float wide = gliding ? Math.min(1f, Math.max(0f, 1f - vy / 3f)) * Math.min(1f, beatAt * 3f) : 0f;
             if (since < 0.16f) b.stand(w.x, w.y, w.z, w.yaw, w.speed > 1f ? run : idle, stepT * v.length(run), air, 0.3f + since * 1.4f, since / 0.16f);
             else b.stand(w.x, w.y, w.z, w.yaw, air, 0.3f + Math.min(beatAt, since) * 1.4f, out, 1.2f + 0.05f * M4.sin(w.time * 1.7f), wide);
+            return;
+        }
+        if (slides < SLIDE_LONG + 0.18f) {
+            int in = v.motion("slide_start"), on = v.motion("slide"), up = v.motion("slide_end");
+            float t = slides;
+            if (t < 0.12f) b.stand(w.x, w.y, w.z, w.yaw, v.motion("sprint"), stepT * v.length(v.motion("sprint")), in, t * 2.4f, t / 0.12f);
+            else if (t < 0.3f) b.stand(w.x, w.y, w.z, w.yaw, in, t * 2.4f, on, t, Math.max(0f, (t - 0.2f) * 10f));
+            else if (t < 0.7f) b.stand(w.x, w.y, w.z, w.yaw, on, t, up, 0f, Math.max(0f, (t - 0.6f) * 10f));
+            else b.stand(w.x, w.y, w.z, w.yaw, up, (t - 0.7f) * 2.2f, run, stepT * v.length(run), Math.max(0f, Math.min(1f, (t - SLIDE_LONG) / 0.18f)));
             return;
         }
         float m = Math.max(Math.min(1f, w.speed / 1.2f), 0.75f * spin), t = stepT;

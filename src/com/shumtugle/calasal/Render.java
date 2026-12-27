@@ -1238,7 +1238,7 @@ final class Render {
     /** The hearts of those who watch, up the right side; at their foot, how many there have been. */
     private void likes(float u) {
         Hearts h = w.hearts;
-        float foot = sh * (aspect < 1f ? 0.735f : 0.80f), tall = sh * (aspect < 1f ? 0.42f : 0.52f), x = sw - u * 1.45f, half = u * 0.36f;
+        float foot = sh * (aspect < 1f ? 0.735f : 0.80f), tall = sh * (aspect < 1f ? 0.42f : 0.52f), x = sw - u * 1.35f, half = u * 0.64f;
         if (h.count > 0) {
             pHeart.use().fours("uHearts", h.out).set("uColumn", x / sw * 2f - 1f, 1f - foot / sh * 2f, u * 0.75f / sw * 2f, tall / sh * 2f).set("uUnit", half / sw * 2f, half / sh * 2f);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, h.count);
@@ -1246,7 +1246,7 @@ final class Render {
         if (h.total() <= 0) return;
         // the sum: a heart, and the figures in threes to the left of it
         float y = foot + u * 0.85f, at = sw - u * 0.75f;
-        one[0] = 0f; one[1] = 0f; one[2] = 0.72f; one[3] = 0.95f;
+        one[0] = 0f; one[1] = 0f; one[2] = 0.42f; one[3] = 0.96f;
         pHeart.use().fours("uHearts", one).set("uColumn", at / sw * 2f - 1f, 1f - y / sh * 2f, 0f, 0f).set("uUnit", half / sw * 2f, half / sh * 2f);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 1);
         if (letters == null) return;

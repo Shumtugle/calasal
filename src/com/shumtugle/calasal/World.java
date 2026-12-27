@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.4";
+    static final String VERSION = "0.5";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
@@ -90,10 +90,7 @@ final class World {
         down = true;
         downX = atX = px;
         downY = atY = py;
-        feet.standing = foot && feet.state == Foot.GROUND && speed < 0.4f;
-        feet.turning = false;
-        feet.downFor = feet.stillFor = 0f;
-        feet.wasAt = px;
+        feet.press();
         flickX = px;
         flickY = py;
         flickAt = now;
@@ -103,13 +100,14 @@ final class World {
     /** Up off the ground; the machine does not. */
     void jump() { if (foot && tale.free()) feet.jump(); }
 
-    /** A flick: far enough up, quickly enough, more up than aside; one at a time. */
+    /** A flick: far enough up or down, quickly enough, more so than aside; one at a time. */
     private void flick(float px, float py) {
         if (flicked) {
             if (Math.abs(py - flickY) < unit * 0.01f) flicked = false;
         } else if (now - flickAt <= 0.16f) {
-            if (flickY - py < unit * 0.17f || flickY - py < Math.abs(px - flickX) * 1.2f) return;
-            jump();
+            float up = flickY - py;
+            if (Math.abs(up) < unit * 0.28f || Math.abs(up) < Math.abs(px - flickX) * 1.2f) return;
+            if (up > 0f) jump(); else feet.slide();
             flicked = true;
         }
         flickX = px;
@@ -119,9 +117,12 @@ final class World {
 
     void move(float px, float py) {
         if (!down) return;
+        if (foot && tale.free()) {
+            feet.turn((px - atX) / unit);
+            flick(px, py);
+        }
         atX = px;
         atY = py;
-        if (foot) flick(px, py);
         // the middle follows a finger gone far aside, so the way back is short
         if (atX - downX > unit) downX = atX - unit;
         if (atX - downX < -unit) downX = atX + unit;
@@ -130,6 +131,12 @@ final class World {
     }
 
     void release() { down = false; }
+
+    /** The finger lifted, by the hand itself. */
+    void lift() {
+        if (down && foot) feet.lift();
+        down = false;
+    }
 
     // ---- the ride ----
 
