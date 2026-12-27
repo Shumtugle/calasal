@@ -1203,7 +1203,7 @@ final class Render {
             if (w.tale.cam == null) sign(u);
         }
         if (w.tale.step != Prologue.TITLE) likes(u);
-        if (placed && buttons() > 1 && letters != null) figures("X " + whole(w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
+        if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
         words(u);
         glDisable(GL_BLEND);
     }

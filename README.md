@@ -14,7 +14,7 @@ the roofs; a water scooter by the pier's landing; and the prologue, a puppy gone
   the arms; flicked down, a slide. Ladders are climbed by running into them. On the water: held,
   gas; aside, steer; pulled down, brake, then back.
 - Buttons, from the right: all stands still; the compass, which, touched, tells the place in meters
-  (X along the shore, Z inland, H up; the sea is to the south); and, close to the water scooter or
+  (X to the east, Z to the north, H up; the sea is to the south); and, close to the water scooter or
   on it, on or off. The first opens the room behind the brow, where a slate has the rest: go on,
   about the job, skip it, the hour, the sound, the picture's quality, the language. The phone's
   back does the same.
