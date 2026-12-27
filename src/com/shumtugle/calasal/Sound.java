@@ -39,6 +39,7 @@ final class Sound {
         synth.bells = w.tale.bells;
         synth.clangs = w.feet.clangs + w.lift.clanks;
         synth.hum = w.lift.hum;
+        synth.hiss = w.heat.hiss;
         if (w.cars != null) {
             synth.road = w.cars.loud;
             synth.roadPan = w.cars.pan;

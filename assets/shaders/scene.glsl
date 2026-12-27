@@ -47,8 +47,10 @@ float lit(highp sampler2DShadow m, highp vec4 lp, float texel, float bias, float
 }
 float sunAt(highp vec3 p, vec3 n) {
     vec3 q = p + n * 0.09;
-    float s = lit(uShadow, uShadowMat * vec4(q, 1.0), 1.0 / 4096.0, 0.0006, uSoft);
-    if (s > 0.0 && distance(p, uEye) < 9.0) s *= lit(uClose, uCloseMat * vec4(p + n * 0.006, 1.0), 1.0 / 1024.0, 0.0012, 1.0);
+    highp float away = distance(p, uEye);
+    // soft edges are for what is near: far off one look is as good
+    float s = lit(uShadow, uShadowMat * vec4(q, 1.0), 1.0 / 4096.0, 0.0006, away < 40.0 ? uSoft : 0.0);
+    if (s > 0.0 && away < 9.0) s *= lit(uClose, uCloseMat * vec4(p + n * 0.006, 1.0), 1.0 / 1024.0, 0.0012, 1.0);
     return s;
 }
 

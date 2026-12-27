@@ -8,6 +8,8 @@ final class Synth {
     /** How many of each there have been: a yap, a whine, thunder; where the last voice was, how loud. */
     volatile int yaps, whines, thunders, bells, clangs;
     /** Heard from inside: all of it far and dull. */
+    /** Steam off hot stone in the wet. */
+    volatile float hiss;
     volatile float inside, hum;
     /** A car going by: how near, on which side; how many times a horn was sounded. */
     volatile float road, roadPan;
@@ -92,6 +94,16 @@ final class Synth {
         float e = Math.min(1f, ht / 0.012f) * Math.min(1f, (0.42f - ht) / 0.05f), a = 0f;
         for (int k = 1; k < 6; k += 2) a += (M4.sin(6.2831853f * ((370f * k * ht) % 1f)) + M4.sin(6.2831853f * ((466f * k * ht) % 1f))) / k;
         return 0.05f * e * a * (0.35f + 0.65f * Math.min(1f, rl * 1.6f));
+    }
+
+    private float hi, h1, h2;
+
+    private float steam(float w) {
+        hi += (hiss - hi) * 0.0003f;
+        if (hi < 0.004f) return 0f;
+        h1 += (w - h1) * 0.42f;
+        h2 += (h1 - h2) * 0.10f;
+        return hi * 0.075f * (h1 - h2);
     }
 
     private float hm;
@@ -209,7 +221,7 @@ final class Synth {
             // rain on everything near: a hiss, single drops in it
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
             float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w) + motor(w);
-            float road = car(w) + horn(), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
+            float road = car(w) + horn() + steam(w), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
             float a1 = (mid + surfL + dog * vl + road * (1f - 0.6f * side)) * l, a2 = (mid + surfR + dog * vr + road * (1f + 0.6f * side)) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;

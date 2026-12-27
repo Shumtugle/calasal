@@ -12,7 +12,7 @@ final class Spray {
     private final float[] age = new float[MOST], life = new float[MOST], size = new float[MOST], kind = new float[MOST];
     private int next;
     private float owed, owedSand;
-    /** What is drawn, far ones first: place, size; how much shows, kind (0 mist, 1 drops, 2 sand), its turn, its age. */
+    /** What is drawn, far ones first: place, size; how much shows, kind (0 mist, 1 drops, 2 sand, 3 steam), its turn, its age. */
     final float[] out = new float[(MOST + MIST) * EACH];
     int count;
     private final Integer[] order = new Integer[MOST];
@@ -61,6 +61,13 @@ final class Spray {
         add(x + 0.08f * r(), y, z + 0.08f * r(), ax + 0.3f * r(), 0.5f + 0.8f * rnd.nextFloat(), az + 0.3f * r(), 0.35f + 0.25f * rnd.nextFloat(), s * (0.6f + rnd.nextFloat()), 2);
     }
 
+    /** A puff of steam off the brum, from somewhere about its shoulders and back. */
+    void steam(float much) {
+        float a = 6.283f * rnd.nextFloat();
+        add(w.x + 0.45f * M4.cos(a), w.y + 0.9f + 1.4f * rnd.nextFloat(), w.z + 0.45f * M4.sin(a), w.vx * 0.5f + 0.3f * r(), 0.9f + 0.8f * rnd.nextFloat(), w.vz * 0.5f + 0.3f * r(),
+                1.3f + 1.1f * rnd.nextFloat(), (0.20f + 0.20f * rnd.nextFloat()) * (0.6f + 0.6f * much), 3);
+    }
+
     void update(float dt) {
         float v = Math.abs(w.speed), fx = M4.sin(w.yaw), fz = -M4.cos(w.yaw), rx = -fz, rz = fx;
         if (w.afloat > 0.4f && v > 3f) {
@@ -89,7 +96,7 @@ final class Spray {
             if (life[i] <= 0f) continue;
             age[i] += dt;
             if (age[i] >= life[i]) { life[i] = 0f; continue; }
-            float air = kind[i] == 1f ? 0.5f : 2.4f, fall = kind[i] == 1f ? 9.8f : kind[i] == 0f ? 3.4f : 2.2f;
+            float air = kind[i] == 1f ? 0.5f : 2.4f, fall = kind[i] == 1f ? 9.8f : kind[i] == 0f ? 3.4f : kind[i] == 3f ? -1.9f : 2.2f;
             float k = (float) Math.exp(-air * dt);
             vx[i] *= k; vz[i] *= k;
             vy[i] = vy[i] * k - fall * dt;
@@ -113,7 +120,7 @@ final class Spray {
             out[o + 3] = size[i] * (0.55f + (kind[i] == 1f ? 1.1f : 2.6f) * t);
             float show = Math.min(1f, t * 9f) * (1f - t) * (1f - t);
             // not in the rider's face
-            out[o + 4] = show * Math.min(1f, Math.max(0f, far[i] - 0.35f) / 1.6f) * (kind[i] == 0f ? 0.42f : kind[i] == 1f ? 0.85f : 0.28f);
+            out[o + 4] = show * Math.min(1f, Math.max(0f, far[i] - 0.35f) / 1.6f) * (kind[i] == 0f ? 0.42f : kind[i] == 1f ? 0.85f : kind[i] == 3f ? 0.85f : 0.28f);
             out[o + 5] = kind[i];
             out[o + 6] = i * 2.4f;
             out[o + 7] = t;

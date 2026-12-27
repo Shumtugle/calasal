@@ -63,7 +63,9 @@ void main() {
         vec4 m = textureLod(uMirror, clamp(s, 0.002, 0.998), 0.0);
         back = mix(back, m.rgb / max(m.a, 0.001), clamp(m.a, 0.0, 1.0));
     }
-    float sun = sunAt(vPos, vec3(0.0, 1.0, 0.0));
+    // a shadow on moving water has no edge to be seen: one look for each
+    float sun = lit(uShadow, uShadowMat * vec4(vPos + vec3(0.0, 0.09, 0.0), 1.0), 1.0 / 4096.0, 0.0006, 0.0);
+    if (sun > 0.0 && far < 9.0) sun *= lit(uClose, uCloseMat * vec4(vPos, 1.0), 1.0 / 1024.0, 0.0012, 1.0);
 
     // what is under it: the sand, the light dancing on it, dimmed on its way down and back
     vec3 way = refract(-v, n, 0.75);
@@ -78,8 +80,7 @@ void main() {
         float dance = pow(clamp(1.0 - abs(c1 + c2) * 12.0, 0.0, 1.0), 3.0) * smoothstep(0.1, 0.8, depth) * exp(-depth * 0.25);
         vec3 light = amb + uSunCol * sun * max(uSun.y, 0.12) * (0.8 + 2.6 * dance);
         // dark patches of weed and rock further out
-        float weed = smoothstep(0.52, 0.68, vnoise2(on * 0.06 + 3.0)) * smoothstep(1.2, 3.0, depth);
-        sand = mix(sand, vec3(0.025, 0.04, 0.02), weed * 0.85);
+        if (depth > 1.2) sand = mix(sand, vec3(0.025, 0.04, 0.02), smoothstep(0.52, 0.68, vnoise2(on * 0.06 + 3.0)) * smoothstep(1.2, 3.0, depth) * 0.85);
         vec3 sc = exp(-dim * (path + depth));
         below = sand * light * sc + uDeepCol * (1.0 - sc);
     }
@@ -98,8 +99,6 @@ void main() {
     c += uSunCol * min(gl * 3.0, 55.0) * sun * calm;
 
     // foam: on breaking crests, in the wake, where it runs up the sand and against the rock
-    vec2 fuv = vFlat + small * 0.4;
-    float web = texture(uStuff, vec3(fuv / 5.0, 10.0)).r * 0.6 + texture(uStuff, vec3(mat2(0.8, 0.6, -0.6, 0.8) * fuv / 1.9 + uTime * 0.006, 10.0)).r * 0.4;
     float white = smoothstep(0.42, 1.0, vWave.z * 1.15 + small.x * 0.12) * 0.95 * smoothstep(0.6, 3.0, depth);
     if (b.g < 46.0) {
         vec2 s = surf(vFlat, b.g, uTime);
@@ -115,13 +114,17 @@ void main() {
     float under = distance(q, uFall.xy);
     white = max(white, smoothstep(uFall.z * 2.6, uFall.z * 0.5, under + 3.0 * vnoise2(q * 0.4 + uTime * 0.3)) * 1.1);
     white = max(white, trail.x);
+    c += lampsOn(vPos, n, v, vec3(0.0), 0.22, 0.03) * calm;
+    if (white > 0.004) {
+    vec2 fuv = vFlat + small * 0.4;
+    float web = texture(uStuff, vec3(fuv / 5.0, 10.0)).r * 0.6 + texture(uStuff, vec3(mat2(0.8, 0.6, -0.6, 0.8) * fuv / 1.9 + uTime * 0.006, 10.0)).r * 0.4;
     float foam = smoothstep(1.0 - white, 1.0 - white + 0.42, web) * smoothstep(0.0, 0.12, white);
     foam = clamp(foam, 0.0, 1.0) * 0.94;
     float fl = max(dot(normalize(n + vec3(0.0, 0.3, 0.0)), uSun), 0.0) * 0.8 + 0.22;
     vec3 fc = vec3(0.86, 0.90, 0.91) * (amb * 0.95 + uSunCol * sun * fl * 0.85) * (0.72 + 0.4 * web);
-    c += lampsOn(vPos, n, v, vec3(0.0), 0.22, 0.03) * calm;
-    fc += lampsOn(vPos, vec3(0.0, 1.0, 0.0), v, vec3(0.8), 0.95, 0.0);
+    if (foam > 0.01) fc += lampsOn(vPos, vec3(0.0, 1.0, 0.0), v, vec3(0.8), 0.95, 0.0);
     c = mix(c, fc, foam);
+    }
     c = airTo(c, vPos);
     o = vec4(c, far);
 }

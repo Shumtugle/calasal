@@ -21,7 +21,7 @@ void main() {
     float th = pow(max(dot(-v, uSun), 0.0), 6.0);
     float sun = sunAt(vPos, uSun);
     vec3 amb = skyAt(vec3(0.0, 1.0, 0.0), uSkyLod - 2.0);
-    vec3 tone = vHow.y > 1.5 ? vec3(0.62, 0.50, 0.36) : vec3(0.92, 0.95, 0.97);
-    vec3 c = tone * (amb + uSunCol * sun * (0.38 + (vHow.y > 1.5 ? 0.6 : 2.2) * th));
+    vec3 tone = vHow.y > 1.5 && vHow.y < 2.5 ? vec3(0.62, 0.50, 0.36) : vec3(0.92, 0.95, 0.97);
+    vec3 c = tone * (amb + uSunCol * sun * (0.38 + (vHow.y > 1.5 && vHow.y < 2.5 ? 0.6 : 2.2) * th));
     o = vec4(airTo(c, vPos), a);
 }

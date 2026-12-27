@@ -58,6 +58,9 @@ public final class Stand {
                 world.x = f(c[1]); world.z = f(c[2]); world.yaw = (float) Math.toRadians(f(c[3]));
                 world.vx = world.vy = world.vz = 0f;
                 world.put(world.x, world.z, world.yaw);
+            } else if (c[0].equals("heat")) {
+                // heat 0..1: how hot the phone would have the brum
+                world.heat.want = f(c[1]);
             } else if (c[0].equals("roof")) {
                 // roof X Z: onto the car nearest to there that is well inside
                 Cars.Car on = null;
@@ -166,7 +169,7 @@ public final class Stand {
                 r.screen(w, h);
                 while (!r.ready()) r.prepare();
             } else if (c[0].equals("trial")) {
-                Trial q = new Trial(world, r);
+                Trial q = new Trial(world, r, "", "");
                 while (!q.next()) { }
                 System.out.print(q.told());
             } else if (c[0].equals("cost")) {

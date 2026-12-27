@@ -29,10 +29,8 @@ final class Render {
     private final Program.Files files;
     // the pictures' quality: how large they are drawn, how many samples, the mirror, soft shadows
     int quality = 2;
-    // the ways down, for when frames come late: the size drawn at, the samples; and where on them it is
-    private static final float[] SIZES = {1f, 1f, 0.9f, 0.8f, 0.7f, 0.62f, 0.55f, 0.48f};
-    private static final int[] SAMPLES = {4, 2, 2, 2, 2, 2, 2, 2};
-    private int down;
+    /** How large it is drawn and how often, as the phone can. */
+    final Pace pace = new Pace();
     private int sw, sh, W, H, samples;
     private boolean dirty, moody;
     private int mood = -1;
@@ -78,11 +76,6 @@ final class Render {
     /** Frames a second, as counted. */
     int fps;
     boolean sound = true;
-    // what a frame took before the last step down, how far that was, how long no other is tried
-    private float before, stubborn;
-    private int stepped;
-    private float span, settle = 2f, calm, patience = 5f, tried = 99f;
-    private int spanned;
 
     Render(World w, Place place, Program.Files files) {
         this.w = w;
@@ -727,7 +720,7 @@ final class Render {
         }
         W = a;
         H = b;
-        samples = heldSamples >= 0 ? heldSamples : quality == 0 ? 0 : Math.min(quality == 1 ? 2 : 4, SAMPLES[down]);
+        samples = heldSamples >= 0 ? heldSamples : quality == 0 ? 0 : Math.min(quality == 1 ? 2 : 4, Pace.SAMPLES[pace.down]);
         tScene = texture(GL_TEXTURE_2D, GL_RGBA16F, W, H, 0, 1, true, false);
         fScene = onto(tScene);
         fDraw = one(1);
@@ -777,65 +770,11 @@ final class Render {
         fRays = onto(tRays);
     }
 
-    private float wide() { return heldSize > 0f ? heldSize : (quality == 0 ? 0.62f : quality == 1 ? 0.82f : 1f) * SIZES[down]; }
-
-    /**
-     * Keeps sixty frames a second: second by second, a step down when they come late; when they
-     * have long come in time, a step up, and if that proves too much, back, and a longer wait.
-     */
-    void pace(float dt) {
-        if (heldSize > 0f) return;
-        if (settle > 0f) { settle -= dt; return; }
-        span += dt;
-        spanned++;
-        tried += dt;
-        if (stubborn > 0f) stubborn -= dt;
-        if (span < 1f) return;
-        float each = span / spanned;
-        span = 0f;
-        spanned = 0;
-        if (stepped > 0) {
-            // a smaller picture that takes as long is only a worse one: it is not the dots that cost
-            int back = stepped;
-            stepped = 0;
-            if (each > before * 0.95f && each > 0.0186f) {
-                stubborn = 40f;
-                step(-back);
-                return;
-            }
-        }
-        if (each > 0.0186f) {
-            calm = 0f;
-            if (down < SIZES.length - 1 && stubborn <= 0f) {
-                if (tried < 6f) patience = Math.min(90f, patience * 2f);
-                int was = down;
-                step(each > 0.026f ? 2 : 1);
-                before = each;
-                stepped = down - was;
-            }
-        } else if (each < 0.0174f) {
-            calm += 1f;
-            if (calm >= patience && down > 0) {
-                calm = 0f;
-                tried = 0f;
-                step(-1);
-            }
-        }
-    }
-
-    private void step(int by) {
-        down = Math.max(0, Math.min(SIZES.length - 1, down + by));
-        settle = 0.4f;
-        dirty = true;
-    }
+    private float wide() { return heldSize > 0f ? heldSize : (quality == 0 ? 0.62f : quality == 1 ? 0.82f : 1f) * Pace.SIZES[pace.down]; }
 
     void quality(int q) {
         quality = q;
-        down = 0;
-        patience = 5f;
-        stubborn = 0f;
-        stepped = 0;
-        settle = 1f;
+        pace.anew();
         dirty = true;
     }
 
@@ -846,7 +785,6 @@ final class Render {
     void hold(float size, int samples) {
         heldSize = size;
         heldSamples = size > 0f ? samples : -1;
-        settle = 1f;
         dirty = true;
     }
 
@@ -879,7 +817,6 @@ final class Render {
         glGenerateMipmap(GL_TEXTURE_2D);
         // the shadows of all that stands still
         standing();
-        settle = 1f;
     }
 
     // which piece of the town the standing shadows are cast for: by the sea, or past the river
@@ -949,11 +886,13 @@ final class Render {
             boolean plain = p == pDepth || clipped || ex * ex + ey * ey + ez * ez > 13f * 13f;
             Mesh[] on = plain ? place.brumFar.on : place.brum.on;
             int[] v = plain ? vBrumFar : vBrum;
+            p.set("uHot", p == pDepth ? 0f : w.heat.glow * (0.86f + 0.14f * M4.sin(w.time * 2.1f)));
             if (!w.room.open || clipped) for (int i = 0; i < v.length; i++) {
                 if (on[i] == null) continue;
                 p.matrix("uPut", place.brum.put[i]);
                 draw(v[i], on[i].count);
             }
+            p.set("uHot", 0f);
             float dx = w.leftX - w.eyeX, dz = w.leftZ - w.eyeZ;
             if (dx * dx + dz * dz > 110f * 110f) return;
             p.set("uIn", 0f, 0f);
@@ -1201,6 +1140,17 @@ final class Render {
     // from how far off the plain kinds of things do
     private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, TREE_NEAR = 26f, TREE_LAST = 90f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
 
+    /** 0: the sea is drawn last; else, within what stands, before the ground: 2, with its mirror. */
+    private int seaFirst;
+
+    private void waves(boolean mirrored) {
+        if ((without & Trial.SEA) != 0 || !seaward()) return;
+        bind(8, GL_TEXTURE_2D, tMirror);
+        water(scene(pWater, vp, 0f), mirrored);
+        sea();
+        bind(8, GL_TEXTURE_2D, tPane);
+    }
+
     private void still(float[] eyeVP, float clip) {
         boolean mirror = clip == 1f;
         look(eyeVP);
@@ -1216,6 +1166,11 @@ final class Render {
             townFar.show(mirror ? 0f : TOWN_NEAR, 260f);
             if (!mirror) stream.show(0f, 420f);
             north = ALL;
+        }
+        if (seaFirst > 0 && !mirror) {
+            glDisable(GL_CULL_FACE);
+            waves(seaFirst == 2);
+            glEnable(GL_CULL_FACE);
         }
         if ((without & Trial.ROCK) == 0) {
             Program p = scene(pLand, eyeVP, clip).set("uRock", 0f);
@@ -1394,6 +1349,10 @@ final class Render {
     }
 
     void frame(float dt) {
+        if (pace.changed) {
+            pace.changed = false;
+            dirty = true;
+        }
         if (dirty) resize();
         if (mood != w.mood) weather();
         eye();
@@ -1504,7 +1463,7 @@ final class Render {
 
         // the place upside down, for the water
         glClearColor(0f, 0f, 0f, 0f);
-        boolean mirrored = quality > 0 && (without & Trial.MIRROR) == 0 && w.eyeZ < -14f;
+        boolean mirrored = quality > 0 && !pace.rest && (without & Trial.MIRROR) == 0 && w.eyeZ < -14f;
         if (mirrored) {
             bind(8, GL_TEXTURE_2D, 0);
             glBindFramebuffer(GL_FRAMEBUFFER, fMirror);
@@ -1532,11 +1491,12 @@ final class Render {
         glDisable(GL_CULL_FACE);
         scene(pSolid, vp, 0f).set("uNear", 1f).matrix("uPut", w.bar);
         if ((without & Trial.RIDER) == 0 && !w.tale.filmed() && !(w.room.open && !w.foot)) rider(pSolid);
+        // down by the water the sea goes before the sand: what lies under it is then not worked out in vain
+        boolean by = w.eyeZ < 6f && w.eyeY < 16f;
+        seaFirst = by ? mirrored ? 2 : 1 : 0;
         still(vp, 0f);
-        bind(8, GL_TEXTURE_2D, tMirror);
-        Program p = scene(pWater, vp, 0f);
-        water(p, mirrored);
-        if ((without & Trial.SEA) == 0 && seaward()) sea();
+        seaFirst = 0;
+        if (!by) waves(mirrored);
         scene(pBack, vp, 0f).matrix("uBack", back).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
         full();
         glEnable(GL_BLEND);
@@ -1555,7 +1515,7 @@ final class Render {
             if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
             else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
             glBindVertexArray(vNone);
-            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 ? 900 : 1800);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 || pace.rest ? 900 : 1800);
         }
         glDepthMask(true);
         glDisable(GL_BLEND);
@@ -1921,7 +1881,11 @@ final class Render {
         lay(0, Math.round(sw * 0.5f - p[1] * 0.5f) + p[1] * 0.5f, Math.round(y) + p[2] * 0.5f, p[1], p[2]);
     }
 
-    private float hinted;
+    private float hinted, lineY, lineHigh;
+
+    /** Whether a place on the screen is the line at its foot, while that tells of the heat. */
+    boolean line(float x, float y) { return w.heat.over && hinted > 0.5f && Math.abs(y - lineY) < lineHigh * 0.75f && x > sw * 0.03f && x < sw * 0.97f; }
+
     private String hint;
 
     private void words(float u) {
@@ -1955,7 +1919,7 @@ final class Render {
             hinted = 0f;
             return;
         }
-        String now = q.hint();
+        String now = w.heat.over && !q.filmed() ? "hint.heat" : q.hint();
         if (now == null || !now.equals(hint)) {
             hinted -= 0.09f;
             if (hinted <= 0f) { hinted = 0f; hint = now; }
@@ -1964,6 +1928,8 @@ final class Render {
         int[] p = page(hint, u * 0.68f, wide, Letters.PLAIN, true);
         float y = sh * (aspect < 1f ? 0.86f : 0.84f);
         pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.62f * hinted).set("uRound", u * 0.6f);
+        lineY = y;
+        lineHigh = p[2] + u * 0.9f;
         lay(1, sw * 0.5f, y, Math.min(sw * 0.94f, wide + u * 1.4f), p[2] + u * 0.9f);
         set(p, y - p[2] * 0.5f, 99f, 0.96f, 0.94f, 0.90f, hinted);
     }

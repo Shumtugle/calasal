@@ -9,6 +9,7 @@ uniform float uNear;                     // 1: the machine itself, still before 
 uniform float uEve;                      // how many windows are lit
 uniform float uSpeed;
 uniform float uWet;                      // a coat of hair, how wet
+uniform float uHot;                      // the brum: how its seams glow
 out vec4 o;
 
 uniform sampler2D uMirror;               // the street as the mirror in it has it
@@ -245,6 +246,11 @@ void main() {
         }
         float sun = sunAt(vPos, uNear > 0.5 ? n : normalize(vNormal));
         c = shine(base, n, v, rough, f0, ao, sun) + lampsOn(vPos, n, v, base, rough, 0.04) * (0.35 + 0.65 * ao);
+        if (uHot > 0.004 && flag == 0) {
+            // the mortar burns, and the bricks' edges by it
+            float seam = step(0.93, vStuff.z), beat = 0.75 + 0.5 * vnoise(vec3(vOwn * 5.0 + vec3(0.0, -uTime * 0.35, 0.0)));
+            c += mix(vec3(1.0, 0.09, 0.008), vec3(1.0, 0.25, 0.03), uHot * beat) * uHot * uHot * beat * (seam * 1.9 + (1.0 - seam) * 0.10 * (1.2 - vTint.a));
+        }
         // the one who is filmed is picked out from the dark a little, along the edges
         if (uNear > 0.5) c += (base * 0.030 + 0.030 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * vec3(0.72, 0.88, 1.15) * uLamp.x;
     }

@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.10";
+    static final String VERSION = "0.10.1";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
@@ -48,6 +48,7 @@ final class World {
     Crowd crowd;
     /** The traffic; null, none yet. */
     Cars cars;
+    final Heat heat = new Heat(this);
     final Foot feet = new Foot(this);
     final Operator eye = new Operator(this);
     final Lift lift = new Lift(this);
@@ -201,6 +202,7 @@ final class World {
             buoys[o + 6] = water(bx, bz + 1f) - h;
         }
         turnOf++;
+        heat.update(dt);
         spray.update(dt);
         look(dt);
         tale.update(dt);

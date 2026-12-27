@@ -31,7 +31,9 @@ brought ashore and up to the vets' white house.
   back does the same.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
 - The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
-  large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and goes back if that did not help.
+  large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and if that is not enough, the pace
+  is an even thirty. When the phone runs hot, so does Freedie: the seams glow, there is steam, and it is a walk until
+  it has cooled, soonest in water; a touch on the line that tells of it, and the run goes on.
 - The words are in `assets/lang`, a file a language, chosen by the phone's list of languages, or on the slate.
 
 ## Building
@@ -44,7 +46,7 @@ brought ashore and up to the vets' white house.
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
 prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Halls.java` runs through every house that has a way
-through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.

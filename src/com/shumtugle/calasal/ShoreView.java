@@ -144,8 +144,38 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     public void onSurfaceChanged(GL10 gl, int w, int h) {
         render.screen(w, h);
         world.screen(w, h);
-        // sixty even frames, not a ragged hundred
-        if (android.os.Build.VERSION.SDK_INT >= 30) getHolder().getSurface().setFrameRate(60f, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+        even();
+    }
+
+    private boolean halves;
+    private final Probe probe = new Probe();
+
+    /** Sixty even frames, not a ragged hundred; or thirty. */
+    private void even() {
+        if (android.os.Build.VERSION.SDK_INT >= 30 && getHolder().getSurface().isValid()) getHolder().getSurface().setFrameRate(halves ? 30f : 60f, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+    }
+
+    private long asked, held;
+    /** How near the phone is to holding itself back, 1 there; not a number, it does not tell. */
+    private float room = Float.NaN;
+
+    /** How hot the phone is, asked now and then, and what of it comes to the one in the picture. */
+    private void warm(long now) {
+        if (now - asked > 11000000000L || asked == 0) {
+            asked = now;
+            android.os.PowerManager p = (android.os.PowerManager) home.getSystemService(android.content.Context.POWER_SERVICE);
+            if (p != null && android.os.Build.VERSION.SDK_INT >= 29) {
+                render.pace.hot = p.getCurrentThermalStatus();
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    room = p.getThermalHeadroom(10);
+                    if (room >= 1f) render.pace.hot = Math.max(2, render.pace.hot);
+                }
+            }
+        }
+        int hot = render.pace.hot;
+        // hot and held at thirty for a minute, or very hot, or a slide show: too much
+        if (hot < 2 || !render.pace.half) held = now;
+        world.heat.want = Math.max(render.pace.strain, hot >= 3 || now - held > 60000000000L ? 1f : hot == 2 ? 0.8f : hot == 1 ? 0.25f : 0f);
     }
 
     @Override
@@ -165,6 +195,15 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 }
                 return;
             }
+            // at thirty, not sooner than due: the phone rests in between
+            if (render.pace.half && last != 0) {
+                long wait = last + 29500000L - System.nanoTime();
+                if (wait > 500000L) Thread.sleep(wait / 1000000L, (int) (wait % 1000000L));
+            }
+            if (render.pace.half != halves) {
+                halves = render.pace.half;
+                even();
+            }
             long now = System.nanoTime();
             float dt = last == 0 ? 1f / 60f : (now - last) / 1e9f;
             last = now;
@@ -174,7 +213,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 counted = now;
                 frames = 0;
             }
-            if (dt < 0.2f) render.pace(dt);
+            render.pace.rest = world.heat.over;
+            render.pace.frame(dt);
+            probe.frame(dt, world, render.pace, render.percent());
+            warm(now);
             dt = Math.min(dt, 0.05f);
             world.update(dt);
             render.frame(dt);
@@ -209,7 +251,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives && render.rungs(x, y) != null) world.feet.lead(render.rungs(x, y)); else if (drives) world.press(x, y); else if (second) world.jump();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives && render.rungs(x, y) != null) world.feet.lead(render.rungs(x, y)); else if (drives) world.press(x, y); else if (second) world.jump();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {
@@ -241,7 +283,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     private void button(int b) {
         if (!render.ready() || trial != null) return;
         if (b == 3) {
-            trial = new Trial(world, render);
+            trial = new Trial(world, render, Float.isNaN(room) ? "" : String.format(java.util.Locale.ROOT, " (%.2f of what it bears)", room), probe.told());
             return;
         }
         if (b == 0) { world.release(); world.room.enter(); }

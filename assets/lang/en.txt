@@ -11,6 +11,7 @@ hint.walk=Hold a finger: run. Move it aside: turn. Let go: stop.
 hint.machine=Along the pier, down the steps to the water scooter
 hint.mount=The sign of the bars at the top: get on
 hint.ride=Finger held: gas. Aside: steer. Pulled down: brake.
+hint.heat=Overheated. At a walk, or better into water. Touch this line: run on.
 hint.lift=A lift to the roof: step into the cage
 hint.aground=Too shallow. The walking figure at the top: get off.
 hint.slow=Slower: pull the finger down

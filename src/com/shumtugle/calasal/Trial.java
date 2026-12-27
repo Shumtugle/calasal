@@ -23,14 +23,14 @@ final class Trial {
     private final float x, z, yaw;
     private int at;
 
-    Trial(World w, Render r) {
+    Trial(World w, Render r, String room, String walk) {
         this.w = w;
         this.r = r;
         x = w.x;
         z = w.z;
         yaw = w.yaw;
         out.append("Calasal ").append(World.VERSION).append('\n').append(glGetString(GL_RENDERER)).append('\n');
-        out.append("before: ").append(r.fps).append(" fps, ").append(r.percent()).append("%\n");
+        out.append("before: ").append(r.fps).append(" fps, ").append(r.percent()).append("%").append(r.pace.half ? ", at 30" : "").append(", heat ").append(r.pace.hot < 0 ? "?" : "" + r.pace.hot).append(room).append('\n').append(walk);
         out.append(String.format(java.util.Locale.ROOT, "opening: programs %.1f s, place ready %.1f s (took %.1f), open %.1f s\n", r.programs, r.waited, r.built(), r.opened));
     }
 
@@ -41,6 +41,7 @@ final class Trial {
             r.without = 0;
             r.patient = false;
             r.hold(0f, 0);
+            r.pace.anew();
             w.put(x, z, yaw);
             return true;
         }
