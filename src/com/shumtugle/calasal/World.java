@@ -1,0 +1,451 @@
+package com.shumtugle.calasal;
+
+/**
+ * The ride: one machine that drives on land and floats, a finger that drives it, the eye on its
+ * saddle, the weather. A finger on the glass is the gas; moved aside, it steers; pulled down, it
+ * brakes, then backs. Knows nothing of the platform.
+ */
+final class World {
+    static final String VERSION = "0.1";
+    static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
+    /** What comes after each: evening, night, day, storm. */
+    static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
+
+    final Waves waves = new Waves();
+    final Spray spray = new Spray(this);
+    float time;
+    int mood = EVENING;
+    // the machine: where it is, how it lies, how it moves
+    float x = 0f, y, z = -4f, yaw = 0f, pitch, roll;
+    float vx, vy, vz, turn, pitchV, rollV;
+    float steer, gas;
+    /** How far it is in the water (0 to 1), how hard it struck it just now, how wet the glass is. */
+    float afloat, splash, wetGlass;
+    float speed;                                 // along its nose, m/s
+    float rev = 0.15f;                           // its engine, 0 to 1
+    private boolean flying;
+    // the finger
+    boolean down;
+    float downX, downY, atX, atY, unit = 400f;
+    // a flick up: from where, for how long
+    private float flickX, flickY, flickAt, now;
+    private boolean flicked;
+    // the eye
+    float eyeX, eyeY, eyeZ, eyeYaw, eyePitch, eyeRoll;
+    private float headY, headV, lead, nod, shake;
+    final float[] place = new float[16], bar = new float[16];
+    // buoys: where each is, its lift and lean
+    final float[] buoys;
+    static final float LINE_Z = -262f;
+
+    /** On foot: how the brum goes, and who films it; the machine left standing meanwhile. */
+    boolean foot;
+    Brum brum;
+    final Foot feet = new Foot(this);
+    final Operator eye = new Operator(this);
+    /** How it all begins. */
+    final Prologue tale = new Prologue(this);
+    float leftX, leftY, leftZ, leftYaw, leftPitch, leftRoll;
+    /** Headlamp: burning when it is dark and someone rides. */
+    float lamp;
+    /** The eye held somewhere by the stand: x, y, z, yaw, pitch; null, its own. */
+    float[] held5;
+
+    World() {
+        java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
+        for (float q = -210f; q < 300f; q += 30f) l.add(new float[]{q, LINE_Z - 6f * M4.sin(q / 40f)});
+        for (int k = 0; k < 5; k++) l.add(new float[]{-16f, -78f - k * 26f});
+        for (int k = 0; k < 5; k++) l.add(new float[]{16f, -78f - k * 26f});
+        buoys = new float[l.size() * 8];
+        for (int i = 0; i < l.size(); i++) {
+            buoys[i * 8] = l.get(i)[0];
+            buoys[i * 8 + 2] = l.get(i)[1];
+            buoys[i * 8 + 4] = 1f;
+        }
+        mood(EVENING);
+        y = Land.drive(x, z);
+        leftX = 14f;
+        leftY = y;
+        leftZ = -13.5f;
+        leftYaw = -0.9f;
+        headY = 0f;
+        look(0f);
+    }
+
+    void mood(int m) {
+        mood = m;
+        waves.set(m == STORM ? 2.5f : m == DAY ? 0.85f : m == NIGHT ? 0.75f : 1.1f);
+    }
+
+    // ---- the finger, in screen pixels ----
+
+    void screen(int w, int h) { unit = Math.min(w, h) * 0.34f; }
+
+    void press(float px, float py) {
+        if (!tale.free()) {
+            tale.touch();
+            return;
+        }
+        down = true;
+        downX = atX = px;
+        downY = atY = py;
+        feet.standing = foot && feet.state == Foot.GROUND && speed < 0.4f;
+        feet.turning = false;
+        feet.downFor = feet.stillFor = 0f;
+        feet.wasAt = px;
+        flickX = px;
+        flickY = py;
+        flickAt = now;
+        flicked = false;
+    }
+
+    /** Up off the ground; the machine does not. */
+    void jump() { if (foot && tale.free()) feet.jump(); }
+
+    /** A flick: far enough up, quickly enough, more up than aside; one at a time. */
+    private void flick(float px, float py) {
+        if (flicked) {
+            if (Math.abs(py - flickY) < unit * 0.01f) flicked = false;
+        } else if (now - flickAt <= 0.16f) {
+            if (flickY - py < unit * 0.17f || flickY - py < Math.abs(px - flickX) * 1.2f) return;
+            jump();
+            flicked = true;
+        }
+        flickX = px;
+        flickY = py;
+        flickAt = now;
+    }
+
+    void move(float px, float py) {
+        if (!down) return;
+        atX = px;
+        atY = py;
+        if (foot) flick(px, py);
+        // the middle follows a finger gone far aside, so the way back is short
+        if (atX - downX > unit) downX = atX - unit;
+        if (atX - downX < -unit) downX = atX + unit;
+        if (atY < downY) downY = atY;
+        if (atY - downY > unit * 1.2f) downY = atY - unit * 1.2f;
+    }
+
+    void release() { down = false; }
+
+    // ---- the ride ----
+
+    /** The place, once it is built: how far out from the water's edge a spot is. */
+    Place shore;
+
+    /** How high the waves break on the shore. */
+    float breaks() { return mood == STORM ? 0.75f : 0.40f; }
+
+    /** The water's top at a place now. */
+    float water(float px, float pz) {
+        float depth = -Land.ground(px, pz);
+        if (depth < -0.6f) return -1f;
+        float h = waves.height(px, pz, time, Land.swell(depth));
+        if (depth < 5f && shore != null) h += Waves.breaker(px, pz, shore.out(px, pz), time, breaks());
+        return h;
+    }
+
+    void update(float dt) {
+        dt = Math.min(dt, 0.05f);
+        now += dt;
+        int n = dt > 0.018f ? 3 : 2;
+        for (int i = 0; i < n; i++) if (foot) feet.step(dt / n); else step(dt / n);
+        if (foot) rest(dt);
+        for (int o = 0; o < buoys.length; o += 8) {
+            float bx = buoys[o], bz = buoys[o + 2];
+            if (Math.abs(bx - x) + Math.abs(bz - z) > 150f && (o / 8 + turnOf) % 4 != 0) continue;
+            float h = water(bx, bz);
+            buoys[o + 1] = h;
+            buoys[o + 5] = water(bx + 1f, bz) - h;
+            buoys[o + 6] = water(bx, bz + 1f) - h;
+        }
+        turnOf++;
+        spray.update(dt);
+        look(dt);
+        tale.update(dt);
+        if (tale.cam != null) seat(tale.cam);
+        else if (held5 != null) seat(held5);
+    }
+
+    private int turnOf;
+
+    /** The eye put where the stand holds it, at once. */
+    void look5() { seat(held5); }
+
+    private void seat(float[] c) {
+        eyeX = c[0];
+        eyeY = c[1];
+        eyeZ = c[2];
+        eyeYaw = c[3];
+        eyePitch = c[4];
+        eyeRoll = 0f;
+    }
+
+    /** The brum set down on foot, the machine somewhere near. */
+    void stand(float px, float pz, float turned, float mx, float mz, float mturned) {
+        foot = true;
+        leftX = mx;
+        leftZ = mz;
+        leftY = Solid.floor(mx, mz, Land.WALK + 0.2f);
+        leftYaw = mturned;
+        leftPitch = leftRoll = 0f;
+        put(px, pz, turned);
+        look(0f);
+    }
+
+
+    /** Down from the machine, which stays where it is; or up on it again, where the brum stands (not from a roof). */
+    void onFoot(boolean f) {
+        if (!tale.free()) return;
+        if (foot == f || !f && !mayRide()) return;
+        if (f) {
+            leftX = x;
+            leftZ = z;
+            leftY = y;
+            leftYaw = yaw;
+            leftPitch = leftRoll = 0f;
+            foot = true;
+            // down beside it, on the side where there is room
+            for (int k = 0; k < 4; k++) {
+                float a = yaw + (k == 0 ? 1.5708f : k == 1 ? -1.5708f : k == 2 ? (float) Math.PI : 0f), d = k < 2 ? 1.7f : 2.4f;
+                float nx = leftX + M4.sin(a) * d, nz = leftZ - M4.cos(a) * d;
+                if (Solid.open(leftX, y + 1.6f, leftZ, nx, y + 1.6f, nz, 0.6f) < 1f && k < 3) continue;
+                x = nx;
+                z = nz;
+                break;
+            }
+            speed = vx = vy = vz = 0f;
+            feet.place();
+            eye.cut();
+        } else {
+            foot = false;
+            // near it: to where it stands; else it is here
+            float dx = leftX - x, dz = leftZ - z;
+            if (dx * dx + dz * dz < 36f && Math.abs(leftY - y) < 2f) put(leftX, leftZ, leftYaw); else put(x, z, yaw);
+        }
+        look(1f);
+    }
+
+    /** Whether there is ground or water here for the machine. */
+    boolean mayRide() {
+        return !foot || (feet.state == Foot.GROUND || feet.state == Foot.SWIM) && y < Land.WALK + 1.2f;
+    }
+
+    /** The machine left standing: down onto what is under it, or riding the waves. */
+    private void rest(float dt) {
+        float g = Solid.floor(leftX, leftZ, leftY + 0.6f), sea = water(leftX, leftZ) - 0.36f;
+        boolean swims = sea > g;
+        leftY += ((swims ? sea : g) - leftY) * Math.min(1f, dt * 6f);
+        float fx = M4.sin(leftYaw), fz = -M4.cos(leftYaw), wp = 0f, wr = 0f;
+        for (int k = 0; k < 2; k++) {
+            float a = k == 0 ? fx : -fz, b = k == 0 ? fz : fx, l = k == 0 ? 0.9f : 0.5f, p, q;
+            if (swims) { p = water(leftX + a * l, leftZ + b * l); q = water(leftX - a * l, leftZ - b * l); }
+            else { p = Solid.floor(leftX + a * l, leftZ + b * l, leftY + 0.6f); q = Solid.floor(leftX - a * l, leftZ - b * l, leftY + 0.6f); }
+            if (k == 0) wp = (float) Math.atan2(p - q, 2f * l); else wr = (float) Math.atan2(p - q, 2f * l);
+        }
+        leftPitch += (wp - leftPitch) * Math.min(1f, dt * 5f);
+        leftRoll += (wr * 0.85f - leftRoll) * Math.min(1f, dt * 5f);
+    }
+
+    /** Sets it down somewhere, still. */
+    void put(float px, float pz, float turned) {
+        x = px;
+        z = pz;
+        yaw = turned;
+        vx = vy = vz = turn = pitchV = rollV = pitch = roll = steer = gas = speed = 0f;
+        y = Math.max(Solid.floor(x, z, Land.WALK + 0.2f), water(x, z) - 0.3f);
+        if (foot) {
+            feet.place();
+            eye.cut();
+        }
+    }
+
+    private void step(float dt) {
+        time += dt;
+        float want = 0f, go = 0f;
+        if (down) {
+            float s = (atX - downX) / unit;
+            want = Math.signum(s) * Math.min(1f, (float) Math.pow(Math.abs(s), 1.25));
+            float pull = (atY - downY) / unit;
+            go = pull < 0.3f ? 1f : -Math.min(1f, (pull - 0.3f) / 0.45f);
+        }
+        steer += (want - steer) * Math.min(1f, dt * 7f);
+        gas += (go - gas) * Math.min(1f, dt * 6f);
+
+        float fx = M4.sin(yaw), fz = -M4.cos(yaw), rx = -fz, rz = fx;
+        speed = vx * fx + vz * fz;
+        float slip = vx * rx + vz * rz;
+
+        // what holds it up at its four corners
+        float sum = 0f, wet = 0f, front = 0f, back = 0f, left = 0f, right = 0f;
+        float plane = Math.min(1f, Math.abs(speed) / 14f), draft = 0.36f - 0.17f * plane;
+        for (int k = 0; k < 4; k++) {
+            float a = k < 2 ? 0.95f : -0.85f, b = (k & 1) == 0 ? -0.5f : 0.5f;
+            float px = x + fx * a + rx * b, pz = z + fz * a + rz * b;
+            // a corner does not hang over a wall its middle has not passed
+            boolean slipway = Math.abs(x) < Land.SLIP && z > -36.5f && z < Land.PARAPET + 5f;
+            boolean pier = Land.onPier(x, z) && y > Land.pier(z) - 0.6f;
+            if (pier) px = Math.max(Land.PIER_X - Land.PIER_HALF, Math.min(Land.PIER_X + Land.PIER_HALF, px));
+            else if (slipway) px = Math.max(-Land.SLIP + 0.05f, Math.min(Land.SLIP - 0.05f, px));
+            else if (z > Land.PARAPET) pz = Math.max(pz, Math.abs(px) < Land.SLIP ? Land.SLIP_TOP : Land.PARAPET + 0.02f);
+            else pz = Math.min(pz, Land.PARAPET - 0.02f);
+            float g = Solid.floor(px, pz, y + 0.75f), h = g;
+            if (g < 0.6f) {
+                float w = water(px, pz) - draft;
+                if (w > g) {
+                    h = w;
+                    wet += 0.25f;
+                }
+            }
+            sum += h * 0.25f;
+            if (k < 2) front += h * 0.5f; else back += h * 0.5f;
+            if (b < 0f) left += h * 0.5f; else right += h * 0.5f;
+        }
+        float was = afloat;
+        afloat += (wet - afloat) * Math.min(1f, dt * 9f);
+
+        // up and down: a spring under it, soft on water; off it, it falls
+        float off = sum - y, k = Noise.mix(210f, 62f, afloat), c = Noise.mix(19f, 8.5f, afloat);
+        if (off > -0.03f) {
+            if (flying && vy < -1.6f && wet > 0.4f) {
+                splash = Math.min(1f, -vy / 5f);
+                spray.burst(splash);
+                if (-vy > 2.4f) wetGlass = Math.min(1f, wetGlass + 0.35f * splash);
+            }
+            if (flying) shake += Math.min(0.5f, Math.abs(vy) * 0.1f);
+            flying = false;
+            vy += (off * k - vy * c) * dt;
+        } else {
+            vy -= 9.81f * dt;
+            // near the top it is still drawn along the slope going away
+            if (off > -0.22f) vy += (off * 38f - vy * 5f) * dt;
+            else flying = true;
+        }
+        y += vy * dt;
+        if (y < sum - 0.25f) y = sum - 0.25f;
+
+        // its lie: along the slope under it, nose up as it pulls and planes, leaning as it turns
+        float wp = (float) Math.atan2(front - back, 1.8f) + 0.035f * gas + afloat * (0.05f * plane + 0.05f * gas * (1f - plane));
+        float wr = (float) Math.atan2(right - left, 1.0f) * 0.85f - steer * Math.min(1f, Math.abs(speed) / 10f) * Noise.mix(-0.035f, 0.2f, afloat);
+        if (flying) { wp = pitch * 0.9f + 0.02f; wr = roll * 0.95f; }
+        float ks = Noise.mix(120f, 46f, afloat), cs = Noise.mix(15f, 8f, afloat);
+        pitchV += ((wp - pitch) * ks - pitchV * cs) * dt;
+        rollV += ((wr - roll) * ks - rollV * cs) * dt;
+        pitch += pitchV * dt;
+        roll += rollV * dt;
+
+        // along: the wheels' pull or the jet's, the drag of what it goes through
+        float sand = onSand() ? 1f : 0f;
+        float top = Noise.mix(Noise.mix(26f, 19f, sand), 25f, afloat), pull = Noise.mix(9.5f, 8f, afloat);
+        float acc = gas > 0f ? pull * gas : speed > 0.3f ? 14f * gas : 5f * gas;
+        if (flying) acc *= 0.1f;
+        if (gas < 0f && speed < 0f) top = 5.5f;
+        float drag = pull / (top * top) * speed * Math.abs(speed) + speed * (Math.abs(gas) < 0.08f ? Noise.mix(0.55f, 0.42f, afloat) : 0.02f);
+        // slowed by the water when it comes in fast from the beach, or out
+        float wade = afloat * (1f - afloat) * 4f;
+        drag += speed * 0.7f * wade;
+        if (!flying) acc -= 9.81f * M4.sin(pitch) * (1f - afloat) * 0.7f;
+        float along = speed + (acc - drag) * dt;
+        if (Math.abs(along) < 0.05f && Math.abs(gas) < 0.05f && afloat < 0.5f) along = 0f;
+        slip *= (float) Math.exp(-dt * (flying ? 0.2f : Noise.mix(Noise.mix(9f, 4.2f, sand), 1.9f, afloat)));
+        float bite = Math.min(1f, Math.abs(speed) / 5f) * Math.signum(speed == 0f ? 1f : speed);
+        float rate = steer * bite * Noise.mix(1.9f / (1f + Math.abs(speed) / 13f), 1.25f / (1f + Math.abs(speed) / 60f), afloat);
+        turn += (rate - turn) * Math.min(1f, dt * (flying ? 0.5f : Noise.mix(9f, 3.6f, afloat)));
+        yaw += turn * dt;
+        fx = M4.sin(yaw); fz = -M4.cos(yaw); rx = -fz; rz = fx;
+        vx = fx * along + rx * slip;
+        vz = fz * along + rz * slip;
+
+        // past the line of buoys the current sets back
+        float push = 10f * dt;
+        if (z < LINE_Z - 6f) vz += push * Math.min(1.5f, (LINE_Z - 6f - z) / 7f);
+        if (x < Land.WEST) vx += push * Math.min(1.5f, (Land.WEST - x) / 5f);
+        if (x > Land.EAST) vx -= push * Math.min(1.5f, (x - Land.EAST) / 5f);
+        x += vx * dt;
+        z += vz * dt;
+        collide();
+
+        if (was < 0.35f && afloat >= 0.35f && Math.abs(speed) > 4f) {
+            spray.burst(Math.min(1f, Math.abs(speed) / 14f));
+            splash = 1f;
+            wetGlass = Math.min(1f, wetGlass + Math.abs(speed) / 40f);
+        }
+        splash *= (float) Math.exp(-dt * 3f);
+        wetGlass *= (float) Math.exp(-dt * 0.45f);
+        rev += ((0.14f + 0.55f * Math.abs(speed) / 26f + 0.32f * Math.max(gas, -0.6f * gas) + (flying ? 0.15f : 0f)) - rev) * Math.min(1f, dt * 5f);
+        shake *= (float) Math.exp(-dt * 7f);
+    }
+
+    boolean onSand() { if (Land.onPier(x, z) && y > Land.pier(z) - 0.6f) return false;
+        return afloat < 0.5f && z < Land.PARAPET && Math.abs(x) > Land.SLIP + 0.5f || afloat < 0.5f && z < -46f; }
+
+    private final float[] body = new float[5];
+
+    private void collide() {
+        body[0] = x;
+        body[1] = z;
+        Solid.keepOut(body, 0.85f, y + 0.3f, y + 1.5f);
+        if (body[4] == 0f) return;
+        x = body[0];
+        z = body[1];
+        push(body[2], body[3], 0f);
+    }
+
+    private void push(float nx, float nz, float by) {
+        x += nx * by;
+        z += nz * by;
+        float v = vx * nx + vz * nz;
+        if (v < 0f) {
+            vx -= nx * v * 1.25f;
+            vz -= nz * v * 1.25f;
+            if (v < -2f) shake += Math.min(0.6f, -v * 0.05f);
+        }
+    }
+
+    // ---- the eye ----
+
+    private void look(float dt) {
+        lamp += ((!foot && mood == NIGHT ? 1f : 0f) - lamp) * Math.min(1f, dt * 4f);
+        if (foot) {
+            if (brum != null) feet.pose(brum);
+            M4.place(place, leftX, leftY, leftZ, leftYaw, leftPitch, leftRoll);
+            float[] straight = new float[16];
+            M4.place(straight, 0f, Rig.BAR_Y, Rig.BAR_Z, 0.3f, 0f, 0f);
+            M4.mul(bar, place, straight);
+            eye.shoot(dt, feet);
+            eyeX = eye.x;
+            eyeY = eye.y;
+            eyeZ = eye.z;
+            eyeYaw = eye.yaw;
+            eyePitch = eye.pitch;
+            eyeRoll = 0f;
+            return;
+        }
+        // the head rides on a softer spring than the saddle
+        float target = -vy * 0.018f;
+        headV += ((target - headY) * 90f - headV * 13f) * dt;
+        headY += headV * dt;
+        headY = Math.max(-0.14f, Math.min(0.14f, headY));
+        lead += ((steer * 0.2f + turn * 0.09f) - lead) * Math.min(1f, dt * 4f);
+        nod += ((pitch * 0.55f) - nod) * Math.min(1f, dt * 9f);
+        float fast = Math.min(1f, Math.abs(speed) / 24f), rough = afloat < 0.5f ? (onSand() ? 1f : 0.35f) : 0.55f;
+        float t = time;
+        float jx = 0.0032f * fast * rough * (M4.sin(t * 41f) + 0.6f * M4.sin(t * 67f + 1f)) + shake * 0.03f * M4.sin(t * 52f);
+        float jy = 0.0042f * fast * rough * (M4.sin(t * 47f + 2f) + 0.7f * M4.sin(t * 73f)) + shake * 0.05f * M4.sin(t * 44f + 1f);
+        M4.place(place, x, y, z, yaw, pitch, roll);
+        float[] p = new float[3];
+        M4.point(p, place, 0f, 1.53f + headY, 0.24f);
+        eyeX = p[0] + jx;
+        eyeY = p[1] + jy;
+        eyeZ = p[2];
+        eyeYaw = yaw + lead + jx * 0.7f;
+        eyePitch = nod - 0.165f + jy * 0.6f;
+        eyeRoll = roll * 0.62f;
+        // the bar, turned about its column
+        float[] turned = new float[16];
+        M4.place(turned, 0f, Rig.BAR_Y, Rig.BAR_Z, steer * 0.36f, 0f, 0f);
+        M4.mul(bar, place, turned);
+    }
+}

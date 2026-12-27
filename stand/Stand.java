@@ -1,0 +1,174 @@
+package com.shumtugle.calasal;
+
+import static android.opengl.GLES30.*;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+
+/**
+ * The stand: the game's own renderer on a computer. Plays a scene file and saves the frames asked for.
+ *
+ *   put x z yaw            sets the machine down (yaw in degrees, 0 to sea)
+ *   run seconds sx sy      the finger held so far aside and down (0 0: gas, straight on)
+ *   rest seconds           no finger
+ *   mood n    quality n    the weather; the picture's quality
+ *   trial                  the phone's own trial, here
+ *   shot name              a frame
+ *   film seconds sx sy     as run, every frame at 24 a second saved as film-0000.jpg and on
+ */
+public final class Stand {
+    public static void main(String[] a) throws Exception {
+        int w = Integer.parseInt(a[0]), h = Integer.parseInt(a[1]);
+        final String assets = a[2];
+        File out = new File(a[4]);
+        out.mkdirs();
+        open(w, h);
+        World world = new World();
+        Place place = new Place();
+        long t0 = System.nanoTime();
+        place.moves = Moves.read(Files.readAllBytes(new File(assets, "../moves.bin").toPath()));
+        place.build();
+        System.out.printf("place %.1fs; triangles: town %d rocks %d land %d body %d bar %d palm %dx%d bush %dx%d tuft %dx%d%n", (System.nanoTime() - t0) / 1e9, place.town.count / 3, place.rocks.count / 3,
+                place.land.count / 3, place.body.count / 3, place.bar.count / 3, place.palm[0].count / 3, (place.palms[0].length + place.palms[1].length + place.palms[2].length) / 8,
+                place.bush.count / 3, place.bushes.length / 8, place.tuft.count / 3, place.tufts.length / 8);
+        Render r = new Render(world, place, new Program.Files() {
+            public String read(String name) {
+                try { return new String(Files.readAllBytes(new File(assets, name).toPath()), "UTF-8"); } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+        final String lang = System.getProperty("lang", "ru");
+        Lang.read(new String(Files.readAllBytes(new File(assets, "../lang/en.txt").toPath()), "UTF-8"), lang.equals("en") ? null : new String(Files.readAllBytes(new File(assets, "../lang/" + lang + ".txt").toPath()), "UTF-8"));
+        r.letters = new Pen();
+        r.created();
+        r.screen(w, h);
+        r.fps = 60;
+        world.screen(w, h);
+        while (!r.ready()) r.prepare();
+        check("ready");
+        float dt = 1f / 60f;
+        for (String line : Files.readAllLines(new File(a[3]).toPath())) {
+            String[] c = line.trim().split("\\s+");
+            if (c[0].isEmpty() || c[0].startsWith("#")) continue;
+            if (c[0].equals("put")) {
+                world.x = f(c[1]); world.z = f(c[2]); world.yaw = (float) Math.toRadians(f(c[3]));
+                world.vx = world.vy = world.vz = 0f;
+                world.put(world.x, world.z, world.yaw);
+            } else if (c[0].equals("up")) {
+                // up Y: lifted there, on foot, to come down on what is under
+                world.y = f(c[1]);
+                world.feet.place();
+                world.eye.cut();
+                world.update(0.001f);
+            } else if (c[0].equals("tale")) {
+                // tale step t: the prologue begun and played on to so far into one of its steps
+                world.tale.begin();
+                int to = Integer.parseInt(c[1]);
+                while (world.tale.step < to) {
+                    if (to > Prologue.CALL && world.tale.step >= Prologue.CALL || world.tale.step == Prologue.CALL) world.tale.touch();
+                    world.update(1f / 30f);
+                }
+                while (world.tale.step == to && world.tale.t < f(c[2])) world.update(1f / 60f);
+            } else if (c[0].equals("pup")) {
+                // pup angle distance height sit run phase: looked at from there, as it stands
+                Pup d = place.pup;
+                d.x = 12f; d.z = -10f; d.y = Land.WALK; d.yaw = 0f; d.wet = d.swim = d.leap = d.crouch = d.shake = d.look = d.nod = d.blown = d.pitch = d.roll = 0f;
+                d.sit = f(c[4]); d.run = f(c[5]); d.phase = f(c[6]);
+                d.pose();
+                double q = Math.toRadians(f(c[1]));
+                float l = f(c[2]);
+                world.held5 = new float[]{12f + (float) Math.sin(q) * l, Land.WALK + f(c[3]), -10f - (float) Math.cos(q) * l, (float) (q + Math.PI), -0.10f - (f(c[3]) - 0.33f) / l};
+                world.look5();
+                d.time = 0.4f;
+                r.frame(dt);
+                save(w, h, new File(out, c[7] + ".png"), "png");
+            } else if (c[0].equals("take")) {
+                // the puppy found: the machine put by it, on until it is aboard
+                world.onFoot(false);
+                world.put(world.tale.pup.x - 2f, world.tale.pup.z + 0.5f, 0f);
+                for (int i = 0; i < 300 && world.tale.step == Prologue.GO; i++) world.update(dt);
+                System.out.println("taken: step " + world.tale.step);
+            } else if (c[0].equals("touch")) {
+                world.tale.touch();
+                world.update(0.02f);
+                world.tale.touch();
+            } else if (c[0].equals("jump")) {
+                world.jump();
+            } else if (c[0].equals("ride")) {
+                world.onFoot(false);
+            } else if (c[0].equals("foot")) {
+                world.onFoot(true);
+            } else if (c[0].equals("eye")) {
+                // eye X Y Z YAW PITCH: held there; eye: its own again
+                world.held5 = c.length < 6 ? null : new float[]{f(c[1]), f(c[2]), f(c[3]), (float) Math.toRadians(f(c[4])), f(c[5])};
+                world.update(0.001f);
+            } else if (c[0].equals("trial")) {
+                Trial q = new Trial(world, r);
+                while (!q.next()) { }
+                System.out.print(q.told());
+            } else if (c[0].equals("mood")) world.mood(Integer.parseInt(c[1]));
+            else if (c[0].equals("quality")) r.quality(Integer.parseInt(c[1]));
+            else if (c[0].equals("on")) {
+                // on seconds sx sy: the finger held on through what follows
+                float unit = Math.min(w, h) * 0.34f;
+                if (!world.down) world.press(500f, 500f);
+                for (int i = 0, n = Math.round(f(c[1]) / dt); i < n; i++) {
+                    world.move(world.downX + f(c[2]) * unit, 500f);
+                    world.update(dt);
+                }
+                System.out.printf("%s: at %.1f %.2f %.1f speed %.1f state %d%n", line, world.x, world.y, world.z, world.speed, world.feet.state);
+            } else if (c[0].equals("run") || c[0].equals("rest")) {
+                int n = Math.round(f(c[1]) / dt);
+                if (c[0].equals("run")) {
+                    float unit = Math.min(w, h) * 0.34f;
+                    world.press(500f, 500f);
+                    world.move(500f + f(c[2]) * unit, 500f + f(c[3]) * unit);
+                }
+                for (int i = 0; i < n; i++) world.update(dt);
+                world.release();
+                System.out.printf("%s: at %.1f %.2f %.1f yaw %.0f speed %.1f km/h afloat %.2f pitch %.2f roll %.2f spray %d%n", line, world.x, world.y, world.z, Math.toDegrees(world.yaw), world.speed * 3.6f, world.afloat, world.pitch, world.roll, world.spray.count);
+            } else if (c[0].equals("film")) {
+                float unit = Math.min(w, h) * 0.34f;
+                world.press(500f, 500f);
+                world.move(500f + f(c[2]) * unit, 500f + f(c[3]) * unit);
+                for (int i = 0, n = Math.round(f(c[1]) * 24f); i < n; i++) {
+                    world.update(1f / 48f);
+                    world.update(1f / 48f);
+                    r.frame(1f / 24f);
+                    save(w, h, new File(out, String.format("film-%04d.jpg", film++)), "jpg");
+                }
+                world.release();
+            } else if (c[0].equals("shot")) {
+                // a few frames, so what builds up over them is there
+                long t = System.nanoTime();
+                for (int i = 0; i < 2; i++) {
+                    r.frame(dt);
+                    if (i < 1) world.update(dt);
+                }
+                save(w, h, new File(out, c[1] + ".png"), "png");
+                System.out.printf("%s %.1fs, %d thousand triangles%n", c[1], (System.nanoTime() - t) / 1e9, r.sent / 1000);
+                check(c[1]);
+            }
+        }
+    }
+
+    private static int film;
+
+    private static void save(int w, int h, File to, String kind) throws Exception {
+        ByteBuffer b = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, b);
+        java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int o = ((h - 1 - y) * w + x) * 4;
+            im.setRGB(x, y, ((b.get(o) & 255) << 16) | ((b.get(o + 1) & 255) << 8) | (b.get(o + 2) & 255));
+        }
+        javax.imageio.ImageIO.write(im, kind, to);
+    }
+
+    private static float f(String s) { return Float.parseFloat(s); }
+
+    private static void check(String at) {
+        for (int e; (e = glGetError()) != 0; ) System.out.println("GL error at " + at + ": 0x" + Integer.toHexString(e));
+    }
+}

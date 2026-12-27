@@ -1,0 +1,198 @@
+in vec3 vPos;
+in vec3 vNormal;
+in vec4 vTint;
+flat in vec3 vStuff;
+in vec2 vUv;
+in vec3 vOwn;
+uniform float uNear;                     // 1: the machine itself, still before the eye
+uniform float uEve;                      // how many windows are lit
+uniform float uSpeed;
+uniform float uWet;                      // a coat of hair, how wet
+out vec4 o;
+
+uniform sampler2D uMirror;               // the street as the mirror in it has it
+void main() {
+    if (cut(vPos)) discard;
+    int layer = int(vStuff.x + 0.5), flag = int(vStuff.y + 0.5);
+    float rough = vStuff.z, far = distance(vPos, uEye);
+    vec3 v = (uEye - vPos) / far, n = normalize(vNormal);
+    // the machine's thin shells are seen from both their sides
+    if (uNear > 0.5 && dot(n, v) < 0.0) n = -n;
+    float ao = vTint.a;
+    vec3 c;
+    if (flag == 5) {
+        // a leaf: lit through as well as on it
+        if (!gl_FrontFacing) n = n;
+        vec3 base = lin(vTint.rgb) * (1.0 - 0.52 * uWet);
+        float sun = sunAt(vPos, uSun * 0.6);
+        float d = dot(n, uSun), front = clamp(d * 0.75 + 0.25, 0.0, 1.0);
+        float glow = pow(max(dot(-v, uSun), 0.0), 4.0);
+        vec3 amb = skyAt(normalize(n * 0.7 + vec3(0.0, 0.6, 0.0)), uSkyLod - 2.0);
+        c = base * (uSunCol * sun * front + amb * ao);
+        c += base * vec3(1.25, 1.2, 0.45) * uSunCol * sun * (0.20 + 0.9 * glow) * (0.4 + 0.6 * ao);
+        vec3 h = normalize(uSun + v);
+        c += uSunCol * sun * 0.05 * pow(max(abs(dot(n, h)), 0.0), 24.0) * 3.0;
+        c += lampsOn(vPos, n, v, base, 0.9, 0.0) * 1.3;
+        if (uWet > 0.0) c += skyAt(reflect(-v, n), 4.0) * uWet * (0.03 + 0.22 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * ao;
+    } else {
+        vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos);
+        vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
+        vec3 p2 = cross(dp2, n), p1 = cross(n, dp1);
+        vec3 t = p2 * du1.x + p1 * du2.x, b = p2 * du1.y + p1 * du2.y;
+        float inv = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+        t *= inv;
+        b *= inv;
+        vec2 uv = vUv / TILE[layer];
+        vec4 a = texture(uStuff, vec3(uv, float(layer)));
+        vec4 r = texture(uRelief, vec3(uv, float(layer)));
+        vec3 base = lin(vTint.rgb);
+        vec3 f0 = vec3(0.04);
+        if (flag == 0 && layer == 9 && uNear > 0.5) {
+            // the rider's own stone: grains and small pits right through it
+            float g1 = vnoise(vOwn * 620.0), g2 = vnoise(vOwn * 1150.0 + 7.0), big = vnoise(vOwn * 48.0), mid2 = vnoise(vOwn * 170.0 + 3.0);
+            float pit = smoothstep(0.70, 0.86, vnoise(vOwn * 260.0 + 11.0));
+            base *= 0.70 + 0.30 * big + 0.22 * (mid2 - 0.5) + 0.34 * (g1 - 0.5);
+            base = mix(base, vec3(0.035), smoothstep(0.80, 0.90, g2) * 0.55);
+            base *= 1.0 - 0.55 * pit;
+            vec3 e = vec3(vnoise(vOwn * 300.0 + 1.0), vnoise(vOwn * 300.0 + 21.0), vnoise(vOwn * 300.0 + 41.0)) - 0.5;
+            vec3 e2 = vec3(vnoise(vOwn * 90.0 + 1.0), vnoise(vOwn * 90.0 + 21.0), vnoise(vOwn * 90.0 + 41.0)) - 0.5;
+            n = normalize(n + e * 0.38 + e2 * 0.30);
+            rough = 0.78;
+        } else if (flag == 0) {
+            n = bend(n, t, b, r.xy * 2.0 - 1.0, 1.0);
+            base *= lin(a.rgb) * 1.25;
+            ao *= r.z;
+            rough = clamp(rough * a.a * 1.1, 0.1, 1.0);
+            if (layer == 4 && uNear < 0.5) {
+                // a street that has been driven on: no two yards of it alike
+                vec2 q = vPos.xz, w = vec2(vnoise(vec3(q * 0.31, 2.0)), vnoise(vec3(q * 0.31, 9.0))) - 0.5;
+                vec4 a2 = texture(uStuff, vec3(mat2(0.76, 0.65, -0.65, 0.76) * q / 3.1, 4.0));
+                float mixed = smoothstep(0.35, 0.65, vnoise(vec3(q * 0.9, 4.0)));
+                vec3 tar = lin(mix(a.rgb, a2.rgb, mixed));
+                float grain = dot(tar, vec3(0.33)) / 0.17, near = 1.0 - smoothstep(6.0, 26.0, far);
+                vec3 dust = lin(vTint.rgb);
+                bool paint = vTint.r > 0.9;
+                float broad = vnoise(vec3(q * vec2(0.055, 0.21), 1.0)), mid2 = vnoise(vec3(q * vec2(0.45, 0.8), 6.0));
+                c = dust * 0.30 * mix(1.0, grain, 0.30 + 0.35 * near) * (0.72 + 0.42 * broad + 0.18 * mid2);
+                n = normalize(mix(vNormal, n, 0.35 * near));
+                rough = 0.82;
+                // the wheels' ways, rubbed smooth and dark; between them, what dripped
+                float lane = abs(abs(vPos.z) - 2.75), track = exp(-pow((lane - 0.82) / 0.30, 2.0));
+                c *= 1.0 - 0.20 * track * (0.6 + 0.8 * mid2);
+                rough -= 0.16 * track;
+                c *= 1.0 - 0.34 * exp(-pow(lane / 0.24, 2.0)) * smoothstep(0.55, 0.85, vnoise(vec3(q * vec2(0.6, 2.0), 12.0)));
+                // where it was dug up and laid again: a darker oblong, tar run round its edge
+                float cell = floor(q.x / 23.0), pick = hash3(ivec3(int(cell), int(step(0.0, q.y)), 3));
+                vec2 pc = vec2((cell + 0.2 + 0.6 * pick) * 23.0, (q.y > 0.0 ? 1.0 : -1.0) * (1.6 + 2.6 * fract(pick * 7.3))), ph = vec2(1.0 + 2.6 * fract(pick * 13.7), 0.45 + 0.75 * fract(pick * 5.1));
+                vec2 pd = abs(q + w * 0.10 - pc) - ph;
+                float edge = max(pd.x, pd.y);
+                if (pick > 0.35) {
+                    c = mix(c, vec3(0.030, 0.031, 0.033) * mix(1.0, grain, 0.4) , smoothstep(0.02, -0.02, edge) * 0.72);
+                    float seam = smoothstep(0.045, 0.02, abs(edge));
+                    c = mix(c, vec3(0.010), seam * 0.85);
+                    rough = mix(rough, 0.35, seam);
+                }
+                // cracks, some of them sealed
+                vec2 z = q * vec2(0.34, 0.52) + w * 2.2;
+                float cr = abs(vnoise(vec3(z, 21.0)) - 0.5) + 0.35 * abs(vnoise(vec3(z * 3.1, 25.0)) - 0.5) * 0.4, here = smoothstep(0.50, 0.72, vnoise(vec3(q * 0.13, 30.0)));
+                float line = smoothstep(0.012 + 0.0012 * far, 0.004, cr) * here;
+                c *= 1.0 - 0.72 * line;
+                // sand blown in along the kerb
+                c = mix(c, vec3(0.30, 0.24, 0.17), smoothstep(4.6, 5.5, abs(vPos.z)) * (0.25 + 0.55 * mid2));
+                if (paint) c = mix(c, vec3(0.55, 0.52, 0.46), smoothstep(0.28, 0.50, 0.5 * mid2 + 0.5 * a.r + 0.15 - 0.3 * track));
+                base = c;
+                ao = vTint.a;
+            }
+            // grime gathers in broad stains
+            if (uNear < 0.5 && layer != 4) base *= 0.80 + 0.32 * vnoise(vPos * vec3(0.35, 0.22, 0.35) + 3.0);
+            // wet where the sea has just been
+            float wet = smoothstep(1.0, 0.25, vPos.y + 0.35 * vnoise(vPos * 1.7)) * step(vPos.z, -18.05);
+            base *= 1.0 - 0.55 * wet;
+            rough = mix(rough, 0.22, wet);
+        } else if (flag == 1) {
+            // a window: the sky in it, a little warped; a room behind it, or a lamp
+            vec3 w = vec3(vnoise(vPos * 1.3), vnoise(vPos * 1.3 + 9.0), 0.0) - 0.5;
+            n = normalize(n + w * 0.05);
+            float nv = max(dot(n, v), 0.0), f = 0.05 + 0.95 * pow(1.0 - nv, 5.0);
+            vec3 rd = reflect(-v, n);
+            vec3 env = skyAt(normalize(vec3(rd.x, abs(rd.y) + 0.02, rd.z)), 1.5);
+            vec3 room = vec3(0.018, 0.02, 0.022) * (0.5 + vTint.g);
+            if (vTint.r < uEve * 0.42) room = mix(vec3(1.0, 0.52, 0.2), vec3(1.0, 0.72, 0.42), vTint.b) * (0.35 + 0.7 * vTint.g);
+            float cur = step(0.55, vTint.g) * smoothstep(0.35, 0.3, abs(fract(vUv.x * 0.5) - 0.5));
+            room = mix(room, room * 2.2 + vec3(0.03), cur * 0.6);
+            vec3 h = normalize(uSun + v);
+            float sp = pow(max(dot(n, h), 0.0), 900.0);
+            c = room * ao + env * max(f, 0.16) * 0.85 + uSunCol * sp * 14.0 * sunAt(vPos, n);
+            c += lampsOn(vPos, n, v, vec3(0.0), 0.12, 0.05);
+            c = airTo(c, vPos);
+            o = vec4(c, off(far));
+            return;
+        } else if (flag == 9) {
+            // old glass, silvered: the street the other way round
+            vec2 at = gl_FragCoord.xy / uPane.xy;
+            vec3 rd = reflect(-v, n);
+            c = uPane.z > 0.5 ? textureLod(uMirror, clamp(at, 0.001, 0.999), 0.0).rgb : skyAt(normalize(vec3(rd.x, abs(rd.y) + 0.05, rd.z)), 2.5) * 0.35;
+            c = c * vec3(1.10, 1.14, 1.11) + vec3(0.004);       // (its silver a little kinder than life)
+            o = vec4(c, off(far));
+            return;
+        } else if (flag == 8) {
+            // embers
+            o = vec4(lin(vTint.rgb) * (2.6 + 1.6 * vnoise(vOwn * 90.0 + uTime * 0.6)), 0.0);
+            return;
+        } else if (flag == 2) {
+            c = lin(vTint.rgb) * mix(0.75, 4.0, uEve) * (1.0 + 1.5 * step(1.1, uEve));
+            if (uNear > 0.5) c = lin(vTint.rgb) * 0.6 + skyAt(reflect(-v, n), 1.0) * 0.3;
+            else c = airTo(c, vPos);
+            o = vec4(c, uNear > 0.5 ? 0.0 : off(far));
+            return;
+        } else if (flag == 3) {
+            // the console's glass: how fast, in figures of light, a thin bar over them
+            vec2 q = vUv;
+            int kmh = int(uSpeed + 0.5);
+            float dg = number(vec2((q.x - 0.24) / 0.52 * 3.0 + (kmh < 10 ? 1.0 : kmh < 100 ? 0.5 : 0.0), (q.y - 0.12) / 0.56 * 1.6), kmh, 0.055);
+            float bar = step(0.80, q.y) * step(q.y, 0.86) * step(0.12, q.x) * step(q.x, 0.12 + 0.76 * clamp(uSpeed / 95.0, 0.03, 1.0));
+            float nv = max(dot(n, v), 0.0);
+            vec3 env = skyAt(reflect(-v, n), 2.5);
+            c = vec3(0.004) + env * (0.03 + 0.5 * pow(1.0 - nv, 5.0));
+            c += vec3(0.85, 0.95, 1.0) * dg * 1.1 + vec3(1.0, 0.45, 0.08) * bar * 1.4;
+            o = vec4(c, 0.0);
+            return;
+        } else if (flag == 4) {
+            // lacquer: colour under a clear coat, a fine orange peel to it
+            rough = max(rough, 0.05);
+            if (uNear > 0.5) {
+                vec3 pn = vec3(vnoise(vOwn * 160.0), vnoise(vOwn * 160.0 + 5.0), vnoise(vOwn * 160.0 + 9.0)) - 0.5;
+                n = normalize(n + pn * 0.010);
+            }
+            float sun = sunAt(vPos, n);
+            c = shine(base, n, v, 0.42, f0, ao, sun);
+            float nv = max(dot(n, v), 0.02), f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+            vec3 rd = reflect(-v, n), h = normalize(uSun + v);
+            c = c * (1.0 - f) + skyAt(rd, rough * uSkyLod) * f * 1.1;
+            c += uSunCol * min(ggx(max(dot(n, h), 0.0), rough * 0.55) * 0.05, 14.0) * sun * step(0.0, dot(n, uSun));
+            c += lampsOn(vPos, n, v, base, max(rough, 0.2), 0.05);
+            if (uNear < 0.5) c = airTo(c, vPos);
+            o = vec4(c, uNear > 0.5 ? 0.0 : off(far));
+            return;
+        } else if (flag == 6) {
+            f0 = base;
+            base *= 0.08;
+        } else if (flag == 7) {
+            // cloth: some light comes through it
+            float sun = sunAt(vPos, uSun * 0.5);
+            float weave = 0.94 + 0.06 * vnoise(vec3(vUv * 700.0, 0.0));
+            float d = dot(n, uSun);
+            vec3 amb = skyAt(normalize(n + vec3(0.0, 0.3, 0.0)), uSkyLod - 2.0);
+            c = base * weave * (uSunCol * sun * (max(d, 0.0) + 0.35 * max(-d, 0.0) + 0.06) + amb * ao) + lampsOn(vPos, n, v, base * weave, 0.95, 0.02);
+            if (uNear < 0.5) c = airTo(c, vPos);
+            o = vec4(c, uNear > 0.5 ? 0.0 : off(far));
+            return;
+        }
+        float sun = sunAt(vPos, uNear > 0.5 ? n : normalize(vNormal));
+        c = shine(base, n, v, rough, f0, ao, sun) + lampsOn(vPos, n, v, base, rough, 0.04) * (0.35 + 0.65 * ao);
+        // the one who is filmed is picked out from the dark a little, along the edges
+        if (uNear > 0.5) c += (base * 0.030 + 0.030 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * vec3(0.72, 0.88, 1.15) * uLamp.x;
+    }
+    if (uNear < 0.5) c = airTo(c, vPos);
+    o = vec4(c, uNear > 0.5 ? 0.0 : off(far));
+}

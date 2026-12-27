@@ -1,0 +1,24 @@
+# The prologue: the first message, the machine, the puppy found, ashore
+tale 2 7
+touch
+rest 1.5
+shot g1
+ride
+put 14 -150 10
+run 1.5 0 0
+rest 0.4
+shot g2
+take
+rest 0.7
+run 2 0 0
+rest 0.5
+shot g3
+put 0 -40 180
+run 2.6 0 0
+rest 3
+shot g4
+touch
+touch
+foot
+rest 4
+shot g5

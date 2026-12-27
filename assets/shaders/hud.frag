@@ -1,0 +1,142 @@
+// The few round buttons and the count of frames.
+in vec2 vUv;
+uniform int uWhat;                       // 0 the weather, 1 the picture's quality, 2 the sound, 3 the count, 4 on foot or riding
+uniform int uValue;
+uniform float uTurn;                     // an arrow's way
+uniform float uPx;                       // half its size, in pixels
+out vec4 o;
+float seg(vec2 p, vec2 a, vec2 b) {
+    vec2 q = p - a, d = b - a;
+    return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0));
+}
+void main() {
+    vec2 p = vUv;
+    float e = 1.5 / uPx, a = 0.0;
+    if (uWhat == 3) {
+        vec2 q = vec2((p.x + 1.0) * 1.5, (p.y + 1.0) * 0.8);
+        a = number(q, uValue, 0.07);
+        float s = number(q + vec2(-0.04, 0.05), uValue, 0.12);
+        o = vec4(vec3(a), max(a * 0.92, s * 0.35));
+        return;
+    }
+    if (uWhat == 7) {
+        // an arrow at the edge: that way
+        float c = cos(uTurn), s = sin(uTurn);
+        vec2 q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
+        float d = min(seg(q, vec2(0.62, 0.0), vec2(0.10, 0.44)), seg(q, vec2(0.62, 0.0), vec2(0.10, -0.44))) - 0.10;
+        a = smoothstep(e, 0.0, d);
+        o = vec4(mix(vec3(0.0), vec3(1.0, 0.86, 0.55), a), max(a, 0.35 * smoothstep(0.16, 0.0, d)));
+        return;
+    }
+    float r = length(p);
+    if (r > 1.0) discard;
+    float glass = 0.30 * smoothstep(1.0, 1.0 - e, r), rim = smoothstep(e * 1.6, 0.0, abs(r - 0.93));
+    if (uWhat == 0) {
+        if (uValue == 0) {
+            // a low sun on the water's line
+            float s = max(smoothstep(0.30 + e, 0.30, length(p - vec2(0.0, 0.0))) * step(-0.02, p.y), 0.0);
+            for (int i = 1; i < 6; i++) {
+                float t = 3.14159 * float(i) / 6.0;
+                vec2 d = vec2(cos(t), sin(t));
+                s = max(s, smoothstep(0.045 + e, 0.045, seg(p, d * 0.43, d * 0.58)));
+            }
+            s = max(s, smoothstep(0.045 + e, 0.045, seg(p, vec2(-0.55, -0.14), vec2(0.55, -0.14))));
+            s = max(s, smoothstep(0.045 + e, 0.045, seg(p, vec2(-0.32, -0.32), vec2(0.32, -0.32))));
+            a = s;
+        } else if (uValue == 1) {
+            float s = smoothstep(0.27 + e, 0.27, r);
+            for (int i = 0; i < 8; i++) {
+                float t = 3.14159 * float(i) / 4.0;
+                vec2 d = vec2(cos(t), sin(t));
+                s = max(s, smoothstep(0.045 + e, 0.045, seg(p, d * 0.42, d * 0.58)));
+            }
+            a = s;
+        } else if (uValue == 3) {
+            // a young moon and two stars
+            a = smoothstep(0.42 + e, 0.42, length(p - vec2(-0.04, -0.02))) * smoothstep(0.36, 0.36 + e, length(p - vec2(0.15, 0.10)));
+            for (int i = 0; i < 2; i++) {
+                vec2 q = abs(p - (i == 0 ? vec2(0.24, 0.20) : vec2(0.40, -0.16)));
+                a = max(a, smoothstep(e, 0.0, pow(pow(q.x, 0.6) + pow(q.y, 0.6), 1.667) - (i == 0 ? 0.17 : 0.11)));
+            }
+        } else {
+            float d = min(min(length(p - vec2(-0.24, 0.12)) - 0.20, length(p - vec2(0.06, 0.22)) - 0.27), length(p - vec2(0.32, 0.08)) - 0.17);
+            d = min(d, seg(p, vec2(-0.24, 0.03), vec2(0.32, 0.03)) - 0.11);
+            a = smoothstep(e, 0.0, d);
+            for (int i = 0; i < 3; i++) {
+                float x = float(i) * 0.24 - 0.2;
+                a = max(a, smoothstep(0.04 + e, 0.04, seg(p, vec2(x, -0.22), vec2(x - 0.10, -0.48))));
+            }
+        }
+    } else if (uWhat == 4) {
+        float d;
+        if (uValue == 0) {
+            // one walking
+            d = length(p - vec2(0.06, 0.42)) - 0.12;
+            d = min(d, seg(p, vec2(0.03, 0.18), vec2(-0.03, -0.10)) - 0.085);
+            d = min(d, min(seg(p, vec2(-0.03, -0.10), vec2(0.17, -0.27)), seg(p, vec2(0.17, -0.27), vec2(0.13, -0.52))) - 0.05);
+            d = min(d, min(seg(p, vec2(-0.03, -0.10), vec2(-0.08, -0.31)), seg(p, vec2(-0.08, -0.31), vec2(-0.27, -0.48))) - 0.05);
+            d = min(d, min(seg(p, vec2(0.05, 0.17), vec2(0.25, 0.00)), seg(p, vec2(0.02, 0.17), vec2(-0.21, 0.02))) - 0.04);
+        } else {
+            // a bar with its two grips
+            d = min(seg(p, vec2(-0.30, 0.16), vec2(-0.12, -0.02)), seg(p, vec2(0.30, 0.16), vec2(0.12, -0.02))) - 0.05;
+            d = min(d, min(seg(p, vec2(-0.50, 0.16), vec2(-0.30, 0.16)), seg(p, vec2(0.50, 0.16), vec2(0.30, 0.16))) - 0.075);
+            d = min(d, min(seg(p, vec2(-0.12, -0.02), vec2(0.12, -0.02)) - 0.05, max(abs(length(p - vec2(0.0, -0.30)) - 0.15) - 0.05, -1.0)));
+        }
+        a = smoothstep(e, 0.0, d) * (uValue == 2 ? 0.3 : 1.0);
+    } else if (uWhat == 5 && uValue == 0) {
+        // past it: two heads of an arrow and a bar
+        for (int i = 0; i < 2; i++) {
+            float x = -0.40 + 0.34 * float(i);
+            vec2 q = p - vec2(x, 0.0);
+            a = max(a, smoothstep(e, 0.0, max(-q.x, max(abs(q.y) - 0.32 + q.x * 0.94, q.x - 0.34))));
+        }
+        a = max(a, smoothstep(e, 0.0, max(abs(p.x - 0.36) - 0.05, abs(p.y) - 0.30)));
+    } else if (uWhat == 5 || uWhat == 6) {
+        if (uValue == 2 && uWhat == 6) {
+            // the shore: a house over a wave
+            float d = max(abs(p.x) - 0.26, abs(p.y - 0.04) - 0.17);
+            d = min(d, max(p.y - 0.52 + abs(p.x), 0.20 - p.y));
+            a = smoothstep(e, 0.0, d);
+            a = max(a, smoothstep(0.045 + e, 0.045, abs(p.y + 0.36 + 0.06 * sin(p.x * 12.0)) + max(0.0, abs(p.x) - 0.45)));
+        } else if (uValue == 1 && uWhat == 6) {
+            float d = min(seg(p, vec2(-0.30, 0.16), vec2(-0.12, -0.02)), seg(p, vec2(0.30, 0.16), vec2(0.12, -0.02))) - 0.05;
+            d = min(d, min(seg(p, vec2(-0.50, 0.16), vec2(-0.30, 0.16)), seg(p, vec2(0.50, 0.16), vec2(0.30, 0.16))) - 0.075);
+            d = min(d, min(seg(p, vec2(-0.12, -0.02), vec2(0.12, -0.02)) - 0.05, max(abs(length(p - vec2(0.0, -0.30)) - 0.15) - 0.05, -1.0)));
+            a = smoothstep(e, 0.0, d);
+        } else {
+            // a paw
+            vec2 q = p - vec2(0.0, -0.20);
+            float d = length(q * vec2(1.0, 1.25)) - 0.25;
+            d = min(d, length((p - vec2(-0.36, 0.05)) * vec2(1.25, 1.0)) - 0.13);
+            d = min(d, length((p - vec2(0.36, 0.05)) * vec2(1.25, 1.0)) - 0.13);
+            d = min(d, length((p - vec2(-0.14, 0.30)) * vec2(1.25, 1.0)) - 0.14);
+            d = min(d, length((p - vec2(0.14, 0.30)) * vec2(1.25, 1.0)) - 0.14);
+            a = smoothstep(e, 0.0, d);
+        }
+        if (uWhat == 6) {
+            // a sign over a place: gold on dark glass
+            o = vec4(mix(vec3(0.05, 0.06, 0.07), vec3(1.0, 0.86, 0.55), max(a, rim)), max(0.55 * smoothstep(1.0, 1.0 - e, r), max(a, rim)));
+            return;
+        }
+    } else if (uWhat == 1) {
+        for (int i = 0; i < 3; i++) {
+            float x = float(i) * 0.27 - 0.27, h = 0.24 + 0.22 * float(i);
+            float d = max(abs(p.x - x) - 0.085, max(-0.36 - p.y, p.y + 0.36 - h - 0.06));
+            float s = smoothstep(e, 0.0, d);
+            a = max(a, s * (i <= uValue ? 1.0 : 0.28));
+        }
+    } else {
+        float d = max(abs(p.x + 0.32) - 0.13, abs(p.y) - 0.14);
+        d = min(d, max(max(-0.30 - p.x, p.x + 0.02), abs(p.y) - 0.14 - max(p.x + 0.24, 0.0) * 1.0));
+        a = smoothstep(e, 0.0, d);
+        if (uValue == 1) {
+            for (int i = 0; i < 2; i++) {
+                vec2 q = p - vec2(-0.02, 0.0);
+                float w = abs(length(q) - (0.26 + 0.19 * float(i))) - 0.04;
+                w = max(w, abs(atan(q.y, q.x)) - 0.75);
+                a = max(a, smoothstep(e, 0.0, w));
+            }
+        } else a = max(a, max(smoothstep(0.04 + e, 0.04, seg(p, vec2(0.14, -0.16), vec2(0.46, 0.16))), smoothstep(0.04 + e, 0.04, seg(p, vec2(0.14, 0.16), vec2(0.46, -0.16)))));
+    }
+    o = vec4(mix(vec3(0.02, 0.04, 0.06), vec3(1.0), max(a, rim * 0.6)), max(glass, max(a * 0.95, rim * 0.5)));
+}

@@ -1,0 +1,15 @@
+# name=words; | begins a new line
+title=CALASAL
+call.head=A puppy at sea
+call=The wind took a ball into the water, and a puppy went in after it. The waves are carrying both away from the shore.||By the slipway stands a machine that drives and floats. Reach the puppy, come up to it slowly, bring it ashore.
+ashore.head=Ashore
+ashore=The puppy is wet, but whole.||Next comes the way to the vets'. That street is not built yet.
+go=Touch to go on
+hint.walk=Hold a finger: go. Move it aside: turn.
+hint.machine=To the machine by the slipway
+hint.mount=The first sign at the top: get on
+hint.ride=Finger held: gas. Aside: steer. Pulled down: brake.
+hint.sea=Down the slipway, into the water
+hint.slow=Slower: pull the finger down
+hint.near=Come up close and let go
+hint.back=The puppy is aboard. Back to the slipway.

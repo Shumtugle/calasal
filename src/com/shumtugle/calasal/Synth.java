@@ -1,0 +1,137 @@
+package com.shumtugle.calasal;
+
+/** What is heard, made up sample by sample: the engine, the surf, the wind, water torn by the hull. */
+final class Synth {
+    static final int RATE = 44100;
+    // what it is told of the ride
+    volatile float rev = 0.15f, speed, afloat, shore = 0.5f, splash, storm, loud;
+    /** How many of each there have been: a yap, a whine, thunder; where the last voice was, how loud. */
+    volatile int yaps, whines, thunders;
+    volatile float pan, near;
+    private float r = 0.15f, v, a, s = 0.5f, p, st, l;
+    private double turn, half, slow1, slow2;
+    private float b0, b1, b2, low1, low2, hiss1, hiss2, eng1, eng2, rush1, rush2, wind1, wind2;
+    private int yapped, whined, thundered, voice = -1;
+    private float va, vl, vr, f1a, f1b, f2a, f2b, th = 9f, tl1, tl2, tl3, drops;
+    private double vp;
+    private int seed = 12345;
+
+    /** A small dog's voice: a buzz whose pitch leaps up and falls, through a throat of two hollows. */
+    private float dog(float w) {
+        if (yaps != yapped) { yapped = yaps; start(0); }
+        if (whines != whined) { whined = whines; start(1); }
+        if (voice < 0) return 0f;
+        va += 1f / RATE;
+        float len = voice == 0 ? 0.17f : 0.55f, u = va / len;
+        if (u >= 1f) { voice = -1; return 0f; }
+        float f = voice == 0 ? 560f + 620f * M4.sin(3.1416f * (float) Math.pow(u, 0.6)) : 880f + 420f * M4.sin(3.1416f * u) + 24f * M4.sin(va * 190f);
+        vp += f / RATE;
+        vp -= Math.floor(vp);
+        float p = (float) vp, buzz = voice == 0 ? 1f - 2f * p + 0.35f * w : 0.8f * M4.sin(6.2832f * p) + 0.25f * M4.sin(12.566f * p) + 0.06f * w;
+        float e = Math.min(1f, va / (voice == 0 ? 0.008f : 0.07f)) * (voice == 0 ? (float) Math.pow(1f - u, 1.3) : (float) Math.sqrt(1f - u) * 0.45f);
+        // the hollows: the mouth opens and shuts
+        float open = M4.sin(3.1416f * u), c1 = 2f * M4.sin(3.1416f * (900f + 700f * open) / RATE), c2 = 2f * M4.sin(3.1416f * (2300f + 500f * open) / RATE);
+        f1a += c1 * (buzz - f1b - 0.22f * f1a);
+        f1b += c1 * f1a;
+        f2a += c2 * (buzz - f2b - 0.25f * f2a);
+        f2b += c2 * f2a;
+        return (f1a * 0.30f + f2a * 0.16f + buzz * 0.05f) * e;
+    }
+
+    private void start(int k) {
+        voice = k;
+        va = 0f;
+        float a = Math.max(-1f, Math.min(1f, pan));
+        vl = near * (float) Math.sqrt(0.5f - 0.42f * a);
+        vr = near * (float) Math.sqrt(0.5f + 0.42f * a);
+    }
+
+    /** Thunder: a crack, then rolling off lower and lower. */
+    private float thunder(float w) {
+        if (thunders != thundered) { thundered = thunders; th = -0.35f; }
+        if (th > 6f) return 0f;
+        th += 1f / RATE;
+        if (th < 0f) return 0f;
+        float cut = 0.012f + 0.16f * (float) Math.exp(-th * 5f);
+        tl1 += (w - tl1) * cut;
+        tl2 += (tl1 - tl2) * cut;
+        tl3 += (tl2 - tl3) * 0.0009f;
+        float roll = 0.55f + 0.45f * M4.sin(th * 7.3f + 2f * M4.sin(th * 3.1f));
+        return (tl2 - tl3) * (0.9f * (float) Math.exp(-th * 6f) + 2.4f * roll * (float) Math.exp(-th * 0.85f) * Math.min(1f, th * 6f));
+    }
+
+    private float noise() {
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        return seed / 2147483648f;
+    }
+
+    /** So many frames of two, into out. */
+    void fill(short[] out, int frames) {
+        float k = 0.0006f;
+        for (int i = 0; i < frames; i++) {
+            r += (rev - r) * k;
+            v += (speed - v) * k;
+            a += (afloat - a) * k;
+            s += (shore - s) * k * 0.4f;
+            p += (splash - p) * (splash > p ? 0.01f : 0.0005f);
+            st += (storm - st) * k * 0.3f;
+            l += (loud - l) * 0.0004f;
+            float w = noise(), w2 = noise();
+            // pinkish
+            b0 = 0.99765f * b0 + w * 0.0990460f;
+            b1 = 0.96300f * b1 + w * 0.2965164f;
+            b2 = 0.57000f * b2 + w * 1.0526913f;
+            float pink = (b0 + b1 + b2 + w * 0.1848f) * 0.16f;
+
+            // a twin: two uneven strokes a turn, through its pipe
+            double f = 26 + 92 * r;
+            turn += f / RATE;
+            if (turn >= 1) turn -= 1;
+            half += f * 0.5 / RATE;
+            if (half >= 1) half -= 1;
+            float t = (float) turn, h = (float) half;
+            float beat = (float) (Math.exp(-t * 7.0) + 0.7 * Math.exp(-((t + 0.42f) % 1f) * 8.0)) * (1f + 0.22f * M4.sin(6.28318f * h));
+            float raw = beat - 0.24f + w * 0.10f * beat;
+            float cut = 0.035f + 0.16f * r;
+            eng1 += (raw - eng1) * cut;
+            eng2 += (eng1 - eng2) * cut;
+            float engine = (eng2 * 0.75f + (eng1 - eng2) * 0.6f) * (0.20f + 0.34f * r) * (1f - 0.2f * a);
+
+            // the surf: slow swells of hiss, a rumble under them
+            slow1 += 0.105 / RATE;
+            slow2 += 0.067 / RATE;
+            float swell = 0.5f + 0.5f * (float) Math.sin(6.28318 * slow1), swell2 = 0.5f + 0.5f * (float) Math.sin(6.28318 * slow2 + 2);
+            swell = swell * swell * swell;
+            low1 += (pink - low1) * 0.02f;
+            hiss1 += (pink - hiss1) * (0.10f + 0.25f * swell);
+            hiss2 += (w2 * 0.16f - hiss2) * (0.08f + 0.2f * swell2 * swell2);
+            float far = 0.25f + 0.75f * s;
+            float surfL = (hiss1 * (0.10f + 0.55f * swell) + low1 * 0.9f) * far * (0.65f + 0.9f * st);
+            float surfR = (hiss2 * (0.10f + 0.55f * swell2 * swell2) * 2.2f + low1 * 0.9f) * far * (0.65f + 0.9f * st);
+
+            // the water along the hull; the wind past the ears
+            float fast = Math.min(1f, v / 24f);
+            rush1 += (w - rush1) * (0.10f + 0.25f * fast);
+            rush2 += (rush1 - rush2) * 0.03f;
+            float rush = (rush1 - rush2) * (0.20f * fast * a + 0.55f * p);
+            wind1 += (w2 - wind1) * (0.012f + 0.035f * fast);
+            wind2 += (wind1 - wind2) * 0.004f;
+            float wind = (wind1 - wind2) * (0.75f * fast * fast + 0.5f * st);
+
+            // rain on everything near: a hiss, single drops in it
+            drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
+            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2);
+            out[i * 2] = clip((mid + surfL + dog * vl) * l);
+            out[i * 2 + 1] = clip((mid + surfR + dog * vr) * l);
+        }
+    }
+
+    private static short clip(float f) {
+        f *= 1.15f;
+        // round off what is too loud
+        f = f / (float) Math.sqrt(1f + f * f);
+        return (short) (f * 32000f);
+    }
+}

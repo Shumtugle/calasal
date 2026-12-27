@@ -1,0 +1,131 @@
+// What every pass over the scene shares: the light, the shadows, the air between.
+uniform highp vec3 uEye;
+uniform highp float uTime;
+uniform vec3 uSun;
+uniform vec3 uSunCol;
+uniform sampler2D uSky;
+uniform float uSkyLod;                 // the sky picture's smallest size, as a level
+uniform highp sampler2DShadow uShadow; // the place's own shadows, drawn once for a weather
+uniform highp sampler2DShadow uClose;  // the machine's and its rider's, drawn every frame
+uniform highp mat4 uShadowMat;
+uniform highp mat4 uCloseMat;
+uniform float uFog;
+uniform float uSoft;                   // 1: shadows with soft edges
+uniform vec4 uPane;                      // the mirror in the street: the picture's size, whether it shows now, where its plane is
+uniform float uClip;                   // the mirror's pass: 1, nothing under the water; 2, nothing behind the mirror in the street
+uniform mediump sampler2DArray uStuff;
+uniform mediump sampler2DArray uRelief;
+
+uniform highp vec4 uLamp;              // the street's lamps: how bright, where the first stands, the rows by the houses and by the sea
+uniform highp vec4 uHead;              // the machine's headlamp: where, how bright
+uniform vec3 uHeadWay;
+
+const float TILE[11] = float[11](2.4, 6.0, 2.4, 3.0, 2.0, 2.2, 1.5, 2.0, 0.9, 0.30, 5.0);
+
+vec3 skyAt(vec3 d, float lod) { return textureLod(uSky, skyUv(d), lod).rgb; }
+
+float lit(highp sampler2DShadow m, highp vec4 lp, float texel, float bias, float soft) {
+    highp vec3 p = lp.xyz / lp.w * 0.5 + 0.5;
+    if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+    p.z -= bias;
+    if (soft < 0.5) return texture(m, p);
+    float s = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 2.39996, q = sqrt((float(i) + 0.5) / 8.0) * 2.1;
+        s += texture(m, vec3(p.xy + vec2(cos(a), sin(a)) * q * texel, p.z));
+    }
+    return s * 0.125;
+}
+float sunAt(highp vec3 p, vec3 n) {
+    vec3 q = p + n * 0.09;
+    float s = lit(uShadow, uShadowMat * vec4(q, 1.0), 1.0 / 4096.0, 0.0006, uSoft);
+    if (s > 0.0 && distance(p, uEye) < 9.0) s *= lit(uClose, uCloseMat * vec4(p + n * 0.006, 1.0), 1.0 / 1024.0, 0.0012, 1.0);
+    return s;
+}
+
+float ggx(float nh, float a) {
+    float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0;
+    return a2 / (3.14159 * d * d);
+}
+
+/** One lamp's light on a face: its diffuse part, and its shine toward the eye. */
+vec3 lampOn(highp vec3 p, vec3 n, vec3 v, highp vec3 at, vec3 base, float r, float f0) {
+    vec3 l = at - p;
+    float d2 = dot(l, l);
+    l *= inversesqrt(d2);
+    // its hood keeps the light from what is above it
+    float w = clamp(1.0 - d2 / 900.0, 0.0, 1.0), down = smoothstep(-0.10, 0.30, l.y);
+    float nl = max(dot(n, l) * 0.92 + 0.08, 0.0), a = max(r * r, 0.03);
+    vec3 h = normalize(l + v);
+    float s = min(ggx(max(dot(n, h), 0.0), a), 30.0) * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * 0.8;
+    return (base + s) * nl * w * w * down / (d2 + 1.2);
+}
+/** All that burns at night, on a face: the two or three lamps nearest, the shops' windows, the headlamp. */
+vec3 lampsOn(highp vec3 p, vec3 n, vec3 v, vec3 base, float r, float f0) {
+    vec3 c = vec3(0.0);
+    if (uLamp.x > 0.0) {
+        for (int row = 0; row < 2; row++) {
+            highp float z = row == 0 ? uLamp.z : uLamp.w, x0 = uLamp.y + (row == 0 ? 0.0 : 12.0), k = (p.x - x0) / 24.0, a = floor(k);
+            if (abs(p.z - z) > 30.0) continue;
+            for (int i = 0; i < 2; i++) {
+                highp float x = x0 + (a + float(i)) * 24.0;
+                if (x < x0 - 1.0 || x > 128.0 || row == 1 && abs(x) < 5.0) continue;
+                c += lampOn(p, n, v, vec3(x, 8.72, z), base, r, f0) * vec3(1.0, 0.60, 0.27) * 25.0;
+            }
+        }
+        // what the shops' windows throw out over the pavement
+        if (p.z < 13.1 && p.z > 0.0 && p.y < 9.0 && p.x > -236.0 && p.x < 112.0) {
+            float out1 = 13.1 - p.z, bay = smoothstep(0.30, 0.62, vnoise(vec3(p.x * 0.23, 1.0, 4.0)));
+            float up = max(n.y, 0.0) * 0.5 + max(n.z, 0.0) * 0.8 + 0.08;
+            c += base * vec3(1.0, 0.56, 0.25) * bay * up * 0.55 / (1.0 + out1 * out1 * 0.30) * smoothstep(9.0, 5.5, p.y);
+        }
+        c *= uLamp.x;
+        // the night is never quite black: a little comes back off everything round about
+        c += base * vec3(0.018, 0.026, 0.040) * uLamp.x * (0.6 + 0.4 * n.y);
+    }
+    if (uHead.w > 0.01) {
+        highp vec3 l = uHead.xyz - p;
+        float d2 = dot(l, l);
+        l *= inversesqrt(d2);
+        float cone = smoothstep(0.86, 0.985, dot(-l, normalize(uHeadWay)));
+        c += base * (max(dot(n, l), 0.0) * 0.9 + 0.1) * cone * vec3(1.0, 0.93, 0.80) * 55.0 * uHead.w / (d2 + 14.0);
+    }
+    return c;
+}
+
+/** The light a face gives back: base its colour, r how rough, f0 its shine head on, ao how open it is. */
+vec3 shine(vec3 base, vec3 n, vec3 v, float r, vec3 f0, float ao, float sun) {
+    float nl = max(dot(n, uSun), 0.0), nv = max(dot(n, v), 0.02);
+    vec3 h = normalize(uSun + v);
+    float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);
+    float a = max(r * r, 0.015);
+    vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+    float k = (r + 1.0) * (r + 1.0) * 0.125;
+    float g = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+    vec3 direct = (base + min(f * ggx(nh, a) * g * 3.14159, vec3(30.0))) * nl * sun * uSunCol;
+    vec3 amb = skyAt(normalize(n * vec3(1.0, 0.8, 1.0) + vec3(0.0, 0.25, 0.0)), uSkyLod - 2.0);
+    vec3 fe = f0 + (max(vec3(1.0 - r), f0) - f0) * pow(1.0 - nv, 5.0);
+    vec3 rd = reflect(-v, n);
+    float hor = clamp(1.0 + rd.y * 1.4, 0.0, 1.0);
+    vec3 env = skyAt(rd, r * (uSkyLod - 2.5)) * mix(0.35, 1.0, hor * hor);
+    return direct + base * amb * ao + env * fe * ao * (1.0 - 0.55 * r) * (0.25 + 0.75 * max(sun, 1.0 - r));
+}
+
+vec3 airTo(vec3 c, highp vec3 p) {
+    highp vec3 d = p - uEye;
+    highp float l = length(d);
+    d /= l;
+    float low = exp(-max(p.y, 0.0) / 60.0);
+    float f = 1.0 - exp(-l * uFog * (0.45 + 0.55 * low));
+    vec3 in1 = skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.5 + 0.025, d.z)), 3.0);
+    return mix(c, in1, f);
+}
+
+vec3 bend(vec3 n, vec3 t, vec3 b, vec2 xy, float much) {
+    return normalize(n * sqrt(max(1.0 - dot(xy, xy) * much * much, 0.05)) + (t * xy.x + b * xy.y) * much);
+}
+/** With the picture goes how far off each spot is; in the mirror's, only that something is there. */
+/** What the pass under way leaves out: under the water, or behind the mirror in the street. */
+bool cut(vec3 p) { return uClip > 1.5 ? p.z > uPane.w - 0.2 : uClip > 0.5 && p.y < 0.02; }
+float off(float far) { return uClip > 0.5 ? 1.0 : far; }
+vec3 lin(vec3 c) { return c * c * (c * 0.305306 + 0.682171) + c * 0.012522; }

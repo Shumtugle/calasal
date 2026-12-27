@@ -1,0 +1,1286 @@
+package com.shumtugle.calasal;
+
+import static android.opengl.GLES30.*;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+
+/** Draws the place and the ride, light by light, onto the screen. */
+final class Render {
+    // the weathers: the sun's way (round, up; degrees), its light; clouds, storm, how the sky is seeded;
+    // haze, exposure, wind, how ruffled the water; lit windows; the deep water's colour; the picture's tint
+    private static final float[][] MOODS = {
+            {-118f, 6.2f, 3.05f, 1.50f, 0.57f, 0.40f, 0f, 3.7f, 0.0011f, 0.92f, 0.8f, 0.95f, 0.75f, 0.004f, 0.030f, 0.036f, 1.02f, 1.0f, 0.98f},
+            {-60f, 44f, 2.62f, 2.42f, 2.13f, 0.27f, 0f, 21.3f, 0.00055f, 0.555f, 0.6f, 0.85f, 0f, 0.004f, 0.050f, 0.070f, 1.0f, 1.0f, 1.0f},
+            {-112f, 13f, 0.42f, 0.37f, 0.31f, 0.93f, 1f, 5.3f, 0.0032f, 1.25f, 2.2f, 1.75f, 1f, 0.012f, 0.042f, 0.047f, 0.98f, 1.0f, 1.03f},
+            {-128f, 31f, 0.190f, 0.245f, 0.340f, 0.34f, 0f, 14.2f, 0.0012f, 1.80f, 0.6f, 0.80f, 1.35f, 0.0004f, 0.0022f, 0.0042f, 1.0f, 1.0f, 1.0f},
+    };
+    // the lamps in the street for each weather, the lighthouse's beams, how much the hour is softened for the eyes
+    private static final float[] LAMPS = {0f, 0f, 0.42f, 1f}, BEAMS = {0f, 0f, 0.55f, 1f}, CALM = {1f, 0.6f, 0f, 0.5f};
+    private static final int SKY_W = 2048, SKY_H = 1024, SKY_LODS = 9, TILE = 1024, LAYERS = 11, SHADOW = 4096, CLOSE = 1024, TRAIL = 512;
+    private static final float TRAIL_WIDE = 84f, RIPPLE_SIDE = 17f;
+    private static final float[] DEEP = {9f, 26f, 12f, 11f, 13f, 11f, 9f, 22f, 26f, 14f, 6f};
+
+    private final World w;
+    private final Place place;
+    private final Program.Files files;
+    // the pictures' quality: how large they are drawn, how many samples, the mirror, soft shadows
+    int quality = 2;
+    // the ways down, for when frames come late: the size drawn at, the samples; and where on them it is
+    private static final float[] SIZES = {1f, 1f, 0.9f, 0.8f, 0.7f, 0.62f, 0.55f, 0.48f};
+    private static final int[] SAMPLES = {4, 2, 2, 2, 2, 2, 2, 2};
+    private int down;
+    private int sw, sh, W, H, samples;
+    private boolean dirty, moody;
+    private int mood = -1;
+    // programs
+    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain;
+    // what stands: arrays and counts
+    private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
+    private Part town, townNear, townFar, rocks, rocksFar, land;
+    private Kind bush, bushFar, tuft;
+    private final Kind[] palm = new Kind[3], palmFar = new Kind[3];
+    private FloatBuffer fMany;
+    // the sides of what is seen, facing in: four numbers each
+    private final float[] sides = new float[24];
+    /** For the trial: what is left out (see Trial), and a size and smoothing that are held to. */
+    int without;
+    private float heldSize;
+    private int heldSamples = -1;
+    /** Triangles sent in the last frame. */
+    int sent;
+    private int bBuoy, bSpray;
+    private FloatBuffer fBuoy, fSpray;
+    // pictures
+    private int tStuff, tRelief, tSky, tShadow, tClose, tGround, tRipple, tScene, tMirror, tRays;
+    private final int[] tTrail = new int[2], tGlow = new int[7], fGlow = new int[7], gw = new int[7], gh = new int[7], fTrail = new int[2];
+    private int fSky, fShadow, fClose, fRipple, fDraw, fScene, fMirror, fRays, rColor, rDepth, rMirror;
+    private int mw, mh, trail;
+    private float trailX, trailZ, wasX, wasZ;
+    // the light
+    private final float[] sun = new float[3], shadowMat = new float[16], closeMat = new float[16];
+    // the eye
+    private final float[] view = new float[16], proj = new float[16], vp = new float[16], back = new float[16], wasVP = new float[16], flip = new float[16], mirrorVP = new float[16];
+    private final float[] right = new float[3], up = new float[3], behind = new float[3];
+    private final float[] ONE = new float[16];
+    private float tanY, aspect, lastX, lastY, lastZ;
+    private boolean first = true;
+    private int stage;
+    private String fault;
+    /** Frames a second, as counted. */
+    int fps;
+    boolean sound = true;
+    private float span, settle = 2f, calm, patience = 5f, tried = 99f;
+    private int spanned;
+
+    Render(World w, Place place, Program.Files files) {
+        this.w = w;
+        this.place = place;
+        this.files = files;
+        for (int i = 0; i < 4; i++) ONE[i * 5] = 1f;
+    }
+
+    // ---- getting ready, a little every frame ----
+
+    /** The surface is new: everything on the graphics side is to be made again. */
+    void created() {
+        stage = 0;
+        mood = -1;
+        pages.clear();
+        first = true;
+        W = 0;
+        fDraw = 0;
+        glDisable(GL_BLEND);
+    }
+
+    void screen(int a, int b) {
+        sw = a;
+        sh = b;
+        dirty = true;
+    }
+
+    boolean ready() { return stage > 100; }
+
+    /** Does the next piece of getting ready; how far along, 0 to 1. */
+    float prepare() {
+        int s = stage;
+        if (s < 100) {
+            if (program(s)) { stage++; return 0.02f * s; }
+            stage = 100;
+            vNone = array();
+            return 0.4f;
+        }
+        if (s == 100) {
+            if (!place.done) return 0.4f + 0.08f * place.part;
+            chance();
+            stuff();
+            upload();
+            targets();
+            stage = 101;
+        }
+        return 1f;
+    }
+
+    private boolean program(int s) {
+        String S = "noise skymap scene";
+        switch (s) {
+            case 0: pPaint = new Program(files, "paint", "full.vert", "paint.frag", "", "noise", ""); return true;
+            case 1: pRelief = new Program(files, "relief", "full.vert", "relief.frag", "", "", ""); return true;
+            case 2: pSky = new Program(files, "sky", "full.vert", "sky.frag", "", "noise skymap", ""); return true;
+            case 3: pSolid = new Program(files, "solid", "solid.vert", "solid.frag", "", S + " digits", ""); return true;
+            case 4: pPlant = new Program(files, "plant", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED"); return true;
+            case 5: pBuoy = new Program(files, "buoy", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define BUOY"); return true;
+            case 6: pLand = new Program(files, "land", "land.vert", "land.frag", "", S, ""); return true;
+            case 7: pBack = new Program(files, "back", "full.vert", "back.frag", "", S, ""); return true;
+            case 8: pWater = new Program(files, "water", "water.vert", "water.frag", "noise water", S + " water", ""); return true;
+            case 9: pFall = new Program(files, "fall", "fall.vert", "fall.frag", "", S, ""); return true;
+            case 10: pSpray = new Program(files, "spray", "spray.vert", "spray.frag", "", S, ""); return true;
+            case 11: pDepth = new Program(files, "depth", "depth.vert", "depth.frag", "", "", ""); return true;
+            case 12: pDepths = new Program(files, "depths", "depth.vert", "depth.frag", "", "", "#define INSTANCED"); return true;
+            case 13: pRipple = new Program(files, "ripple", "full.vert", "ripple.frag", "", "noise", ""); return true;
+            case 14: pTrail = new Program(files, "trail", "full.vert", "trail.frag", "", "noise", ""); return true;
+            case 15: pGlow = new Program(files, "glow", "full.vert", "glow.frag", "", "", ""); return true;
+            case 16: pRays = new Program(files, "rays", "full.vert", "rays.frag", "", "noise", ""); return true;
+            case 17: pFinal = new Program(files, "final", "full.vert", "final.frag", "", "noise", ""); return true;
+            case 18: pHud = new Program(files, "hud", "hud.vert", "hud.frag", "", "digits", ""); return true;
+            case 19: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
+            case 20: pRain = new Program(files, "rain", "rain.vert", "rain.frag", "", "", ""); return true;
+            default: return false;
+        }
+    }
+
+    private static int one(int kind) {
+        int[] a = new int[1];
+        if (kind == 0) glGenTextures(1, a, 0);
+        else if (kind == 1) glGenFramebuffers(1, a, 0);
+        else if (kind == 2) glGenRenderbuffers(1, a, 0);
+        else if (kind == 3) glGenBuffers(1, a, 0);
+        else glGenVertexArrays(1, a, 0);
+        return a[0];
+    }
+
+    private static int array() { return one(4); }
+
+    private static void bind(int unit, int target, int t) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(target, t);
+    }
+
+    private static int texture(int target, int format, int w, int h, int deep, int levels, boolean smooth, boolean repeat) {
+        int t = one(0);
+        bind(15, target, t);
+        if (target == GL_TEXTURE_2D_ARRAY) glTexStorage3D(target, levels, format, w, h, deep);
+        else glTexStorage2D(target, levels, format, w, h);
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, levels > 1 ? GL_LINEAR_MIPMAP_LINEAR : smooth ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(target, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+        glTexParameteri(target, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+        return t;
+    }
+
+    private static int onto(int t) {
+        int f = one(1);
+        glBindFramebuffer(GL_FRAMEBUFFER, f);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0);
+        return f;
+    }
+
+    private static int shadowMap(int n, int[] f) {
+        int t = texture(GL_TEXTURE_2D, GL_DEPTH_COMPONENT24, n, n, 0, 1, true, false);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+        f[0] = one(1);
+        glBindFramebuffer(GL_FRAMEBUFFER, f[0]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, t, 0);
+        glDrawBuffers(1, new int[]{GL_NONE}, 0);
+        return t;
+    }
+
+    private void full() {
+        glBindVertexArray(vNone);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    /** A block of chance numbers, once; it stays where every program looks for it. */
+    private void chance() {
+        int n = 64;
+        ByteBuffer b = ByteBuffer.allocateDirect(n * n * n);
+        b.put(Waves.CHANCE).flip();
+        int t = one(0);
+        bind(9, GL_TEXTURE_3D, t);
+        glTexStorage3D(GL_TEXTURE_3D, 1, GL_R8, n, n, n);
+        glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, n, n, n, GL_RED, GL_UNSIGNED_BYTE, b);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+    }
+
+    /** The painted stuffs, once. */
+    private void stuff() {
+        int levels = 11;
+        tStuff = texture(GL_TEXTURE_2D_ARRAY, GL_RGBA8, TILE, TILE, LAYERS, levels, true, true);
+        tRelief = texture(GL_TEXTURE_2D_ARRAY, GL_RGBA8, TILE, TILE, LAYERS, levels, true, true);
+        int tH = texture(GL_TEXTURE_2D, GL_RGBA16F, TILE, TILE, 0, 1, false, true);
+        String ext = glGetString(GL_EXTENSIONS);
+        if (ext != null && ext.contains("texture_filter_anisotropic")) {
+            glBindTexture(GL_TEXTURE_2D_ARRAY, tStuff);
+            glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, 8f);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, tRelief);
+            glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, 4f);
+        }
+        int f = one(1), g = one(1);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glViewport(0, 0, TILE, TILE);
+        for (int k = 0; k < LAYERS; k++) {
+            glBindFramebuffer(GL_FRAMEBUFFER, f);
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tStuff, 0, k);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tH, 0);
+            glDrawBuffers(2, new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}, 0);
+            pPaint.use().set("uLayer", k);
+            full();
+            glBindFramebuffer(GL_FRAMEBUFFER, g);
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tRelief, 0, k);
+            bind(0, GL_TEXTURE_2D, tH);
+            pRelief.use().set("uH", 0).set("uDeep", DEEP[k]);
+            full();
+        }
+        bind(15, GL_TEXTURE_2D_ARRAY, tStuff);
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tRelief);
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+        glDeleteTextures(1, new int[]{tH}, 0);
+        glDeleteFramebuffers(2, new int[]{f, g}, 0);
+    }
+
+    private int put(Mesh m, float[] many) {
+        int v = array();
+        glBindVertexArray(v);
+        glBindBuffer(GL_ARRAY_BUFFER, one(3));
+        glBufferData(GL_ARRAY_BUFFER, m.verts * Mesh.BYTES, m.corners(), GL_STATIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, one(3));
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, m.count * 4, m.order(), GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, Mesh.BYTES, 0);
+        glVertexAttribPointer(1, 3, GL_BYTE, true, Mesh.BYTES, 12);
+        glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, true, Mesh.BYTES, 16);
+        glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, false, Mesh.BYTES, 20);
+        glVertexAttribPointer(4, 2, GL_FLOAT, false, Mesh.BYTES, 24);
+        for (int i = 0; i < 5; i++) glEnableVertexAttribArray(i);
+        if (many != null) many(many, 5);
+        glBindVertexArray(0);
+        return v;
+    }
+
+    /** One of many: eight numbers each, from this input on. */
+    private int many(float[] a, int at) {
+        int b = one(3);
+        glBindBuffer(GL_ARRAY_BUFFER, b);
+        FloatBuffer f = floats(a.length);
+        f.put(a).flip();
+        glBufferData(GL_ARRAY_BUFFER, a.length * 4, f, GL_DYNAMIC_DRAW);
+        for (int k = 0; k < 2; k++) {
+            glVertexAttribPointer(at + k, 4, GL_FLOAT, false, 32, k * 16);
+            glEnableVertexAttribArray(at + k);
+            glVertexAttribDivisor(at + k, 1);
+        }
+        return b;
+    }
+
+    /** A piece of scenery, cut into cells. */
+    private final class Part {
+        final Mesh m;
+        final int v;
+
+        Part(Mesh m) {
+            this.m = m;
+            v = put(m, null);
+        }
+
+        /** Draws its cells that are in view and whose middles are from so near to so far off. */
+        void show(float from, float to) {
+            glBindVertexArray(v);
+            int start = -1, n = 0;
+            for (int i = 0; i < m.first.length; i++) {
+                float dx = m.cells[i * 2] - w.eyeX, dz = m.cells[i * 2 + 1] - w.eyeZ, d = (float) Math.sqrt(dx * dx + dz * dz);
+                boolean on = d >= from && d < to && seen(m.boxes, i * 6);
+                if (on && start >= 0 && start + n == m.first[i]) { n += m.many[i]; continue; }
+                if (n > 0) run(start, n);
+                start = on ? m.first[i] : -1;
+                n = on ? m.many[i] : 0;
+            }
+            if (n > 0) run(start, n);
+        }
+
+        private void run(int start, int n) {
+            glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, start * 4);
+            sent += n / 3;
+        }
+
+        void all() { draw(v, m.count); }
+    }
+
+    /** A thing that grows in many places. */
+    private final class Kind {
+        final Mesh m;
+        final float[] at;
+        final int v, b;
+
+        Kind(Mesh m, float[] at) {
+            this.m = m;
+            this.at = at;
+            v = put(m, null);
+            glBindVertexArray(v);
+            b = many(at, 5);
+            glBindVertexArray(0);
+        }
+
+        /** Draws those in view, from so near to so far off; the last few meters of it, smaller and smaller, if they are to fade. */
+        void show(float from, float to, float round, float high, boolean fade) {
+            fMany.clear();
+            int n = 0;
+            for (int o = 0; o < at.length; o += 8) {
+                float dx = at[o] - w.eyeX, dz = at[o + 2] - w.eyeZ, d = (float) Math.sqrt(dx * dx + dz * dz), s = at[o + 4];
+                if (d < from || d >= to || !seen(at[o], at[o + 1] + high * s, at[o + 2], round * s)) continue;
+                if (fade) s *= Math.min(1f, (to - d) / (to * 0.3f));
+                fMany.put(at[o]).put(at[o + 1]).put(at[o + 2]).put(at[o + 3]).put(s).put(at[o + 5]).put(at[o + 6]).put(0f);
+                n++;
+            }
+            if (n == 0) return;
+            fMany.flip();
+            glBindBuffer(GL_ARRAY_BUFFER, b);
+            glBufferData(GL_ARRAY_BUFFER, n * 32, fMany, GL_STREAM_DRAW);
+            draw(v, m.count, n);
+        }
+
+        void all() {
+            fMany.clear();
+            fMany.put(at).flip();
+            glBindBuffer(GL_ARRAY_BUFFER, b);
+            glBufferData(GL_ARRAY_BUFFER, at.length * 4, fMany, GL_STREAM_DRAW);
+            draw(v, m.count, at.length / 8);
+        }
+    }
+
+    /** From here on, in view means by this eye. */
+    private void look(float[] m) {
+        for (int k = 0; k < 6; k++) {
+            int row = k / 2;
+            float s = (k & 1) == 0 ? 1f : -1f, l = 0f;
+            for (int c = 0; c < 4; c++) sides[k * 4 + c] = m[c * 4 + 3] + s * m[c * 4 + row];
+            for (int c = 0; c < 3; c++) l += sides[k * 4 + c] * sides[k * 4 + c];
+            l = (float) Math.sqrt(l);
+            for (int c = 0; c < 4; c++) sides[k * 4 + c] /= l;
+        }
+    }
+
+    private boolean seen(float[] b, int o) {
+        for (int k = 0; k < 24; k += 4) {
+            float x = sides[k] > 0f ? b[o + 3] : b[o], y = sides[k + 1] > 0f ? b[o + 4] : b[o + 1], z = sides[k + 2] > 0f ? b[o + 5] : b[o + 2];
+            if (sides[k] * x + sides[k + 1] * y + sides[k + 2] * z + sides[k + 3] < 0f) return false;
+        }
+        return true;
+    }
+
+    private boolean seen(float x, float y, float z, float r) {
+        for (int k = 0; k < 24; k += 4) if (sides[k] * x + sides[k + 1] * y + sides[k + 2] * z + sides[k + 3] < -r) return false;
+        return true;
+    }
+
+    private static FloatBuffer floats(int n) { return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); }
+
+    private void upload() {
+        town = new Part(place.town);
+        townNear = new Part(place.townNear);
+        townFar = new Part(place.townFar);
+        rocks = new Part(place.rocks);
+        rocksFar = new Part(place.rocksFar);
+        land = new Part(place.land);
+        vFall = put(place.fall, null);
+        vBody = put(place.body, null);
+        vBar = put(place.bar, null);
+        vHands = put(place.hands, null);
+        vBall = put(place.ball, null);
+        for (int i = 0; i < Pup.PARTS; i++) {
+            vPup[i] = put(place.pup.on[i], null);
+            vPupBare[i] = put(place.pup.bare[i], null);
+        }
+        w.tale.pup = place.pup;
+        w.shore = place;
+        if (place.brum != null) {
+            vBrum = new int[place.brum.on.length];
+            for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
+            w.brum = place.brum;
+        }
+        bush = new Kind(place.bush, place.bushes);
+        bushFar = new Kind(place.bushFar, place.bushes);
+        tuft = new Kind(place.tuft, place.tufts);
+        for (int k = 0; k < 3; k++) {
+            palm[k] = new Kind(place.palm[k], place.palms[k]);
+            palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
+        }
+        fMany = floats(Math.max(place.bushes.length, place.tufts.length));
+        vBuoy = put(place.buoy, null);
+        glBindVertexArray(vBuoy);
+        bBuoy = many(w.buoys, 5);
+        fBuoy = floats(w.buoys.length);
+        vSpray = array();
+        glBindVertexArray(vSpray);
+        bSpray = many(w.spray.out, 0);
+        fSpray = floats(w.spray.out.length);
+        vWater = array();
+        glBindVertexArray(vWater);
+        glBindBuffer(GL_ARRAY_BUFFER, one(3));
+        glBufferData(GL_ARRAY_BUFFER, place.water.limit() * 4, place.water, GL_STATIC_DRAW);
+        ByteBuffer o = place.waterOrder();
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, one(3));
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, o.limit(), o, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 12, 0);
+        glEnableVertexAttribArray(0);
+        glBindVertexArray(0);
+        tGround = texture(GL_TEXTURE_2D, GL_RG16F, Place.GW, Place.GH, 0, 1, true, false);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.GW, Place.GH, GL_RG, GL_FLOAT, place.ground);
+    }
+
+    /** The pictures whose size does not hang on the screen's. */
+    private void targets() {
+        tSky = texture(GL_TEXTURE_2D, GL_RGBA16F, SKY_W, SKY_H, 0, SKY_LODS + 1, true, false);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        fSky = onto(tSky);
+        int[] f = new int[1];
+        tShadow = shadowMap(SHADOW, f);
+        fShadow = f[0];
+        tClose = shadowMap(CLOSE, f);
+        fClose = f[0];
+        tRipple = texture(GL_TEXTURE_2D, GL_RGBA16F, 512, 512, 0, 10, true, true);
+        fRipple = onto(tRipple);
+        for (int k = 0; k < 2; k++) {
+            tTrail[k] = texture(GL_TEXTURE_2D, GL_RGBA16F, TRAIL, TRAIL, 0, 1, true, false);
+            fTrail[k] = onto(tTrail[k]);
+            glClearColor(0f, 0f, 0f, 0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        trailX = w.x;
+        trailZ = w.z;
+        wasX = w.x;
+        wasZ = w.z;
+    }
+
+    /** The pictures that go with the screen, at the size they are drawn. */
+    private void resize() {
+        dirty = false;
+        float base = Math.min(1f, 1200f / Math.min(sw, sh)) * wide();
+        int a = Math.max(64, Math.round(sw * base) & ~1), b = Math.max(64, Math.round(sh * base) & ~1);
+        if (fDraw != 0) {
+            glDeleteFramebuffers(5, new int[]{fDraw, fScene, fMirror, fRays, fPane}, 0);
+            glDeleteTextures(1, new int[]{tPane}, 0);
+            glDeleteRenderbuffers(1, new int[]{rPane}, 0);
+            glDeleteRenderbuffers(3, new int[]{rColor, rDepth, rMirror}, 0);
+            glDeleteTextures(3, new int[]{tScene, tMirror, tRays}, 0);
+            glDeleteFramebuffers(7, fGlow, 0);
+            glDeleteTextures(7, tGlow, 0);
+        }
+        W = a;
+        H = b;
+        samples = heldSamples >= 0 ? heldSamples : quality == 0 ? 0 : Math.min(quality == 1 ? 2 : 4, SAMPLES[down]);
+        tScene = texture(GL_TEXTURE_2D, GL_RGBA16F, W, H, 0, 1, true, false);
+        fScene = onto(tScene);
+        fDraw = one(1);
+        glBindFramebuffer(GL_FRAMEBUFFER, fDraw);
+        rColor = one(2);
+        rDepth = one(2);
+        glBindRenderbuffer(GL_RENDERBUFFER, rColor);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA16F, W, H);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rColor);
+        glBindRenderbuffer(GL_RENDERBUFFER, rDepth);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, W, H);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rDepth);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE && samples > 0) {
+            // no smoothed pictures of this kind here: drawn plain
+            samples = 0;
+            glBindRenderbuffer(GL_RENDERBUFFER, rColor);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 0, GL_RGBA16F, W, H);
+            glBindRenderbuffer(GL_RENDERBUFFER, rDepth);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 0, GL_DEPTH_COMPONENT24, W, H);
+        }
+        mw = Math.max(32, W * 2 / 5);
+        mh = Math.max(32, H * 2 / 5);
+        pw = Math.max(32, W * 3 / 4);
+        ph = Math.max(32, H * 3 / 4);
+        tPane = texture(GL_TEXTURE_2D, GL_RGBA16F, pw, ph, 0, 1, true, false);
+        fPane = onto(tPane);
+        rPane = one(2);
+        glBindRenderbuffer(GL_RENDERBUFFER, rPane);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, 0, GL_DEPTH_COMPONENT24, pw, ph);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rPane);
+        tMirror = texture(GL_TEXTURE_2D, GL_RGBA16F, mw, mh, 0, 1, true, false);
+        fMirror = onto(tMirror);
+        rMirror = one(2);
+        glBindRenderbuffer(GL_RENDERBUFFER, rMirror);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, 0, GL_DEPTH_COMPONENT24, mw, mh);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rMirror);
+        int x = W, y = H;
+        for (int k = 0; k < 7; k++) {
+            x = Math.max(2, x / 2);
+            y = Math.max(2, y / 2);
+            gw[k] = x;
+            gh[k] = y;
+            tGlow[k] = texture(GL_TEXTURE_2D, GL_R11F_G11F_B10F, x, y, 0, 1, true, false);
+            fGlow[k] = onto(tGlow[k]);
+        }
+        tRays = texture(GL_TEXTURE_2D, GL_R11F_G11F_B10F, gw[1], gh[1], 0, 1, true, false);
+        fRays = onto(tRays);
+    }
+
+    private float wide() { return heldSize > 0f ? heldSize : (quality == 0 ? 0.62f : quality == 1 ? 0.82f : 1f) * SIZES[down]; }
+
+    /**
+     * Keeps sixty frames a second: second by second, a step down when they come late; when they
+     * have long come in time, a step up, and if that proves too much, back, and a longer wait.
+     */
+    void pace(float dt) {
+        if (heldSize > 0f) return;
+        if (settle > 0f) { settle -= dt; return; }
+        span += dt;
+        spanned++;
+        tried += dt;
+        if (span < 1f) return;
+        float each = span / spanned;
+        span = 0f;
+        spanned = 0;
+        if (each > 0.0186f) {
+            calm = 0f;
+            if (down < SIZES.length - 1) {
+                if (tried < 6f) patience = Math.min(90f, patience * 2f);
+                step(each > 0.026f ? 2 : 1);
+            }
+        } else if (each < 0.0174f) {
+            calm += 1f;
+            if (calm >= patience && down > 0) {
+                calm = 0f;
+                tried = 0f;
+                step(-1);
+            }
+        }
+    }
+
+    private void step(int by) {
+        down = Math.max(0, Math.min(SIZES.length - 1, down + by));
+        settle = 0.4f;
+        dirty = true;
+    }
+
+    void quality(int q) {
+        quality = q;
+        down = 0;
+        patience = 5f;
+        settle = 1f;
+        dirty = true;
+    }
+
+    /** The share of the screen it is asked to be drawn at now. */
+    float asked() { return wide(); }
+
+    /** For the trial: drawn so large and so smooth, whatever comes; 0, as it was. */
+    void hold(float size, int samples) {
+        heldSize = size;
+        heldSamples = size > 0f ? samples : -1;
+        settle = 1f;
+        dirty = true;
+    }
+
+    int percent() { return Math.round(100f * W / Math.max(sw, 1)); }
+
+    // ---- the weather: its sky and its shadows ----
+
+    private void weather() {
+        mood = w.mood;
+        float[] m = MOODS[mood];
+        double a = Math.toRadians(m[0]), e = Math.toRadians(m[1]);
+        sun[0] = (float) (Math.cos(a) * Math.cos(e));
+        sun[1] = (float) Math.sin(e);
+        sun[2] = (float) (Math.sin(a) * Math.cos(e));
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_BLEND);
+        glBindFramebuffer(GL_FRAMEBUFFER, fSky);
+        glViewport(0, 0, SKY_W, SKY_H);
+        pSky.use().set("uNight", mood == World.NIGHT ? 1f : 0f).set("uSun", sun[0], sun[1], sun[2]).set("uCover", m[5]).set("uStorm", m[6]).set("uSeed", m[7]);
+        // in pieces, so no one of them holds the screen up too long
+        glEnable(GL_SCISSOR_TEST);
+        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+            glScissor(i * SKY_W / 8, j * SKY_H / 8, SKY_W / 8, SKY_H / 8);
+            full();
+            if (i == 7) glFinish();
+        }
+        glDisable(GL_SCISSOR_TEST);
+        bind(15, GL_TEXTURE_2D, tSky);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        // the shadows of all that stands still
+        light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 62f});
+        glBindFramebuffer(GL_FRAMEBUFFER, fShadow);
+        glViewport(0, 0, SHADOW, SHADOW);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(true);
+        glDepthFunc(GL_LEQUAL);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(1.6f, 3f);
+        pDepth.use().matrix("uVP", shadowMat).matrix("uPut", ONE);
+        town.all();
+        townNear.all();
+        rocks.all();
+        land.all();
+        pDepths.use().matrix("uVP", shadowMat);
+        for (int k = 0; k < 3; k++) palm[k].all();
+        bush.all();
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        first = true;
+        settle = 1f;
+    }
+
+    /** The sun's view of a box. */
+    private void light(float[] o, float[] lo, float[] hi) {
+        float[] r = {-sun[2], 0f, sun[0]}, u = new float[3], v = new float[16], p = new float[3];
+        float l = (float) Math.sqrt(r[0] * r[0] + r[2] * r[2]);
+        r[0] /= l;
+        r[2] /= l;
+        u[0] = sun[1] * r[2] - sun[2] * r[1];
+        u[1] = sun[2] * r[0] - sun[0] * r[2];
+        u[2] = sun[0] * r[1] - sun[1] * r[0];
+        M4.view(v, r, u, sun, 0f, 0f, 0f);
+        float[] a = {1e9f, 1e9f, 1e9f}, b = {-1e9f, -1e9f, -1e9f};
+        for (int i = 0; i < 8; i++) {
+            M4.point(p, v, (i & 1) == 0 ? lo[0] : hi[0], (i & 2) == 0 ? lo[1] : hi[1], (i & 4) == 0 ? lo[2] : hi[2]);
+            for (int k = 0; k < 3; k++) {
+                a[k] = Math.min(a[k], p[k]);
+                b[k] = Math.max(b[k], p[k]);
+            }
+        }
+        M4.ortho(o, a[0], b[0], a[1], b[1], -b[2] - 2f, -a[2] + 2f);
+        M4.mul(o, o, v);
+    }
+
+    // ---- a frame ----
+
+    private int[] vBrum;
+    // the mirror in the street: its picture, and whether it is in view
+    private int tPane, fPane, rPane, pw, ph;
+    private boolean paned;
+
+    /** What moves by itself: the machine, with the hands on its bar if it is ridden; the brum, if on foot. */
+    private void rider(Program p) {
+        if (w.foot && vBrum != null) {
+            for (int i = 0; i < vBrum.length; i++) {
+                if (place.brum.on[i] == null) continue;
+                p.matrix("uPut", place.brum.put[i]);
+                draw(vBrum[i], place.brum.on[i].count);
+            }
+            float dx = w.leftX - w.eyeX, dz = w.leftZ - w.eyeZ;
+            if (dx * dx + dz * dz > 110f * 110f) return;
+        }
+        p.matrix("uPut", w.bar);
+        draw(vBar, place.bar.count);
+        if (!w.foot) draw(vHands, place.hands.count);
+        p.matrix("uPut", w.place);
+        draw(vBody, place.body.count);
+    }
+
+    /** The puppy, and its ball: with its coat near by, bare far off. */
+    private void pup(Program p, boolean plain) {
+        Pup d = place.pup;
+        if (d == null || w.tale.step == Prologue.TITLE) return;
+        float dx = d.put[0][12] - w.eyeX, dy = d.put[0][13] - w.eyeY, dz = d.put[0][14] - w.eyeZ, far = dx * dx + dy * dy + dz * dz;
+        if (far > 220f * 220f) return;
+        boolean bare = plain || far > 16f * 16f;
+        p.set("uWet", d.wet);
+        for (int i = 0; i < Pup.PARTS; i++) {
+            p.matrix("uPut", d.put[i]);
+            draw(bare ? vPupBare[i] : vPup[i], (bare ? d.bare[i] : d.on[i]).count);
+        }
+        p.set("uWet", 0f);
+        M4.place(ballPut, w.tale.ballX, w.tale.ballY, w.tale.ballZ, w.tale.ballYaw, -w.tale.ballTurn, 0.4f);
+        p.matrix("uPut", ballPut);
+        draw(vBall, place.ball.count);
+    }
+
+    private int vBall;
+    private final int[] vPup = new int[Pup.PARTS], vPupBare = new int[Pup.PARTS];
+    private final float[] ballPut = new float[16];
+
+    private void draw(int v, int n) {
+        sent += n / 3;
+        glBindVertexArray(v);
+        glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, 0);
+    }
+
+    private void draw(int v, int n, int many) {
+        sent += n / 3 * many;
+        glBindVertexArray(v);
+        glDrawElementsInstanced(GL_TRIANGLES, n, GL_UNSIGNED_INT, 0, many);
+    }
+
+    private Program scene(Program p, float[] eyeVP, float clip) {
+        float[] m = MOODS[mood];
+        p.use().matrix("uVP", eyeVP).matrix("uPut", ONE).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time);
+        p.set("uSun", sun[0], sun[1], sun[2]).set("uSunCol", m[2], m[3], m[4]);
+        p.matrix("uShadowMat", shadowMat).matrix("uCloseMat", closeMat);
+        p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, Town.MIRROR_Z).set("uFog", m[8]).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uSkyLod", (float) SKY_LODS);
+        p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT).set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
+        p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
+        p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8);
+        p.set("uGroundAt", Place.GX, Place.GZ, (float) Place.GW, (float) Place.GH).set("uTrailAt", trailX, trailZ, TRAIL_WIDE, 0f);
+        return p;
+    }
+
+    // from how far off the plain kinds of things do
+    private static final float TOWN_NEAR = 85f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
+
+    private void still(float[] eyeVP, float clip) {
+        boolean mirror = clip == 1f;
+        look(eyeVP);
+        glEnable(GL_CULL_FACE);
+        if ((without & Trial.ROCK) == 0) {
+            Program p = scene(pLand, eyeVP, clip).set("uRock", 0f);
+            land.show(0f, ALL);
+            p.set("uRock", 1f);
+            // the two overlap a little, so no light comes through between them
+            if (!mirror) rocks.show(0f, ROCKS_NEAR + 24f);
+            rocksFar.show(mirror ? 0f : ROCKS_NEAR - 24f, ALL);
+        }
+        if ((without & Trial.TOWN) == 0) {
+            scene(pSolid, eyeVP, clip);
+            town.show(0f, ALL);
+            if (!mirror) townNear.show(0f, TOWN_NEAR);
+            townFar.show(mirror ? 0f : TOWN_NEAR, 260f);
+        }
+        glDisable(GL_CULL_FACE);
+        if ((without & Trial.PLANTS) == 0) {
+            scene(pPlant, eyeVP, clip);
+            for (int k = 0; k < 3; k++) {
+                if (!mirror) palm[k].show(0f, PALM_NEAR, 6f, 5f, false);
+                palmFar[k].show(mirror ? 0f : PALM_NEAR, ALL, 6f, 5f, false);
+            }
+            if (!mirror) {
+                bush.show(0f, BUSH_NEAR, 1.3f, 0.5f, false);
+                bushFar.show(BUSH_NEAR, ALL, 1.3f, 0.5f, false);
+                tuft.show(0f, TUFT_FAR, 0.9f, 0.3f, true);
+            }
+        }
+        scene(pBuoy, eyeVP, clip);
+        draw(vBuoy, place.buoy.count, w.buoys.length / 8);
+        pup(scene(pSolid, eyeVP, clip).set("uNear", 0f), clip != 0f);
+    }
+
+    /** The sea ahead: the rings close by, then the wedges between the view's sides. */
+    private void sea() {
+        int round = place.waterRound, deep = (place.waterOut - 1 - place.waterIn) * 6, in = place.waterIn * round * 6;
+        float cx = -behind[0], cz = -behind[2], ahead = (float) Math.atan2(cz, cx), most = 0f;
+        for (int k = 0; k < 4; k++) {
+            float a = ((k & 1) == 0 ? -1f : 1f) * tanY * aspect, b = (k < 2 ? -1f : 1f) * tanY;
+            float x = cx + right[0] * a + up[0] * b, z = cz + right[2] * a + up[2] * b;
+            float d = (float) Math.atan2(z, x) - ahead;
+            d = (float) Math.abs(Math.IEEEremainder(d, 2 * Math.PI));
+            most = Math.max(most, d);
+        }
+        glBindVertexArray(vWater);
+        most += 0.09f;
+        if (most > 2.6f) {
+            glDrawElements(GL_TRIANGLES, in + deep * round, GL_UNSIGNED_INT, 0);
+            sent += (in + deep * round) / 3;
+            return;
+        }
+        glDrawElements(GL_TRIANGLES, in, GL_UNSIGNED_INT, 0);
+        double turn = round / (2 * Math.PI);
+        int from = (int) Math.floor((ahead - most) * turn), n = (int) Math.ceil(2 * most * turn) + 1;
+        from = ((from % round) + round) % round;
+        int one = Math.min(n, round - from);
+        glDrawElements(GL_TRIANGLES, one * deep, GL_UNSIGNED_INT, (in + from * deep) * 4);
+        if (n > one) glDrawElements(GL_TRIANGLES, (n - one) * deep, GL_UNSIGNED_INT, in * 4);
+        sent += (in + n * deep) / 3;
+    }
+
+    private void eye() {
+        aspect = sw / (float) sh;
+        float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
+        tanY = (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open;
+        float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (aspect > 1f ? 0f : 0.10f), cp = M4.cos(pitch), sp = M4.sin(pitch);
+        float[] put = new float[16];
+        M4.place(put, 0f, 0f, 0f, w.eyeYaw, pitch, w.eyeRoll);
+        for (int i = 0; i < 3; i++) {
+            right[i] = put[i];
+            up[i] = put[4 + i];
+            behind[i] = put[8 + i];
+        }
+        if (aspect < 1f) {
+            // held upright, the rider sits a little further back, to see both hands
+            w.eyeX -= sy * 0.16f;
+            w.eyeZ += cy * 0.16f;
+        }
+        M4.view(view, right, up, behind, w.eyeX, w.eyeY, w.eyeZ);
+        M4.perspective(proj, tanY, aspect, 0.08f, 9000f);
+        System.arraycopy(vp, 0, wasVP, 0, 16);
+        M4.mul(vp, proj, view);
+        M4.invert(back, vp);
+        // a cut in the film is a cut: nothing smears across it
+        float mx = w.eyeX - lastX, my = w.eyeY - lastY, mz = w.eyeZ - lastZ;
+        if (first || mx * mx + my * my + mz * mz > 1.7f * 1.7f) System.arraycopy(vp, 0, wasVP, 0, 16);
+        lastX = w.eyeX;
+        lastY = w.eyeY;
+        lastZ = w.eyeZ;
+        System.arraycopy(ONE, 0, flip, 0, 16);
+        flip[5] = -1f;
+        M4.mul(mirrorVP, vp, flip);
+    }
+
+    /** What the water asks besides. */
+    private void water(Program p, boolean mirrored) {
+        float[] m = MOODS[mood];
+        p.fours("uShape", w.waves.shape).fours("uPace", w.waves.pace).set("uBreak", w.breaks());
+        p.set("uSize", (float) W, (float) H).set("uMirrored", mirrored ? 1f : 0f).set("uRough", m[11]).set("uDeepCol", m[13], m[14], m[15]);
+        p.set("uFall", Rocks.fallX, Rocks.fallZ, 3.6f, 0f);
+    }
+
+    /** The street as the mirror in it has it, when that is in view: all of it once more, from behind the glass. */
+    private void pane() {
+        look(vp);
+        float dx = w.eyeX - Town.mirrorX, dz = w.eyeZ - Town.MIRROR_Z;
+        paned = quality > 0 && dz < -0.3f && dx * dx + dz * dz < 24f * 24f && seen(Town.mirrorX, Town.mirrorY, Town.MIRROR_Z, 1.8f);
+        if (!paned) return;
+        System.arraycopy(ONE, 0, flip, 0, 16);
+        flip[10] = -1f;
+        flip[14] = 2f * Town.MIRROR_Z;
+        float[] seenVP = new float[16], seenBack = new float[16];
+        M4.mul(seenVP, vp, flip);
+        M4.invert(seenBack, seenVP);
+        float z = w.eyeZ;
+        w.eyeZ = 2f * Town.MIRROR_Z - z;
+        turnAbout();
+        bind(8, GL_TEXTURE_2D, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, fPane);
+        glViewport(0, 0, pw, ph);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glDisable(GL_CULL_FACE);
+        scene(pSolid, seenVP, 2f).set("uNear", 1f);
+        rider(pSolid);
+        glFrontFace(GL_CW);
+        still(seenVP, 2f);
+        glFrontFace(GL_CCW);
+        glDisable(GL_CULL_FACE);
+        water(scene(pWater, seenVP, 2f), false);
+        sea();
+        scene(pBack, seenVP, 2f).matrix("uBack", seenBack).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
+        full();
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, new int[]{GL_DEPTH_ATTACHMENT}, 0);
+        w.eyeZ = z;
+        turnAbout();
+        look(vp);
+    }
+
+    private void turnAbout() {
+        right[2] = -right[2];
+        up[2] = -up[2];
+        behind[2] = -behind[2];
+    }
+
+    private void refill(int b, FloatBuffer f, float[] a, int n) {
+        f.clear();
+        f.put(a, 0, n).flip();
+        glBindBuffer(GL_ARRAY_BUFFER, b);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, n * 4, f);
+    }
+
+    void frame(float dt) {
+        if (dirty) resize();
+        if (mood != w.mood) weather();
+        eye();
+        float[] m = MOODS[mood];
+        sent = 0;
+        glDisable(GL_BLEND);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDepthMask(true);
+
+        // the small waves now
+        glBindFramebuffer(GL_FRAMEBUFFER, fRipple);
+        glViewport(0, 0, 512, 512);
+        pRipple.use().fours("uWave", ripples(w.time));
+        full();
+        bind(7, GL_TEXTURE_2D, tRipple);
+        glGenerateMipmap(GL_TEXTURE_2D);
+
+        // what the machine leaves
+        float cell = TRAIL_WIDE / TRAIL, nx = Math.round(w.x / cell) * cell, nz = Math.round(w.z / cell) * cell;
+        int next = 1 - trail;
+        glBindFramebuffer(GL_FRAMEBUFFER, fTrail[next]);
+        glViewport(0, 0, TRAIL, TRAIL);
+        bind(0, GL_TEXTURE_2D, tTrail[trail]);
+        bind(5, GL_TEXTURE_2D, tGround);
+        float fx = M4.sin(w.yaw), fz = -M4.cos(w.yaw), tail = 0.75f * w.afloat - 0.7f * (1f - w.afloat), v = Math.abs(w.speed);
+        float bx = w.x + fx * tail, bz = w.z + fz * tail;
+        pTrail.use().set("uWas", 0).set("uGround", 5).set("uGroundAt", Place.GX, Place.GZ, (float) Place.GW, (float) Place.GH);
+        pTrail.set("uTrailAt", nx, nz, TRAIL_WIDE, 0f).set("uMoved", (nx - trailX) / TRAIL_WIDE, (nz - trailZ) / TRAIL_WIDE);
+        if (first) { wasX = bx; wasZ = bz; }
+        pTrail.set("uRun", wasX, wasZ, bx, bz).set("uHow", w.afloat > 0.4f ? Math.min(1f, v / 9f) : 0f, w.onSand() && !w.foot ? 1f : 0f, 0f, dt);
+        full();
+        trail = next;
+        trailX = nx;
+        trailZ = nz;
+        wasX = bx;
+        wasZ = bz;
+
+        // the shadows of the machine and the hands
+        float[] lo = {w.x - 1.9f, w.y - 0.3f, w.z - 1.9f}, hi = {w.x + 1.9f, w.y + (w.foot ? 2.9f : 1.7f), w.z + 1.9f};
+        float ax = Math.abs(w.leftX - w.x), az = Math.abs(w.leftZ - w.z);
+        if (w.foot && ax < 9f && az < 9f && Math.abs(w.leftY - w.y) < 6f) {
+            // the machine left standing near by has its shadow too
+            lo[0] = Math.min(lo[0], w.leftX - 1.7f); hi[0] = Math.max(hi[0], w.leftX + 1.7f);
+            lo[2] = Math.min(lo[2], w.leftZ - 1.7f); hi[2] = Math.max(hi[2], w.leftZ + 1.7f);
+            lo[1] = Math.min(lo[1], w.leftY - 0.3f);
+        }
+        if (w.tale.filmed()) {
+            // the one the film is about has the good shadow
+            float[] c = place.pup.put[0];
+            for (int k = 0; k < 3; k++) { lo[k] = c[12 + k] - 1.6f; hi[k] = c[12 + k] + 1.6f; }
+        } else if (place.pup != null) {
+            float[] c = place.pup.put[0];
+            if (Math.abs(c[12] - w.x) < 7f && Math.abs(c[14] - w.z) < 7f && Math.abs(c[13] - w.y) < 4f) for (int k = 0; k < 3; k++) {
+                lo[k] = Math.min(lo[k], c[12 + k] - 0.7f);
+                hi[k] = Math.max(hi[k], c[12 + k] + 0.7f);
+            }
+        }
+        light(closeMat, lo, hi);
+        glBindFramebuffer(GL_FRAMEBUFFER, fClose);
+        glViewport(0, 0, CLOSE, CLOSE);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(1.5f, 3f);
+        pDepth.use().matrix("uVP", closeMat);
+        if (!w.tale.filmed()) rider(pDepth);
+        pup(pDepth, false);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+
+        refill(bBuoy, fBuoy, w.buoys, w.buoys.length);
+        refill(bSpray, fSpray, w.spray.out, Math.max(1, w.spray.count) * Spray.EACH);
+        bind(0, GL_TEXTURE_2D, tSky);
+        bind(1, GL_TEXTURE_2D, tShadow);
+        bind(2, GL_TEXTURE_2D, tClose);
+        bind(3, GL_TEXTURE_2D_ARRAY, tStuff);
+        bind(4, GL_TEXTURE_2D_ARRAY, tRelief);
+        bind(6, GL_TEXTURE_2D, tTrail[trail]);
+
+        // the place upside down, for the water
+        glClearColor(0f, 0f, 0f, 0f);
+        boolean mirrored = quality > 0 && (without & Trial.MIRROR) == 0 && w.eyeZ < -14f;
+        if (mirrored) {
+            bind(8, GL_TEXTURE_2D, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, fMirror);
+            glViewport(0, 0, mw, mh);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glFrontFace(GL_CW);
+            still(mirrorVP, 1f);
+            glFrontFace(GL_CCW);
+            scene(pFall, mirrorVP, 1f);
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            glDepthMask(false);
+            draw(vFall, place.fall.count);
+            glDepthMask(true);
+            glDisable(GL_BLEND);
+            glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, new int[]{GL_DEPTH_ATTACHMENT}, 0);
+        }
+        pane();
+        bind(8, GL_TEXTURE_2D, tPane);
+
+        // the picture: the near things first, the sky where nothing stands
+        glBindFramebuffer(GL_FRAMEBUFFER, fDraw);
+        glViewport(0, 0, W, H);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glDisable(GL_CULL_FACE);
+        scene(pSolid, vp, 0f).set("uNear", 1f).matrix("uPut", w.bar);
+        if ((without & Trial.RIDER) == 0 && !w.tale.filmed()) rider(pSolid);
+        still(vp, 0f);
+        bind(8, GL_TEXTURE_2D, tMirror);
+        Program p = scene(pWater, vp, 0f);
+        water(p, mirrored);
+        if ((without & Trial.SEA) == 0) sea();
+        scene(pBack, vp, 0f).matrix("uBack", back).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
+        full();
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        glDepthMask(false);
+        scene(pFall, vp, 0f);
+        draw(vFall, place.fall.count);
+        scene(pSpray, vp, 0f).set("uRight", right[0], right[1], right[2]).set("uUp", up[0], up[1], up[2]);
+        glBindVertexArray(vSpray);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, w.spray.count);
+        if (mood == World.STORM) {
+            boolean rides = !w.foot && !w.tale.filmed();
+            pRain.use().matrix("uVP", vp).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time).set("uFall", -3.6f, -12.5f, 1.2f);
+            pRain.set("uWay", -3.6f - (rides ? w.vx : 0f), -12.5f, 1.2f - (rides ? w.vz : 0f)).set("uTone", 0.60f, 0.64f, 0.68f);
+            glBindVertexArray(vNone);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 ? 900 : 1800);
+        }
+        glDepthMask(true);
+        glDisable(GL_BLEND);
+        glDisable(GL_DEPTH_TEST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, fDraw);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fScene);
+        glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, new int[]{GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT}, 0);
+
+        // the light spilling over
+        pGlow.use().set("uFrom", 0).set("uOver", (mood == World.DAY ? 2.6f : mood == World.NIGHT ? 1.5f : 1.1f) / m[9]);
+        int glows = (without & Trial.GLOW) == 0 ? 7 : 0;
+        for (int k = 0; k < glows; k++) {
+            glBindFramebuffer(GL_FRAMEBUFFER, fGlow[k]);
+            glViewport(0, 0, gw[k], gh[k]);
+            bind(0, GL_TEXTURE_2D, k == 0 ? tScene : tGlow[k - 1]);
+            pGlow.set("uStep", k == 0 ? 0 : 1);
+            full();
+        }
+        pGlow.set("uStep", 2);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        for (int k = glows - 2; k >= 0; k--) {
+            glBindFramebuffer(GL_FRAMEBUFFER, fGlow[k]);
+            glViewport(0, 0, gw[k], gh[k]);
+            bind(0, GL_TEXTURE_2D, tGlow[k + 1]);
+            full();
+        }
+        glDisable(GL_BLEND);
+        glBindFramebuffer(GL_FRAMEBUFFER, fRays);
+        glViewport(0, 0, gw[1], gh[1]);
+        float ahead = -(sun[0] * behind[0] + sun[1] * behind[1] + sun[2] * behind[2]);
+        if (ahead > 0.15f && mood != World.STORM && mood != World.NIGHT && glows > 0) {
+            float sx = (sun[0] * right[0] + sun[1] * right[1] + sun[2] * right[2]) / ahead / (tanY * aspect);
+            float sy = (sun[0] * up[0] + sun[1] * up[1] + sun[2] * up[2]) / ahead / tanY;
+            bind(0, GL_TEXTURE_2D, tScene);
+            pRays.use().set("uFrom", 0).set("uSunUv", sx * 0.5f + 0.5f, sy * 0.5f + 0.5f).set("uOver", (mood == World.DAY ? 3f : 0.9f) / m[9]);
+            full();
+        } else {
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, sw, sh);
+        bind(0, GL_TEXTURE_2D, tScene);
+        bind(1, GL_TEXTURE_2D, tGlow[0]);
+        bind(2, GL_TEXTURE_2D, tRays);
+        float near = Math.min(1f, 0.011f / Math.max(dt, 0.004f));
+        pFinal.use().set("uScene", 0).set("uGlow", 1).set("uRays", 2).matrix("uBack", back).matrix("uWasVP", wasVP).set("uEye", w.eyeX, w.eyeY, w.eyeZ);
+        pFinal.set("uTime", w.time).set("uExpose", m[9]).set("uSmear", first ? 0f : near).set("uDrops", Math.max(w.wetGlass, mood == World.STORM ? w.tale.filmed() ? 0.08f : w.foot ? 0.2f : 0.34f : 0f));
+        pFinal.set("uCalm", CALM[mood]).set("uStorm", m[6]).set("uWarm", m[16], m[17], m[18]).set("uAspect", aspect).set("uSharp", 0.12f).set("uKeep", 1f / W, 1f / H, 0f, 0f);
+        float beam = w.time * 0.42f;
+        pFinal.set("uCurtain", w.tale.dark, w.tale.flash);
+        pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
+        full();
+        hud();
+        first = false;
+    }
+
+    // ---- the buttons ----
+
+    /** Which button is at a place on the screen: 0 the weather, 1 the quality, 2 the sound, 4 down from the machine or up on it, 5 past the prologue or into it again; -1 none. */
+    int button(float x, float y) {
+        float u = unit();
+        if (w.tale.filmed()) {
+            float dx = x - buttonX(0), dy = y - u * 1.6f;
+            return dx * dx + dy * dy < u * u * 1.35f ? 5 : -1;
+        }
+        for (int k = 0; k < 5; k++) {
+            float dx = x - buttonX(k), dy = y - u * 1.6f;
+            if (dx * dx + dy * dy < u * u * 1.35f) return k >= 3 ? k + 1 : k;
+        }
+        return -1;
+    }
+
+    /** Whether a place on the screen is the count of frames. */
+    boolean counter(float x, float y) {
+        float u = unit();
+        return x < u * 3.2f && y < u * 3.1f;
+    }
+
+    private float unit() { return Math.min(sw, sh) * 0.058f; }
+
+    private float buttonX(int k) { return sw - unit() * (1.5f + 2.3f * k); }
+
+    /** The small waves' numbers now: each its way round the tile twice over, its height, where it is on its way. */
+    private final float[] ripple = new float[34 * 4];
+
+    private float[] ripples(float t) {
+        for (int i = 0; i < 34; i++) {
+            float len = 3f + i * 0.92f + 5f * Noise.hash(i, 1, 5), a = 1.82f + (Noise.hash(i, 2, 5) - 0.5f) * 2.9f;
+            float kx = Math.round(Math.cos(a) * len), kz = Math.round(Math.sin(a) * len), kk = (float) Math.sqrt(kx * kx + kz * kz);
+            double each = 2 * Math.PI / RIPPLE_SIDE, k = kk * each, pace = Math.sqrt(9.81 * k + 0.000074 * k * k * k);
+            ripple[i * 4] = kx;
+            ripple[i * 4 + 1] = kz;
+            ripple[i * 4 + 2] = kk < 0.5f ? 0f : 0.034f * (float) Math.pow(3f / kk, 1.25) * (0.6f + 0.8f * Noise.hash(i, 3, 5));
+            ripple[i * 4 + 3] = (float) ((6.2831853 * Noise.hash(i, 4, 5) - pace * t) % (2 * Math.PI));
+        }
+        return ripple;
+    }
+
+    private void hud() {
+        float u = unit();
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBindVertexArray(vNone);
+        pHud.use();
+        boolean filmed = w.tale.filmed();
+        for (int k = filmed ? 4 : 0; k < 5; k++) {
+            if (k == 4) {
+                pHud.set("uWhat", 5).set("uValue", w.tale.step == Prologue.OVER ? 1 : 0).set("uPx", u);
+                pHud.set("uRect", buttonX(filmed ? 0 : 4) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
+                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                break;
+            }
+            pHud.set("uWhat", k == 3 ? 4 : k).set("uValue", k == 0 ? w.mood : k == 1 ? quality : k == 2 ? sound ? 1 : 0 : w.foot ? w.mayRide() ? 1 : 2 : 0).set("uPx", u);
+            pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+        if (!filmed) {
+            count(fps, u * 1.6f, u * 1.45f, u * 0.42f);
+            count(percent(), u * 1.6f, u * 2.35f, u * 0.24f);
+            sign(u);
+        }
+        words(u);
+        glDisable(GL_BLEND);
+    }
+
+    private final float[] goal = new float[3];
+
+    /** The sign over where to go, how far it is under it; out of the picture, an arrow at its edge. */
+    private void sign(float u) {
+        int what = w.tale.goal(goal);
+        if (what < 0) return;
+        float dx = goal[0] - w.eyeX, dy = goal[1] - w.eyeY, dz = goal[2] - w.eyeZ;
+        float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
+        float far = (float) Math.sqrt(dx * dx + dz * dz), x = a / Math.max(Math.abs(ahead), 0.1f) / (tanY * aspect), y = b / Math.max(Math.abs(ahead), 0.1f) / tanY;
+        float ex = 1f - 1.5f * 2f * u / sw, ey = 0.62f;
+        boolean out = ahead < 0.1f || Math.abs(x) > ex;
+        if (out) x = (ahead < 0.1f ? (a < 0f ? -1f : 1f) : Math.signum(x)) * ex;
+        y = Math.max(-0.25f, Math.min(ey, out ? 0.05f : y));
+        float s = u * 0.72f, px = (x * 0.5f + 0.5f) * sw, py = (0.5f - y * 0.5f) * sh;
+        pHud.use().set("uWhat", 6).set("uValue", what).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        if (out) {
+            float side = x < 0f ? -1f : 1f;
+            pHud.set("uWhat", 7).set("uPx", s * 0.7f).set("uTurn", side < 0f ? 3.14159f : 0f).set("uRect", x - side * 2f * s * 1.45f / sw * -0.62f, y, 1.4f * s / sw, 1.4f * s / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+        if (far > 6f) count(Math.min(999, Math.round(far)), px, py + s * 1.55f, u * 0.26f);
+    }
+
+    // ---- words ----
+
+    Letters letters;
+    private final java.util.HashMap<String, int[]> pages = new java.util.HashMap<String, int[]>();
+
+    /** Some words as a picture, made once: its name, how wide, how high, how many rows. */
+    private int[] page(String name, float size, int wide, int hand, boolean middle) {
+        String key = name + '/' + Math.round(size) + '/' + wide;
+        int[] q = pages.get(key);
+        if (q != null) return q;
+        Letters.Page p = letters.write(Lang.say(name), size, wide, hand, middle);
+        int t = one(0);
+        bind(15, GL_TEXTURE_2D, t);
+        ByteBuffer b = ByteBuffer.allocateDirect(p.w * p.h);
+        b.put(p.ink).flip();
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, p.w, p.h);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, p.w, p.h, GL_RED, GL_UNSIGNED_BYTE, b);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        q = new int[]{t, p.w, p.h, p.rows};
+        pages.put(key, q);
+        return q;
+    }
+
+    private void lay(int kind, float x, float y, float wide, float high) {
+        pText.set("uKind", kind).set("uHalf", wide * 0.5f, high * 0.5f).set("uRect", x / sw * 2f - 1f, 1f - y / sh * 2f, wide / sw, high / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    /** Words with their top at y, in the middle of the screen. */
+    private void set(int[] p, float y, float written, float r, float g, float b, float a) {
+        bind(0, GL_TEXTURE_2D, p[0]);
+        pText.set("uInk", 0).set("uInkCol", r, g, b, a).set("uRows", (float) p[3]).set("uWritten", written);
+        // on whole dots, so they are sharp
+        lay(0, Math.round(sw * 0.5f - p[1] * 0.5f) + p[1] * 0.5f, Math.round(y) + p[2] * 0.5f, p[1], p[2]);
+    }
+
+    private float hinted;
+    private String hint;
+
+    private void words(float u) {
+        if (letters == null) return;
+        Prologue q = w.tale;
+        pText.use();
+        if (q.step == Prologue.TITLE) {
+            float a = Math.min(1f, Math.max(0f, (q.t - 0.6f) / 1.2f)) * Math.min(1f, Math.max(0f, (4.1f - q.t) / 0.9f));
+            int[] p = page("title", Math.min(u * 2.0f, sh * 0.12f), sw, Letters.BOOK, true);
+            set(p, sh * 0.44f, 99f, 0.95f, 0.90f, 0.80f, a);
+            return;
+        }
+        String card = q.card();
+        int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
+        if (card != null) {
+            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * 0.70f, wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
+            float pad = u * 0.95f, high = pad * 2f + h[2] + u * 0.75f + b[2] + u * 0.7f + g[2], in = Math.min(1f, q.t * 3f);
+            float top = aspect < 1f ? sh * 0.90f - high : Math.max(u * 3f, (sh - high) * 0.5f);
+            pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.80f * in).set("uRound", u * 0.45f);
+            lay(1, sw * 0.5f, top + high * 0.5f, wide + pad * 2f, high);
+            float y = top + pad;
+            set(h, y, 99f, 0.98f, 0.86f, 0.60f, in);
+            y += h[2] + u * 0.32f;
+            pText.set("uInkCol", 0.85f, 0.72f, 0.48f, 0.5f * in).set("uRound", 0f);
+            lay(2, sw * 0.5f, y, wide, 2f);
+            y += u * 0.43f;
+            set(b, y, q.written * (b[3] + 0.05f), 0.93f, 0.92f, 0.89f, in);
+            y += b[2] + u * 0.7f;
+            if (q.written >= 1f) set(g, y, 99f, 0.72f, 0.74f, 0.75f, 0.65f + 0.35f * M4.sin(w.time * 3f));
+            hint = null;
+            hinted = 0f;
+            return;
+        }
+        String now = q.hint();
+        if (now == null || !now.equals(hint)) {
+            hinted -= 0.09f;
+            if (hinted <= 0f) { hinted = 0f; hint = now; }
+        } else hinted = Math.min(1f, hinted + 0.06f);
+        if (hint == null || hinted <= 0f) return;
+        int[] p = page(hint, u * 0.68f, wide, Letters.PLAIN, true);
+        float y = sh * (aspect < 1f ? 0.86f : 0.84f);
+        pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.62f * hinted).set("uRound", u * 0.6f);
+        lay(1, sw * 0.5f, y, Math.min(sw * 0.94f, wide + u * 1.4f), p[2] + u * 0.9f);
+        set(p, y - p[2] * 0.5f, 99f, 0.96f, 0.94f, 0.90f, hinted);
+    }
+
+    private void count(int n, float x, float y, float half) {
+        pHud.set("uWhat", 3).set("uValue", n).set("uPx", half);
+        pHud.set("uRect", x / sw * 2f - 1f, 1f - y / sh * 2f, half * 1.6f * 2f / sw, half * 2f / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    /** While it is getting ready: so many hundredths. */
+    void waiting(float done) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, sw, sh);
+        glClearColor(0.015f, 0.03f, 0.04f, 1f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (pHud == null || stage <= 20 || vNone == 0) return;
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBindVertexArray(vNone);
+        pHud.use();
+        count(Math.round(done * 100f), sw * 0.5f, sh * 0.5f, unit() * 0.6f);
+        glDisable(GL_BLEND);
+    }
+}

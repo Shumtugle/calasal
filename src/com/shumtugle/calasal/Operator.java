@@ -1,0 +1,151 @@
+package com.shumtugle.calasal;
+
+/**
+ * Who holds the camera. It keeps behind the brum by its own will, not on a stick: it looks for a
+ * place from which the brum is seen, goes round what stands between, rises where there is no room
+ * behind, stands back for a jump, looks down for a landing, comes aside before a mirror, and, when
+ * nothing has happened for a while, takes a slow walk round.
+ */
+final class Operator {
+    private static final float[] ROUND = {0f, 0.35f, -0.35f, 0.75f, -0.75f, 1.2f, -1.2f}, UP = {0f, 0.32f, 0.75f};
+    private static final float BALL = 0.32f, HEAD = 1.9f;
+
+    private final World w;
+    float x, y, z, yaw, pitch;
+    // where the eye is round the brum: its way (0 behind), its rise, how far; how fast each is going
+    private float round, rise = 0.17f, far = 5f, roundV, riseV, farV;
+    // the heading it goes by, following after; where it has chosen to stand; how long nothing has happened
+    private float heading, atRound, atUp, idle, wait, look = 1.7f, dip, base;
+    private boolean fresh = true;
+
+    Operator(World w) { this.w = w; }
+
+    /** A cut: at once where it should be. */
+    void cut() { fresh = true; }
+
+    private static float wrap(float a) { return (float) Math.IEEEremainder(a, 2 * Math.PI); }
+
+    void shoot(float dt, Foot f) {
+        float px = w.x, pz = w.z, py;
+        if (fresh) {
+            heading = w.yaw;
+            round = roundV = riseV = farV = atRound = atUp = idle = 0f;
+            rise = 0.17f;
+            far = 5f;
+            base = w.y;
+        }
+        // small steps up and down are not worth shaking the picture for
+        base += (w.y - base) * Math.min(1f, dt * (f.state == Foot.GROUND ? 9f : 14f));
+        py = base + HEAD;
+        boolean air = f.state == Foot.AIR, climbs = f.state == Foot.CLIMB, swims = f.state == Foot.SWIM;
+        heading += wrap(w.yaw - heading) * Math.min(1f, dt * (climbs ? 2f : 2.8f + 3f * f.spin));
+
+        // what this moment asks for
+        float wantFar = 5.05f + 0.22f * Math.max(0f, w.speed - 1.9f), wantRise = 0.17f, wantRound = 0f, wantLook = 1.75f, ahead = 4f;
+        if (air) {
+            float high = Math.min(1f, f.above / 9f);
+            wantFar = 6.4f + 1.6f * high;
+            wantRise = 0.24f + 0.26f * high;
+            wantLook = 1.5f - 1.6f * high;
+        } else if (climbs) {
+            wantFar = 6.6f;
+            wantRise = -0.08f;
+            wantRound = 0.62f;
+            wantLook = 2.5f;
+            ahead = 0.4f;
+        } else if (swims) {
+            wantFar = 5.2f;
+            wantRise = 0.30f;
+            wantLook = 0.9f;
+        } else {
+            // near an edge: over the shoulder, down at what is below
+            float ex = px + M4.sin(w.yaw) * 2.4f, ez = pz - M4.cos(w.yaw) * 2.4f, drop = w.y - Math.max(Solid.floor(ex, ez, w.y + 0.5f), 0f);
+            if (drop > 2.5f) {
+                float k = Math.min(1f, (drop - 2.5f) / 5f);
+                wantRise += 0.30f * k;
+                wantLook -= 1.0f * k;
+                wantFar += 0.8f * k;
+            }
+        }
+        boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
+        idle = still ? idle + dt : 0f;
+        float mx = w.x - Town.mirrorX, mz = Town.MIRROR_Z - w.z;
+        boolean mirror = !air && mz > 0f && mz < 7f && Math.abs(mx) < 4f && -M4.cos(w.yaw) > 0.55f;
+        if (mirror) {
+            // out of the brum's own light
+            wantRound = mx > 0f ? 0.42f : -0.42f;
+            wantFar = 3.7f;
+            wantRise = 0.10f;
+            wantLook = 1.6f;
+        } else if (idle > 8f) {
+            // nothing to do: a slow walk round, a little nearer
+            wantRound = wrap(round + 0.5f);
+            wantFar = 4.5f;
+            wantRise = 0.08f + 0.10f * (0.5f + 0.5f * M4.sin(idle * 0.11f));
+            ahead = 0f;
+        }
+
+        // from where is the brum seen best? asked a few times a second
+        wait -= dt;
+        if (wait <= 0f || fresh) {
+            wait = 0.10f;
+            float best = -9f, r = atRound, u = atUp;
+            for (int i = 0; i < ROUND.length; i++) for (int k = 0; k < UP.length; k++) {
+                float a = wantRound + ROUND[i], e = wantRise + UP[k];
+                put(px, py, pz, a, e, wantFar);
+                float open = Solid.open(px, py, pz, at[0], at[1], at[2], BALL);
+                float good = 3.2f * Math.min(1f, open * wantFar / (wantFar * 0.92f)) - 0.62f * Math.abs(ROUND[i]) - 0.8f * UP[k] - 0.7f * Solid.crossed(px, py, pz, at[0], at[1], at[2]);
+                // what it has chosen it does not drop for a trifle
+                if (ROUND[i] == atRound && UP[k] == atUp) good += 0.22f;
+                if (good > best) { best = good; r = ROUND[i]; u = UP[k]; }
+            }
+            atRound = r;
+            atUp = u;
+        }
+        float toRound = wantRound + atRound, toRise = Math.min(1.25f, wantRise + atUp);
+        if (fresh) { round = toRound; rise = toRise; far = wantFar; look = wantLook; }
+        // it walks there: sets off softly, comes to rest softly
+        float quick = w.down && idle == 0f && Math.abs(wrap(round - toRound)) > 1f ? 5f : idle > 8f ? 0.55f : 3.4f;
+        roundV += (wrap(toRound - round) * quick * quick - 2f * quick * roundV) * dt;
+        round = wrap(round + roundV * dt);
+        riseV += ((toRise - rise) * 12f - 7f * riseV) * dt;
+        rise += riseV * dt;
+        farV += ((wantFar - far) * 9f - 6f * farV) * dt;
+        far += farV * dt;
+        look += (wantLook - look) * Math.min(1f, dt * 2.6f);
+        dip += (f.landed - dip) * Math.min(1f, dt * 14f);
+
+        // never through anything, whatever it would like
+        put(px, py, pz, round, rise, far);
+        float open = Solid.open(px, py, pz, at[0], at[1], at[2], BALL * 0.8f);
+        if (open < 1f) {
+            float near = Math.max(0.9f, open * far - 0.05f);
+            // in quickly, but as a step, not a cut
+            if (near < far) { far = Math.max(near, far - 42f * dt); farV = 0f; }
+            put(px, py, pz, round, rise, far);
+        }
+        x = at[0];
+        z = at[2];
+        float sea = Land.ground(x, z) < 0.3f ? w.water(x, z) + 0.55f : -9f;
+        y = Math.max(at[1], Math.max(sea, Land.drive(x, z) + 0.35f)) - 0.16f * dip;
+        // a hand holds it, not a rock
+        y += 0.010f * M4.sin(w.time * 1.13f) + 0.006f * M4.sin(w.time * 2.31f + 1f);
+
+        // it looks at the brum and a little on, the more so the straighter behind
+        float on = ahead * Math.max(0f, M4.cos(round)) * Math.min(1f, far / 4f);
+        float tx = px + M4.sin(heading) * on, tz = pz - M4.cos(heading) * on, ty = base + look;
+        float dx = tx - x, dz = tz - z, l = (float) Math.sqrt(dx * dx + dz * dz);
+        yaw = (float) Math.atan2(dx, -dz) + 0.004f * M4.sin(w.time * 0.83f);
+        pitch = Math.max(-1.35f, Math.min(0.7f, (float) Math.atan2(ty - y, Math.max(l, 0.3f)))) + 0.003f * M4.sin(w.time * 1.01f + 2f);
+        fresh = false;
+    }
+
+    private final float[] at = new float[3];
+
+    private void put(float px, float py, float pz, float a, float e, float d) {
+        float h = heading + a, c = M4.cos(e) * d;
+        at[0] = px - M4.sin(h) * c;
+        at[1] = py + M4.sin(e) * d;
+        at[2] = pz + M4.cos(h) * c;
+    }
+}
