@@ -33,6 +33,8 @@ final class Mesh {
     float rough = 0.8f;
     private float tr = 1f, tg = 1f, tb = 1f;
     float open = 1f;
+    /** How finely skins are laid: 1, as asked. */
+    float thin = 1f;
     float[] at;                                              // where it is put; null: as it is
     private final float[] p3 = new float[3];
 
@@ -183,6 +185,10 @@ final class Mesh {
 
     /** A smooth skin of n by m patches over a surface; its front where u crossed with v points. */
     void skin(Surf s, int n, int m, float uLong, float vLong) {
+        if (thin < 1f) {
+            n = Math.max(Math.min(n, 4), Math.round(n * thin));
+            m = Math.max(Math.min(m, 3), Math.round(m * thin));
+        }
         int base = verts;
         float[] a = new float[3], b = new float[3], c = new float[3], d = new float[3];
         float e = 0.002f;

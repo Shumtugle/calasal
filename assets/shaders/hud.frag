@@ -110,7 +110,12 @@ void main() {
         }
         a = max(a, smoothstep(e, 0.0, max(abs(p.x - 0.36) - 0.05, abs(p.y) - 0.30)));
     } else if (uWhat == 5 || uWhat == 6) {
-        if (uValue == 2 && uWhat == 6) {
+        if (uValue == 3 && uWhat == 6) {
+            // a ladder: two rails, four rungs
+            float d = seg(vec2(abs(p.x), p.y), vec2(0.23, -0.52), vec2(0.23, 0.52)) - 0.055;
+            for (int i = 0; i < 4; i++) d = min(d, seg(vec2(abs(p.x), p.y), vec2(0.0, -0.345 + 0.23 * float(i)), vec2(0.23, -0.345 + 0.23 * float(i))) - 0.04);
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 2 && uWhat == 6) {
             // the shore: a house over a wave
             float d = max(abs(p.x) - 0.26, abs(p.y - 0.04) - 0.17);
             d = min(d, max(p.y - 0.52 + abs(p.x), 0.20 - p.y));

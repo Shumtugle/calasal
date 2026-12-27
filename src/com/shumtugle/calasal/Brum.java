@@ -16,8 +16,12 @@ final class Brum extends Figure {
     private Mesh m;
     private int seed = 1;
 
-    Brum(Moves moves) {
+    private final float thin;
+
+    /** How finely it is cut: 1, for near by. */
+    Brum(Moves moves, float thin) {
         super(moves, SIZE);
+        this.thin = thin;
         legs();
         dress();
         body();
@@ -28,7 +32,10 @@ final class Brum extends Figure {
 
     private void bone(String name) {
         int b = moves.bone(name);
-        if (on[b] == null) on[b] = new Mesh();
+        if (on[b] == null) {
+            on[b] = new Mesh();
+            on[b].thin = thin;
+        }
         m = on[b];
         m.at = null;
     }
@@ -447,7 +454,10 @@ final class Brum extends Figure {
 
     /** The mallet in the left fist: four baulks bound with two hoops, on an ash handle. */
     private void mallet() {
-        bone("hand_l");
+        // on no bone of the hand: it can be hung at the hip as well (see set)
+        bone("root");
+        fist = moves.bone("hand_l");
+        hip = moves.bone("pelvis");
         float[] o = new float[16];
         java.util.Arrays.fill(o, 0f);
         o[0] = -1f; o[5] = 1f; o[10] = -1f; o[12] = -0.80f; o[13] = 1.44f; o[14] = 0.02f; o[15] = 1f;
@@ -464,6 +474,25 @@ final class Brum extends Figure {
             band(0f, 0.113f, 0.105f, 0.022f, 10);
         }
         m.at = null;
+        // at the hip its head is down, by the knee
+        float[] t = new float[16], back = new float[16];
+        t[1] = -1f; t[4] = 1f; t[10] = 1f; t[12] = 0.43f; t[13] = 1.02f; t[14] = 0.03f; t[15] = 1f;
+        M4.invert(back, o);
+        M4.mul(atHip, t, back);
+    }
+
+    private int fist, hip;
+    private final float[] atHip = new float[16], hangs = new float[16];
+    private float hung;
+
+    /** The mallet hung at the hip, both hands free; or in the fist again. */
+    void hung(boolean on, float dt) { hung += ((on ? 1f : 0f) - hung) * Math.min(1f, dt * 14f); }
+
+    @Override
+    void set(float x, float y, float z, float yaw) {
+        super.set(x, y, z, yaw);
+        M4.mul(hangs, put[hip], atHip);
+        for (int i = 0; i < 16; i++) put[0][i] = put[fist][i] + (hangs[i] - put[fist][i]) * hung;
     }
 
     private void head() {

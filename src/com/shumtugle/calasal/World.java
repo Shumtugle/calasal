@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.7";
+    static final String VERSION = "0.7.1";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};

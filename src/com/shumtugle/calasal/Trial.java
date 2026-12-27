@@ -13,8 +13,8 @@ final class Trial {
             {"full, 4 samples", 1f, 4, 0}, {"full, 2 samples", 1f, 2, 0}, {"full, no smoothing", 1f, 0, 0}, {"0.7, 2 samples", 0.7f, 2, 0}, {"0.5, 2 samples", 0.5f, 2, 0},
             {"- mirror", 1f, 2, MIRROR}, {"- plants", 1f, 2, PLANTS}, {"- town", 1f, 2, TOWN}, {"- rock, sand", 1f, 2, ROCK}, {"- sea", 1f, 2, SEA},
             {"- glow", 1f, 2, GLOW}, {"- rider", 1f, 2, RIDER}, {"bare", 1f, 2, 127}};
-    private static final float[][] SPOTS = {{-60f, 1f, 1.62f}, {92f, -112f, 1.35f}};
-    private static final String[] NAMES = {"street", "sea by the falls"};
+    private static final float[][] SPOTS = {{-14f, 74f, 3.40f}, {-74f, -60f, 2.75f}, {92f, -112f, 1.35f}};
+    private static final String[] NAMES = {"avenue", "pier, to the town", "sea by the falls"};
     private static final int WARM = 5, RUNS = 18;
 
     private final World w;

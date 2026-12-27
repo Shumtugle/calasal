@@ -9,6 +9,8 @@ final class Program {
     interface Files { String read(String name); }
 
     final int id;
+    /** The same, but it leaves out what the mirrors must not show: only for them, since a shader that may throw a spot away hides nothing behind it cheaply. */
+    Program cut;
     private final HashMap<String, Integer> at = new HashMap<String, Integer>();
     private final String name;
 

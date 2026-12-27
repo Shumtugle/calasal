@@ -16,7 +16,9 @@ void side(vec2 uv, float layer, float w, inout vec3 c, inout vec3 r, inout float
 }
 
 void main() {
+#ifdef CUT
     if (cut(vPos)) discard;
+#endif
     float far = distance(vPos, uEye);
     vec3 v = (uEye - vPos) / far, n = normalize(vNormal), g = n;
     vec3 base, f0 = vec3(0.04);

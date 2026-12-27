@@ -54,6 +54,7 @@ float ggx(float nh, float a) {
 vec3 lampOn(highp vec3 p, vec3 n, vec3 v, highp vec3 at, vec3 base, float r, float f0) {
     vec3 l = at - p;
     float d2 = dot(l, l);
+    if (d2 > 900.0) return vec3(0.0);
     l *= inversesqrt(d2);
     // its hood keeps the light from what is above it
     float w = clamp(1.0 - d2 / 900.0, 0.0, 1.0), down = smoothstep(-0.10, 0.30, l.y);

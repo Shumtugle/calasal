@@ -66,6 +66,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.mood(m < 0 || m >= World.MOODS ? World.EVENING : m);
         told = kept.getBoolean("told", false);
         world.tale.liked = kept.getBoolean("done", false);
+        world.tale.home = keptHome = kept.getBoolean("home", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
         setEGLContextClientVersion(3);
@@ -88,6 +89,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         try { return new String(all(home.getAssets(), "lang/" + l + ".txt"), "UTF-8"); } catch (IOException e) { return null; }
     }
 
+    private boolean keptHome;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -180,6 +182,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 told = true;
                 kept.edit().putBoolean("told", true).apply();
             }
+            if (world.tale.home != keptHome) {
+                keptHome = world.tale.home;
+                kept.edit().putBoolean("home", keptHome).apply();
+            }
             if (world.hearts.total() != keptLikes && now - likesAt > 3000000000L) {
                 keptLikes = world.hearts.total();
                 likesAt = now;
@@ -203,7 +209,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives) world.press(x, y); else if (second) world.jump();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives && render.rungs(x, y) != null) world.feet.lead(render.rungs(x, y)); else if (drives) world.press(x, y); else if (second) world.jump();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {

@@ -5,8 +5,9 @@ package com.shumtugle.calasal;
  * Moved aside, the brum turns by just as much as the finger moved, at once: the hand has the way,
  * not a wheel. Standing, a move aside turns it where it stands. A flick up, or a tap of a second
  * finger: a jump; again in the air, a higher one; again, a beat of the arms. A flick down at a run:
- * a slide. High over what is below, the arms go out and the fall becomes a glide. A ladder is
- * climbed by running into it; deep water is swum.
+ * a slide. High over what is below, the arms go out and the fall becomes a glide. A ladder is taken
+ * by running at it, by standing at its foot, by its sign, or out of the air; the way up is then the
+ * brum's own affair, until a flick: off it, up or down. Deep water is swum.
  */
 final class Foot {
     static final int GROUND = 0, AIR = 1, SWIM = 2, CLIMB = 3;
@@ -30,6 +31,14 @@ final class Foot {
     private boolean boosted;
     private int beats;
     private float[] ladder;
+    // off a ladder: how long ago; how long it has stood at the foot of one; led to one: to which, for how long
+    private float letGoT = 9f, stoodBy, ledT;
+    private float[] ledTo;
+    // dropped off one on purpose: not taken again in this fall, until the finger is set down anew
+    private boolean shy;
+    static final float GRAB = 1.3f, AGAIN = 0.8f, STAND_BY = 0.35f;
+    /** How many times a ladder was taken hold of; whoever plays the sound of it asks. */
+    int clangs;
     // the finger down and the brum still standing: for how long, how far aside it went; how long since it was let go
     private boolean standing;
     private float downFor, aside, upFor = 9f, wasYaw, slides = 9f;
@@ -47,7 +56,9 @@ final class Foot {
         wasYaw = w.yaw;
         gliding = boosted = false;
         beats = 0;
-        ladder = null;
+        ladder = ledTo = null;
+        stoodBy = 0f;
+        letGoT = 9f;
         since = 0f;
         state = GROUND;
         w.y = Solid.floor(w.x, w.z, w.y + STEP);
@@ -69,6 +80,8 @@ final class Foot {
 
     /** The finger comes down. */
     void press() {
+        ledTo = null;
+        shy = false;
         downFor = aside = 0f;
         standing = state == GROUND && w.speed < 1f;
     }
@@ -85,6 +98,11 @@ final class Foot {
 
     /** Down on one side at a run, and on a little way so. */
     void slide() {
+        if (state == CLIMB) {
+            letGo(0f, 0f);
+            shy = true;
+            return;
+        }
         if (state == GROUND && w.speed > 3f && slides > SLIDE_LONG) slides = 0f;
     }
 
@@ -100,16 +118,8 @@ final class Foot {
             return;
         }
         if (state == CLIMB) {
-            // off the ladder, backwards
-            to(AIR);
-            vy = 5f;
-            jumpFrom = w.y;
-            boosted = false;
-            w.x -= ladder[4] * 0.6f;
-            w.z -= ladder[5] * 0.6f;
-            w.yaw += Math.PI;
-            w.speed = 4f;
-            ladder = null;
+            // off the ladder at a leap: straight back from it, or to the side the finger has gone
+            letGo(5.5f, 6.5f);
             return;
         }
         if (state == AIR) {
@@ -137,8 +147,30 @@ final class Foot {
         vy = JUMP;
     }
 
+    /** Off the ladder in the middle of it: so fast away from the wall, so fast up. */
+    private void letGo(float away, float up) {
+        float aside = w.down ? Math.max(-1.2f, Math.min(1.2f, (w.atX - w.downX) / w.unit * 1.5f)) : 0f;
+        w.x -= ladder[4] * 0.4f;
+        w.z -= ladder[5] * 0.4f;
+        to(AIR);
+        vy = up;
+        jumpFrom = w.y;
+        boosted = false;
+        beats = 0;
+        if (up > 0f) {
+            // turned from the wall, the finger's side of straight away
+            w.yaw = wrap(w.yaw + 3.14159f - aside);
+            wasYaw = w.yaw;
+        }
+        w.speed = up > 0f ? away : 0f;
+        offEdge = 9f;
+        letGoT = 0f;
+        ladder = null;
+    }
+
     void step(float dt) {
         w.time += dt;
+        letGoT += dt;
         since += dt;
         offEdge += dt;
         beatAt += dt;
@@ -162,7 +194,12 @@ final class Foot {
         w.rev = 0f;
         w.pitch = w.roll = 0f;
 
-        if (state == CLIMB) { climb(dt, !w.down ? 0f : w.atY - w.downY < 0.35f * w.unit ? 1f : -1f); return; }
+        if (state == CLIMB) {
+            // up of itself; pulled down and held, down
+            climb(dt, w.down && w.atY - w.downY > 0.35f * w.unit ? -1f : 1f);
+            return;
+        }
+        if (ledTo != null) runs = lead(dt) || runs;
 
         // the pace; in the air it is kept
         if (slides < SLIDE_LONG && state == GROUND) w.speed = Math.max(w.speed - 3f * dt, 2f);
@@ -191,7 +228,7 @@ final class Foot {
             at[1] = pz;
             if (Solid.inside(px, pz, w.y + STEP, w.y + TALL)) {
                 float dx = freeX - px, dz = freeZ - pz;
-                if (dx * dx + dz * dz < 9f) {
+                if (dx * dx + dz * dz < 36f) {
                     // the head under something the ground rises to: back to where one last stood free
                     at[0] = freeX;
                     at[1] = freeZ;
@@ -204,8 +241,7 @@ final class Foot {
         }
         w.x = at[0];
         w.z = at[1];
-        if (at[4] > 0f && (state == GROUND || state == SWIM) && runs) mount();
-        if (state == CLIMB) return;
+        if (take(dt)) return;
         float made = (float) Math.sqrt((w.x - px) * (w.x - px) + (w.z - pz) * (w.z - pz)) / Math.max(dt, 1e-4f);
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
 
@@ -226,6 +262,13 @@ final class Foot {
                 // the head against something: no higher
                 w.y = was;
                 vy = 0f;
+            }
+            // come at a roof's slope from beside it: onto it, not in under the tiles
+            int slope = Solid.roofAt(w.x, w.z, w.y);
+            float on = slope < 0 ? -9f : Solid.floor(w.x, w.z, w.y + 0.9f);
+            if (on > w.y) {
+                w.y = was = on;
+                if (vy > 0f) vy = Math.min(vy, 3f);
             }
             g = Solid.floor(w.x, w.z, was + 0.05f);
             above = w.y - Math.max(g, sea);
@@ -262,24 +305,102 @@ final class Foot {
     }
 
     private void down(int s) {
-        gliding = boosted = false;
+        gliding = boosted = shy = false;
         beats = 0;
         vy = 0f;
         to(s);
     }
 
-    /** Pressed on toward a ladder's wall, by its foot: up. */
-    private void mount() {
+    /** So far along a ladder's way to its wall, and so far beside it. */
+    private float before(float[] l) { return (l[0] - w.x) * l[4] + (l[1] - w.z) * l[5]; }
+
+    private float beside(float[] l) { return Math.abs((w.z - l[1]) * l[4] - (w.x - l[0]) * l[5]); }
+
+    /** A ladder within reach is taken: run at, or stood by for a moment; in the air, come at from anywhere along it. */
+    private boolean take(float dt) {
+        boolean by = false;
         for (int i = 0; i < Solid.LADDERS.size(); i++) {
             float[] l = Solid.LADDERS.get(i);
-            float dx = w.x - l[0], dz = w.z - l[1];
-            if (Math.abs(dz * l[4] - dx * l[5]) > 0.75f || Math.abs(dx * l[4] + dz * l[5]) > 1.1f || w.y > l[3] - (state == SWIM ? 0.2f : 1f) || w.y < l[2] - 0.5f || M4.sin(w.yaw) * l[4] - M4.cos(w.yaw) * l[5] < 0.55f) continue;
-            ladder = l;
-            pulls = 0f;
-            w.speed = 0f;
-            to(CLIMB);
-            return;
+            float off = before(l), into = M4.sin(w.yaw) * l[4] - M4.cos(w.yaw) * l[5];
+            if (state == AIR) {
+                if (shy || letGoT < AGAIN || off < -0.5f || off > GRAB + 0.3f || beside(l) > GRAB || w.y < l[2] - 0.6f || w.y > l[3] - 0.6f || into < 0.3f) continue;
+                hold(l);
+                return true;
+            }
+            if (off < -0.4f || off > 1.35f || beside(l) > 0.85f || w.y > l[3] - (state == SWIM ? 0.2f : 1f) || w.y < l[2] - 0.6f || w.y > l[2] + (state == SWIM ? 9f : 1.3f)) continue;
+            by = true;
+            boolean at = at(l, into);
+            if (at || stoodBy > STAND_BY) {
+                hold(l);
+                return true;
+            }
         }
+        stoodBy = by && w.speed < 1.2f && letGoT > 1.6f ? stoodBy + dt : 0f;
+        return false;
+    }
+
+    /** Whether it is being run at. */
+    private boolean at(float[] l, float into) { return into > 0.5f && w.speed > 0.5f && (ledTo == null || ledTo == l) && letGoT > 0.3f; }
+
+    private void hold(float[] l) {
+        ladder = l;
+        ledTo = null;
+        pulls = 0f;
+        stoodBy = 0f;
+        w.speed = 0f;
+        vy = 0f;
+        gliding = boosted = false;
+        beats = 0;
+        slides = 9f;
+        w.y = Math.max(w.y, l[2]);
+        // the finger that brought it here starts afresh: only pulled down from here is it down
+        w.downX = w.atX;
+        w.downY = w.atY;
+        clangs++;
+        to(CLIMB);
+    }
+
+    /** Which ladder's sign may be touched here: a foot of one in sight, not far, on this level; its place into o. Null, none. */
+    float[] offered(float[] o) {
+        if (state != GROUND || ledTo != null) return null;
+        float best = 16f;
+        float[] found = null;
+        for (int i = 0; i < Solid.LADDERS.size(); i++) {
+            float[] l = Solid.LADDERS.get(i);
+            if (Math.abs(w.y - l[2]) > 2.2f) continue;
+            float dx = l[0] - w.x, dz = l[1] - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+            if (d >= best || d < 0.9f || (w.eyeX - l[0]) * l[4] + (w.eyeZ - l[1]) * l[5] > -0.2f) continue;
+            float x = l[0] - l[4] * 0.7f, z = l[1] - l[5] * 0.7f;
+            if (Solid.open(w.x, w.y + 1f, w.z, x, l[2] + 1.2f, z, 0.35f) < 0.95f) continue;
+            best = d;
+            found = l;
+            o[0] = x;
+            o[1] = l[2] + 2.7f;
+            o[2] = z;
+        }
+        return found;
+    }
+
+    /** Off to a ladder by itself, and up it. */
+    void lead(float[] l) {
+        ledTo = l;
+        ledT = 0f;
+        standing = false;
+    }
+
+    /** On the way to it: turned to its foot, slower close by. Whether it still runs. */
+    private boolean lead(float dt) {
+        ledT += dt;
+        float dx = ledTo[0] - ledTo[4] * 0.6f - w.x, dz = ledTo[1] - ledTo[5] * 0.6f - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+        if (ledT > 8f || state != GROUND) {
+            ledTo = null;
+            return false;
+        }
+        float to = d < 0.7f ? (float) Math.atan2(ledTo[4], -ledTo[5]) : (float) Math.atan2(dx, -dz);
+        float by = wrap(to - w.yaw);
+        w.yaw += by * Math.min(1f, dt * 9f);
+        w.speed = Math.min(w.speed, Math.max(1.4f, d * 2.4f) * Math.max(0.25f, M4.cos(Math.min(1.4f, Math.abs(by)))));
+        return true;
     }
 
     private void climb(float dt, float go) {
@@ -304,6 +425,7 @@ final class Foot {
         } else if (w.y < l[2]) {
             w.y = l[2];
             ladder = null;
+            letGoT = 0f;
             w.x = l[0] - l[4] * 1.2f;
             w.z = l[1] - l[5] * 1.2f;
             down(GROUND);
@@ -368,10 +490,12 @@ final class Foot {
             return;
         }
         if (state == CLIMB) {
+            b.hung(true, dt);
             Poses.pull(v, pulls, b.q, b.p);
             b.done(w.x, w.y - 0.15f, w.z, w.yaw, dt);
             return;
         }
+        b.hung(false, dt);
         if (state != AIR) spread = 0f;
         int idle = v.motion("idle"), walk = v.motion("walk"), run = v.motion("jog"), sprint = v.motion("sprint");
         if (state == AIR) {

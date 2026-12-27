@@ -17,6 +17,7 @@ hint.near=Come up close and let go
 hint.back=The puppy is aboard. Back to the pier.
 hint.leave=The walking figure at the top: onto the landing
 hint.way=Up the avenue. Right at the second crossing.
+hint.vets=The puppy is not home yet. The paw leads to the vets'.
 hint.turn=Right, to the white house with the paw
 language=English
 slate.walk=A walk

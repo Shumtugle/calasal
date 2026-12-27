@@ -6,7 +6,7 @@ final class Synth {
     // what it is told of the ride
     volatile float rev = 0.15f, speed, afloat, shore = 0.5f, splash, storm, loud;
     /** How many of each there have been: a yap, a whine, thunder; where the last voice was, how loud. */
-    volatile int yaps, whines, thunders, bells;
+    volatile int yaps, whines, thunders, bells, clangs;
     /** Heard from inside: all of it far and dull. */
     volatile float inside;
     volatile float pan, near;
@@ -46,6 +46,21 @@ final class Synth {
     private float bt = 99f, in1, in2, near1 = 1f;
     private final double[] ring = new double[8];
     private final float[] swing = new float[8];
+
+    private int clanged;
+    private float ct = 9f;
+
+    /** A hand of stone on an iron rail: short, high, dull at the end. */
+    private float clang(float w) {
+        if (clangs != clanged) {
+            clanged = clangs;
+            ct = 0f;
+        }
+        if (ct > 0.6f) return 0f;
+        ct += 1f / RATE;
+        float a = (float) Math.exp(-ct * 13f), b = (float) Math.exp(-ct * 28f), t = ct * 6.2831853f;
+        return Math.min(1f, ct / 0.0015f) * (0.060f * a * M4.sin(t * 713f) + 0.045f * a * M4.sin(t * 1874f) + 0.035f * b * M4.sin(t * 3190f) + 0.05f * w * (float) Math.exp(-ct * 90f));
+    }
 
     private float bell() {
         if (bells != rung) {
@@ -149,7 +164,7 @@ final class Synth {
 
             // rain on everything near: a hiss, single drops in it
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
-            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell();
+            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w);
             float a1 = (mid + surfL + dog * vl) * l, a2 = (mid + surfR + dog * vr) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;

@@ -23,7 +23,7 @@ final class Place {
     int waterRound = 256, waterOut, waterIn = 12;
     /** The skeleton's motions, given before the building; and the figure on it. */
     Moves moves;
-    Brum brum;
+    Brum brum, brumFar;
     /** Who waits at the vets' door: the vet, the puppy's own. */
     final Folk[] folk = new Folk[2];
     Pup pup;
@@ -69,7 +69,8 @@ final class Place {
         ball = Pup.ball();
         room = Room.build();
         if (moves != null) {
-            brum = new Brum(moves);
+            brum = new Brum(moves, 0.8f);
+            brumFar = new Brum(moves, 0.42f);
             for (int i = 0; i < 2; i++) {
                 Folk f = folk[i] = new Folk(moves, i);
                 Quarter.before(i == 0 ? 2.5f : 2.9f, i == 0 ? -1.15f : 0.95f, spot);

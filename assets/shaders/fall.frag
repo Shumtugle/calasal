@@ -4,7 +4,9 @@ in vec3 vNormal;
 in vec2 vUv;                             // across it 0 to 1, seconds fallen
 out vec4 o;
 void main() {
+#ifdef CUT
     if (cut(vPos)) discard;
+#endif
     float far = distance(vPos, uEye);
     vec3 v = (uEye - vPos) / far;
     float s = vUv.y - uTime;

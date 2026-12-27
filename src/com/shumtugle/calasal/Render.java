@@ -147,6 +147,11 @@ final class Render {
             case 19: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 20: pRain = new Program(files, "rain", "rain.vert", "rain.frag", "", "", ""); return true;
             case 21: pHeart = new Program(files, "heart", "heart.vert", "heart.frag", "", "", ""); return true;
+            case 22: pSolid.cut = new Program(files, "solid", "solid.vert", "solid.frag", "", S + " digits", "#define CUT"); return true;
+            case 23: pPlant.cut = new Program(files, "plant", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define CUT"); return true;
+            case 24: pBuoy.cut = new Program(files, "buoy", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define BUOY\n#define CUT"); return true;
+            case 25: pLand.cut = new Program(files, "land", "land.vert", "land.frag", "", S, "#define CUT"); return true;
+            case 26: pFall.cut = new Program(files, "fall", "fall.vert", "fall.frag", "", S, "#define CUT"); return true;
             default: return false;
         }
     }
@@ -442,6 +447,8 @@ final class Render {
         if (place.brum != null) {
             vBrum = new int[place.brum.on.length];
             for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
+            vBrumFar = new int[vBrum.length];
+            for (int i = 0; i < vBrum.length; i++) if (place.brumFar.on[i] != null) vBrumFar[i] = put(place.brumFar.on[i], null);
             w.brum = place.brum;
             for (int k = 0; k < 2; k++) {
                 vFolk[k] = new int[place.folk[k].on.length];
@@ -707,7 +714,7 @@ final class Render {
 
     // ---- a frame ----
 
-    private int[] vBrum;
+    private int[] vBrum, vBrumFar;
     // the mirror in the street: its picture, and whether it is in view
     private int tPane, fPane, rPane, pw, ph;
     private boolean paned, clipped;
@@ -715,10 +722,15 @@ final class Render {
     /** What moves by itself: the machine, with the hands on its bar if it is ridden; the brum, if on foot. */
     private void rider(Program p) {
         if (w.foot && vBrum != null) {
-            if (!w.room.open || clipped) for (int i = 0; i < vBrum.length; i++) {
-                if (place.brum.on[i] == null) continue;
+            // plainer in its shadow, in the mirror, and from far off
+            float ex = w.x - w.eyeX, ey = w.y - w.eyeY, ez = w.z - w.eyeZ;
+            boolean plain = p == pDepth || clipped || ex * ex + ey * ey + ez * ez > 13f * 13f;
+            Mesh[] on = plain ? place.brumFar.on : place.brum.on;
+            int[] v = plain ? vBrumFar : vBrum;
+            if (!w.room.open || clipped) for (int i = 0; i < v.length; i++) {
+                if (on[i] == null) continue;
                 p.matrix("uPut", place.brum.put[i]);
-                draw(vBrum[i], place.brum.on[i].count);
+                draw(v[i], on[i].count);
             }
             float dx = w.leftX - w.eyeX, dz = w.leftZ - w.eyeZ;
             if (dx * dx + dz * dz > 110f * 110f) return;
@@ -785,6 +797,7 @@ final class Render {
 
     private Program scene(Program p, float[] eyeVP, float clip) {
         float[] m = MOODS[mood];
+        if (clip > 0f && p.cut != null) p = p.cut;
         p.use().matrix("uVP", eyeVP).matrix("uPut", ONE).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time);
         p.set("uSun", sun[0], sun[1], sun[2]).set("uSunCol", m[2], m[3], m[4]);
         p.matrix("uShadowMat", shadowMat).matrix("uCloseMat", closeMat);
@@ -810,14 +823,7 @@ final class Render {
         boolean mirror = clip == 1f;
         look(eyeVP);
         glEnable(GL_CULL_FACE);
-        if ((without & Trial.ROCK) == 0) {
-            Program p = scene(pLand, eyeVP, clip).set("uRock", 0f);
-            land.show(0f, ALL);
-            p.set("uRock", 1f);
-            // the two overlap a little, so no light comes through between them
-            if (!mirror) rocks.show(0f, ROCKS_NEAR + 24f);
-            rocksFar.show(mirror ? 0f : ROCKS_NEAR - 24f, ALL);
-        }
+        // the houses first: they hide most of the hills behind them
         if ((without & Trial.TOWN) == 0) {
             scene(pSolid, eyeVP, clip);
             // in the water, only what stands by it
@@ -826,6 +832,14 @@ final class Render {
             if (!mirror) townNear.show(0f, TOWN_NEAR);
             townFar.show(mirror ? 0f : TOWN_NEAR, 260f);
             north = ALL;
+        }
+        if ((without & Trial.ROCK) == 0) {
+            Program p = scene(pLand, eyeVP, clip).set("uRock", 0f);
+            land.show(0f, ALL);
+            p.set("uRock", 1f);
+            // the two overlap a little, so no light comes through between them
+            if (!mirror) rocks.show(0f, ROCKS_NEAR + 24f);
+            rocksFar.show(mirror ? 0f : ROCKS_NEAR - 24f, ALL);
         }
         glDisable(GL_CULL_FACE);
         if ((without & Trial.PLANTS) == 0) {
@@ -846,6 +860,16 @@ final class Render {
         draw(vBuoy, place.buoy.count, w.buoys.length / 8);
         pup(scene(pSolid, eyeVP, clip).set("uNear", 0f), clip != 0f);
         if (clip == 0f) folk(pSolid);
+    }
+
+    /** Whether any of the sea may be in the picture: from up in the town, only looking down toward it. */
+    private boolean seaward() {
+        if (w.eyeZ < 24f) return true;
+        for (int k = 0; k < 4; k++) {
+            float a = ((k & 1) == 0 ? -1f : 1f) * tanY * aspect, b = (k < 2 ? -1f : 1f) * tanY;
+            if (-behind[2] + right[2] * a + up[2] * b < 0.02f) return true;
+        }
+        return false;
     }
 
     /** The sea ahead: the rings close by, then the wedges between the view's sides. */
@@ -943,9 +967,8 @@ final class Render {
         glViewport(0, 0, pw, ph);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glDisable(GL_CULL_FACE);
-        scene(pSolid, seenVP, 2f).set("uNear", 1f);
         clipped = true;
-        rider(pSolid);
+        rider(scene(pSolid, seenVP, 2f).set("uNear", 1f));
         clipped = false;
         glFrontFace(GL_CW);
         still(seenVP, 2f);
@@ -1059,7 +1082,7 @@ final class Render {
             draw(vRoom, place.room.count);
         } else {
             if (!w.tale.filmed()) rider(pDepth);
-            pup(pDepth, false);
+            pup(pDepth, true);
             if (bySide) folk(pDepth);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
@@ -1108,7 +1131,7 @@ final class Render {
         bind(8, GL_TEXTURE_2D, tMirror);
         Program p = scene(pWater, vp, 0f);
         water(p, mirrored);
-        if ((without & Trial.SEA) == 0) sea();
+        if ((without & Trial.SEA) == 0 && seaward()) sea();
         scene(pBack, vp, 0f).matrix("uBack", back).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
         full();
         glEnable(GL_BLEND);
@@ -1276,7 +1299,11 @@ final class Render {
         if (!filmed) {
             count(fps, u * 1.6f, u * 1.45f, u * 0.42f);
             count(percent(), u * 1.6f, u * 2.35f, u * 0.24f);
-            if (w.tale.cam == null) sign(u);
+            rungs = null;
+            if (w.tale.cam == null) {
+                ladder(u);
+                sign(u);
+            }
         }
         if (w.tale.step != Prologue.TITLE) likes(u);
         if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
@@ -1285,6 +1312,34 @@ final class Render {
     }
 
     private final float[] goal = new float[3];
+
+    // the ladder whose sign is shown, and where on the screen
+    private float[] rungs;
+    private float rungX, rungY;
+
+    /** Over the foot of a ladder near by: touched, the brum goes to it and up. */
+    private void ladder(float u) {
+        if (!w.foot || !w.tale.free()) return;
+        float[] l = w.feet.offered(goal);
+        if (l == null) return;
+        float dx = goal[0] - w.eyeX, dy = goal[1] + 0.06f * M4.sin(w.time * 2.2f) - w.eyeY, dz = goal[2] - w.eyeZ;
+        float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]);
+        if (ahead < 1f) return;
+        float x = (dx * right[0] + dy * right[1] + dz * right[2]) / ahead / (tanY * aspect), y = (dx * up[0] + dy * up[1] + dz * up[2]) / ahead / tanY;
+        if (Math.abs(x) > 0.92f || Math.abs(y) > 0.8f) return;
+        float s = u * Math.max(0.62f, Math.min(0.95f, 7f / ahead));
+        pHud.use().set("uWhat", 6).set("uValue", 3).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        rungs = l;
+        rungX = (x * 0.5f + 0.5f) * sw;
+        rungY = (0.5f - y * 0.5f) * sh;
+    }
+
+    /** The ladder whose sign is at a place on the screen; null, none. */
+    float[] rungs(float x, float y) {
+        float u = unit(), dx = x - rungX, dy = y - rungY;
+        return rungs != null && !w.room.open && dx * dx + dy * dy < u * u * 1.6f ? rungs : null;
+    }
 
     /** The sign over where to go, how far it is under it; out of the picture, an arrow at its edge. */
     private void sign(float u) {
@@ -1308,7 +1363,7 @@ final class Render {
         signed = true;
         signX = px;
         signY = py;
-        if (far > 6f) count(Math.min(999, Math.round(far)), px, py + s * 1.55f, u * 0.26f);
+        if (far > 6f) count(Math.min(999, Math.round(far + w.tale.further)), px, py + s * 1.55f, u * 0.26f);
     }
 
     /** The hearts of those who watch, up the right side; at their foot, how many there have been. */

@@ -12,7 +12,9 @@ out vec4 o;
 
 uniform sampler2D uMirror;               // the street as the mirror in it has it
 void main() {
+#ifdef CUT
     if (cut(vPos)) discard;
+#endif
     int layer = int(vStuff.x + 0.5), flag = int(vStuff.y + 0.5);
     float rough = vStuff.z, far = distance(vPos, uEye);
     vec3 v = (uEye - vPos) / far, n = normalize(vNormal);
@@ -82,6 +84,8 @@ void main() {
                 c *= 1.0 - 0.20 * track * (0.6 + 0.8 * mid2);
                 rough -= 0.16 * track;
                 c *= 1.0 - 0.34 * exp(-pow(lane / 0.24, 2.0)) * smoothstep(0.55, 0.85, vnoise(vec3(q * vec2(0.6, 2.0), 12.0)));
+                // what is not made out from afar is not worked out there
+                if (far < 60.0) {
                 // where it was dug up and laid again: a darker oblong, tar run round its edge
                 float cell = floor(q.x / 23.0), pick = hash3(ivec3(int(cell), int(step(0.0, q.y)), 3));
                 vec2 pc = vec2((cell + 0.2 + 0.6 * pick) * 23.0, (q.y > 0.0 ? 1.0 : -1.0) * (1.6 + 2.6 * fract(pick * 7.3))), ph = vec2(1.0 + 2.6 * fract(pick * 13.7), 0.45 + 0.75 * fract(pick * 5.1));
@@ -98,6 +102,7 @@ void main() {
                 float cr = abs(vnoise(vec3(z, 21.0)) - 0.5) + 0.35 * abs(vnoise(vec3(z * 3.1, 25.0)) - 0.5) * 0.4, here = smoothstep(0.50, 0.72, vnoise(vec3(q * 0.13, 30.0)));
                 float line = smoothstep(0.012 + 0.0012 * far, 0.004, cr) * here;
                 c *= 1.0 - 0.72 * line;
+                }
                 // sand blown in along the kerb
                 c = mix(c, vec3(0.30, 0.24, 0.17), smoothstep(4.6, 5.5, aside) * (0.25 + 0.55 * mid2));
                 if (paint) c = mix(c, vec3(0.55, 0.52, 0.46), smoothstep(0.28, 0.50, 0.5 * mid2 + 0.5 * a.r + 0.15 - 0.3 * track));

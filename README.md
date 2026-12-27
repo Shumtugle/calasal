@@ -13,7 +13,9 @@ brought ashore and up to the vets' white house.
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
 - One finger does it. On foot: held, a run; moved aside, a turn by just as much; let go, a stop;
   flicked up, or a second finger's tap, a jump, and again in the air for higher, and again to beat
-  the arms; flicked down, a slide. Ladders are climbed by running into them. On the water: held,
+  the arms; flicked down, a slide. Ladders are taken by running at
+  them, by a moment at their foot, by the sign over it, or out of the air, and climbed without the finger;
+  a flick up leaps off, a flick down lets go. On the water: held,
   gas; aside, steer; pulled down, brake, then back.
 - Buttons, from the right: all stands still; the compass, which, touched, tells the place in meters
   (X to the east, Z to the north, H up; the sea is to the south); and, close to the water scooter or
@@ -34,7 +36,7 @@ brought ashore and up to the vets' white house.
 `stand/run.sh <scene> <folder> [width height]` plays a scene on a computer with the phone's own
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
-prologue through by itself; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.

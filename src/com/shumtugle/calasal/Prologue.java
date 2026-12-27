@@ -107,12 +107,39 @@ final class Prologue {
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
     String card() { return reading ? about() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : null; }
 
+    /** Whether the puppy is still to be brought to the vets': on the job, or after, on a walk. */
+    private boolean leads() { return step == WAY || step == OVER && !home && w.folk != null; }
+
+    // the sign over the way there, going from place to place; and what is left of the way past it, in meters
+    private final float[] led = new float[3];
+    private float ledX = Float.NaN;
+    float further;
+
+    /**
+     * Where the way to the vets' goes on from here, along the streets, not through the houses: to the
+     * avenue's foot, up it to the second crossing, then to the door. From a yard or a roof, straight.
+     */
+    private void toVets() {
+        float up = Ways.from(Ways.AVENUE, w.x, w.z, null), along = Ways.from(Ways.THIRD, w.x, w.z, null);
+        float cx = w.x + 36f, cz = w.z - 142f, dx = w.x - Quarter.vetsX, dz = w.z - Quarter.vetsZ;
+        boolean high = w.y > Math.max(Land.drive(w.x, w.z), 0f) + 4f;
+        float x = Quarter.vetsX, y = Quarter.vetsY + 5.4f, z = Quarter.vetsZ, more = 0f;
+        if (!high && cx * cx + cz * cz > 15f * 15f && along > 8f && dx * dx + dz * dz > 40f * 40f) {
+            if (w.z < 15f && up > 13f) { x = -1f; z = 13f; y = Land.WALK + 4.5f; more = 232f; }
+            else if (w.z < 44f || up < 14f) { x = -36f; z = 142f; y = Ways.hill(x, z) + 5f; more = 92f; }
+        }
+        further = more;
+        if (ledX != ledX) { led[0] = x; led[1] = y; led[2] = z; }
+        for (int i = 0; i < 3; i++) led[i] += ((i == 0 ? x : i == 1 ? y : z) - led[i]) * 0.07f;
+        ledX = x;
+    }
+
     /** What the job is now, by its text's name. */
     String about() { return step >= ASHORE ? "ashore" : "call"; }
 
     /** The sign over the goal touched: what the job is, once more. */
     void again() {
-        if (step != GO && step != BACK && step != WAY || reading) return;
+        if (step != GO && step != BACK && !leads() || reading) return;
         reading = true;
         written = 1f;
         w.release();
@@ -128,9 +155,9 @@ final class Prologue {
             if (d < 9f) return "hint.near";
             return ridden < 6f ? "hint.ride" : null;
         }
-        if (step == WAY) {
+        if (leads()) {
             // which way to go: up from the shore; at the second crossing, to the right
-            if (t < 7f) return "hint.way";
+            if (t < 7f) return step == WAY ? "hint.way" : "hint.vets";
             float dx = w.x + 35f, dz = w.z - 138f;
             return dx * dx + dz * dz < 22f * 22f ? "hint.turn" : null;
         }
@@ -154,8 +181,10 @@ final class Prologue {
             else { o[0] = Land.LAND_OUT - 1.5f; o[1] = Land.LAND_Y + 2.4f; o[2] = Land.MOOR_Z; }
             return 2;
         }
-        if (step == WAY) {
-            o[0] = Quarter.vetsX; o[1] = Quarter.vetsY + 5.4f; o[2] = Quarter.vetsZ;
+        further = 0f;
+        if (leads()) {
+            toVets();
+            System.arraycopy(led, 0, o, 0, 3);
             return 0;
         }
         return -1;
@@ -223,7 +252,7 @@ final class Prologue {
                 paid = true;
                 to(ASHORE);
             }
-            if (step == OVER && !set) beside();
+            if (step == OVER && !set) { if (home) { settle(); set = true; } else beside(); }
             if (step == HAND) hand(dt);
             else if (home) stays(dt);
             else if (step >= ASHORE) {

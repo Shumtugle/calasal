@@ -142,6 +142,23 @@ public final class Stand {
                 Trial q = new Trial(world, r);
                 while (!q.next()) { }
                 System.out.print(q.told());
+            } else if (c[0].equals("cost")) {
+                // cost NAME: how long a frame takes here, whole and with one thing after another left out (only against each other: there is no phone in this)
+                r.hold(1f, 0);
+                StringBuilder q = new StringBuilder(c[1]);
+                int[] out1 = {0, Trial.TOWN, Trial.ROCK, Trial.PLANTS, Trial.SEA, Trial.RIDER, Trial.MIRROR, 127};
+                String[] names = {"whole", "-town", "-land", "-plants", "-sea", "-rider", "-mirror", "bare"};
+                for (int k = 0; k < out1.length; k++) {
+                    r.without = out1[k];
+                    r.frame(0f);
+                    glFinish();
+                    long best = Long.MAX_VALUE;
+                    for (int i = 0; i < 3; i++) { long from = System.nanoTime(); r.frame(0f); glFinish(); best = Math.min(best, System.nanoTime() - from); }
+                    q.append(String.format("  %s %d ms/%dk", names[k], best / 1000000, r.sent / 1000));
+                }
+                System.out.println(q);
+                r.without = 0;
+                r.hold(0f, 0);
             } else if (c[0].equals("mood")) world.mood(Integer.parseInt(c[1]));
             else if (c[0].equals("quality")) r.quality(Integer.parseInt(c[1]));
             else if (c[0].equals("on")) {
