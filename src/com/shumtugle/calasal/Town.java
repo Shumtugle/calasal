@@ -1005,7 +1005,7 @@ final class Town {
 
     private void street() {
         float w = Land.TOWN_EAST - 260f, e = Land.STREET_END, R = Land.ROAD;
-        m.of(Mesh.ASPHALT, 0x8C8A88, 0.88f, Mesh.DULL);
+        m.of(Mesh.ASPHALT, 0xB8ADA6, 0.88f, Mesh.DULL);
         // how far aside of its middle goes with the colour: the wheels' ways are worn by it
         for (float x = w; x < e - 0.01f; x += 32f) for (int k = 0; k < 2; k++) {
             float b = Math.min(x + 32f, e), z0 = k == 0 ? -R : 0f, z1 = k == 0 ? 0f : 4f;

@@ -15,12 +15,12 @@ final class Render {
             {-60f, 44f, 2.62f, 2.42f, 2.13f, 0.27f, 0f, 21.3f, 0.00055f, 0.555f, 0.6f, 0.85f, 0f, 0.004f, 0.050f, 0.070f, 1.0f, 1.0f, 1.0f},
             {-112f, 13f, 0.42f, 0.37f, 0.31f, 0.93f, 1f, 5.3f, 0.0032f, 1.25f, 2.2f, 1.75f, 1f, 0.012f, 0.042f, 0.047f, 0.98f, 1.0f, 1.03f},
             {-128f, 31f, 0.190f, 0.245f, 0.340f, 0.34f, 0f, 14.2f, 0.0012f, 1.80f, 0.6f, 0.80f, 1.35f, 0.0004f, 0.0022f, 0.0042f, 1.0f, 1.0f, 1.0f},
-            {-103f, 15f, 3.05f, 2.20f, 1.42f, 0.30f, 0f, 9.4f, 0.0013f, 0.74f, 0.5f, 0.72f, 0.12f, 0.004f, 0.042f, 0.056f, 1.0f, 1.0f, 1.01f},
+            {-103f, 17f, 3.30f, 2.12f, 1.22f, 0.26f, 0f, 9.4f, 0.0015f, 0.80f, 0.5f, 0.72f, 0.12f, 0.004f, 0.042f, 0.056f, 1.045f, 1.0f, 0.945f},
     };
     // the lamps in the houses' passages, as bright as they look
     private static final float[] ROOMS = {0.85f, 0.80f, 0.85f, 0.75f, 0.42f};
     // the lamps in the street for each weather, the lighthouse's beams, how much the hour is softened for the eyes
-    private static final float[] LAMPS = {0f, 0f, 0.42f, 1f, 0f}, BEAMS = {0f, 0f, 0.55f, 1f, 0f}, CALM = {1f, 0.6f, 0f, 0.5f, 0.8f};
+    private static final float[] LAMPS = {0f, 0f, 0.42f, 1f, 0f}, BEAMS = {0f, 0f, 0.55f, 1f, 0f}, CALM = {1f, 0.8f, 0.25f, 0.22f, 1f};
     private static final int SKY_W = 2048, SKY_H = 1024, SKY_LODS = 9, TILE = 1024, LAYERS = 11, SHADOW = 4096, CLOSE = 1024, TRAIL = 512;
     private static final float TRAIL_WIDE = 84f, RIPPLE_SIDE = 17f;
     private static final float[] DEEP = {9f, 26f, 12f, 11f, 13f, 11f, 9f, 22f, 26f, 14f, 6f};
@@ -167,7 +167,7 @@ final class Render {
             case 15: pGlow = new Program(files, "glow", "full.vert", "glow.frag", "", "", ""); return true;
             case 16: pRays = new Program(files, "rays", "full.vert", "rays.frag", "", "noise", ""); return true;
             case 17: pFinal = new Program(files, "final", "full.vert", "final.frag", "", "noise", ""); return true;
-            case 18: pHud = new Program(files, "hud", "hud.vert", "hud.frag", "", "digits", ""); return true;
+            case 18: pHud = new Program(files, "hud", "hud.vert", "hud.frag", "", "noise digits", ""); return true;
             case 19: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 20: pRain = new Program(files, "rain", "rain.vert", "rain.frag", "", "", ""); return true;
             case 21: pHeart = new Program(files, "heart", "heart.vert", "heart.frag", "", "", ""); return true;
@@ -1135,12 +1135,13 @@ final class Render {
             float dx = a.x - w.eyeX, dz = a.z - w.eyeZ, d = dx * dx + dz * dz;
             if (d < (shade ? 1000f : 185f * 185f) && (shade || seen(a.x, a.y + 1.2f, a.z, 1.8f))) {
                 inside(p, a.x, a.y, a.z);
+                if (!shade) p.set("uBlaze", a.burning());
                 if (!shade) p.set("uHot", Math.min(1f, a.hot * 1.15f) * (0.88f + 0.12f * M4.sin(w.time * 5.3f + k)));
                 for (int i = 0; i < vRunner[k].length; i++) if (a.b.on[i] != null) {
                     p.matrix("uPut", a.b.put[i]);
                     draw(vRunner[k][i], a.b.on[i].count);
                 }
-                if (!shade) p.set("uHot", 0f);
+                if (!shade) p.set("uHot", 0f).set("uBlaze", 0f);
                 if (!a.bare && !shade) {
                     p.matrix("uPut", a.b.put[brow]);
                     draw(vBoard[0], place.board[0].count);
@@ -1268,6 +1269,9 @@ final class Render {
             if (c == null) p.set("uHead", 0f, 0f, 0f, 0f).set("uHeadWay", 0f, 0f, 1f);
             else p.set("uHead", c.x + M4.sin(c.yaw) * 2.3f, c.y + 0.65f, c.z - M4.cos(c.yaw) * 2.3f, (mood == World.NIGHT ? 0.9f : 0.5f) * (1f - Noise.step(40f, 68f, (float) Math.sqrt(best)))).set("uHeadWay", M4.sin(c.yaw), -0.12f + Cars.slope(c), -M4.cos(c.yaw));
         } else p.set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
+        Runaway fire = w.hunt.blaze();
+        if (fire == null) p.set("uFire", 0f, 0f, 0f, 0f);
+        else p.set("uFire", fire.x, fire.y + 1.5f, fire.z, 30f * fire.burning() * (0.90f + 0.07f * M4.sin(w.time * 11f) + 0.05f * M4.sin(w.time * 17.3f + 1f)));
         // lamps in the houses: against a bright day, dim; the later, the more they are seen
         float in = ROOMS[mood] / m[9];
         p.set("uRoom", 1.0f * in, 0.70f * in, 0.42f * in).set("uIn", 0f, 0f);
@@ -1741,7 +1745,7 @@ final class Render {
     }
 
     /** From the right: all stands still, or past the film; the compass; and, when it is of use, the machine's. */
-    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() || w.house.sits || w.cars != null && w.cars.fare.mayLeave() ? 3 : 2; }
+    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() || w.house.sits || w.cars != null && w.cars.fare.on() ? 3 : 2; }
 
     /** Whether the place is told in numbers under the compass. */
     boolean placed;
@@ -1818,6 +1822,7 @@ final class Render {
                 offer(u);
                 sign(u);
             }
+            if (w.hunt.phase == Hunt.ON) balls(u);
             if (w.hunt.on()) for (int k = 0; k < Hunt.MANY; k++) {
                 // a board for each of them: alight, or out
                 float s = u * 0.44f, x = u * (4.0f + 1.02f * k);
@@ -1892,6 +1897,37 @@ final class Render {
         signX = px;
         signY = py;
         if (far > 6f) count(Math.min(999, Math.round(far + w.tale.further)), px, py + s * 1.55f, u * 0.26f);
+    }
+
+    /**
+     * Where each of those that burn is: a ball of fire at the picture's edge the way it is, or over it where a
+     * house hides it; the larger the nearer; under the nearest, how far. One that is seen needs none.
+     */
+    private void balls(float u) {
+        Runaway next = w.hunt.next();
+        for (int i = 0; i < Hunt.MANY; i++) {
+            Runaway g = w.hunt.all[i];
+            if (g.state == Runaway.AWAY || g.caught()) continue;
+            float dx = g.x - w.eyeX, dy = g.y + 1.5f - w.eyeY, dz = g.z - w.eyeZ, far = (float) Math.sqrt(dx * dx + dz * dz);
+            float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
+            float d = Math.max(Math.abs(ahead), 0.1f), x = a / d / (tanY * aspect), y = b / d / tanY, ex = 1f - 1.5f * u / sw, top = 1f - 7.4f * u / sh, foot = -1f + 5f * u / sh;
+            boolean in = ahead > 0.5f && Math.abs(x) < ex && y < top && y > foot;
+            if (in && g.seen && far < 75f) {
+                if (g == next && far > 6f && w.offer.what != Offer.MALLET) count(Math.min(999, Math.round(far)), (x * 0.5f + 0.5f) * sw, (0.5f - y * 0.5f) * sh - 2.3f / far / tanY * sh * 0.5f - u * 0.5f, u * 0.26f);
+                continue;
+            }
+            if (!in) {
+                // the way it is from the middle of the picture, seen from above, cut at its edge
+                float c = (float) Math.atan2(dx * M4.cos(w.eyeYaw) + dz * M4.sin(w.eyeYaw), dx * M4.sin(w.eyeYaw) - dz * M4.cos(w.eyeYaw)), sx = M4.sin(c), sy = M4.cos(c);
+                float k = Math.min(ex / Math.max(1e-3f, Math.abs(sx)), (sy > 0f ? top : -foot) / Math.max(1e-3f, Math.abs(sy)));
+                x = sx * k;
+                y = sy * k;
+            }
+            float r = u * (0.62f + 0.72f * Math.max(0f, Math.min(1f, 1f - (far - 25f) / 230f))) * (1f + 0.05f * M4.sin(w.time * 7f + i * 2f));
+            pHud.use().set("uWhat", 10).set("uValue", i).set("uPx", r).set("uTurn", w.time).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            if (g == next) count(Math.min(999, Math.round(far)), (x * 0.5f + 0.5f) * sw - Math.signum(x) * (Math.abs(x) > ex * 0.98f ? u * 0.35f : 0f), (0.5f - y * 0.5f) * sh + r * 0.95f, u * 0.28f);
+        }
     }
 
     /** The hearts of those who watch, up the right side; at their foot, how many there have been. */
@@ -1977,6 +2013,7 @@ final class Render {
             case Room.GO_ON: return "slate.on";
             case Room.ABOUT: return "slate.about";
             case Room.HOUSE: return "slate.house";
+            case Room.JOURNAL: return "slate.journal";
             case Room.SKIP: return "slate.skip";
             case Room.AGAIN: return "slate.again";
             case Room.WEATHER: return "slate.hour." + w.mood;

@@ -8,7 +8,7 @@ package com.shumtugle.calasal;
  */
 final class Runaway {
     static final int AWAY = 0, RUNS = 1, STRUCK = 2, SITS = 3, RISES = 4, WALKS = 5, FALLS = 6, LIES = 7;
-    private static final float BOLT_NEAR = 9.5f, BOLT_LONG = 1.8f, BOLT_AGAIN = 6.5f, BURN = 85f;
+    private static final float BOLT_NEAR = 9.5f, BOLT_LONG = 1.8f, BOLT_AGAIN = 6.5f, BURN = 85f, WAKE = 42f;
     final Brum b;
     final float pace;
     float x, y, z, yaw, speed, t;
@@ -24,7 +24,7 @@ final class Runaway {
     private final Streets streets;
     private final java.util.Random r;
     private int from, to;
-    private float bolt, rest, step, puff, spark, homeX, homeZ;
+    private float bolt, rest, step, puff, spark, lick, homeX, homeZ;
     private final float[] body = new float[5];
 
     Runaway(World w, Streets streets, Brum b, float pace, int seed) {
@@ -58,6 +58,22 @@ final class Runaway {
         state = RUNS;
         t = 0f;
         bolt = rest = puff = spark = 0f;
+        waits = true;
+        speed = 0f;
+    }
+
+    /** Stands where it is and burns until someone comes near. */
+    boolean waits;
+    /** Whether nothing stands between it and the eye; asked now and then. */
+    boolean seen;
+    private float asked;
+
+    /** How much of it is on fire, 0 to 1. */
+    float burning() {
+        if (state == RUNS) return Math.min(1f, 0.62f + 0.38f * hot);
+        if (state == STRUCK) return Math.max(0f, 1f - t / 1.1f);
+        if (state == FALLS) return 1f;
+        return state == LIES ? Math.max(0f, 1f - t / 2.5f) : 0f;
     }
 
     boolean caught() { return state >= STRUCK && state <= WALKS || state == AWAY && bare; }
@@ -139,14 +155,28 @@ final class Runaway {
         t += dt;
         float dx = x - fx, dz = z - fz, d = (float) Math.sqrt(dx * dx + dz * dz);
         float fast = 0f;
-        if (state == RUNS) {
+        asked -= dt;
+        if (asked < 0f) {
+            asked = 0.22f;
+            seen = Solid.open(w.eyeX, w.eyeY, w.eyeZ, x, y + 1.7f, z, 0.1f) > 0.93f;
+        }
+        if (state == RUNS && waits) {
+            // no farther off than so it is heard and seen coming: away, and from now on it runs
+            if (d < WAKE) {
+                waits = false;
+                to = from;
+                choose(fx, fz);
+                t = 0f;
+            }
+        } else if (state == RUNS) {
             // chased it burns up; left alone it only smoulders
             hot = d < 75f ? hot + dt / BURN * (0.7f + 0.3f * (1f + burns == 1 ? 1f : 0.7f)) : hot + (Math.min(hot, 0.45f) - hot) * Math.min(1f, dt * 0.1f);
             rest -= dt;
             if (bolt > 0f) bolt -= dt; else if (d < BOLT_NEAR && rest <= 0f) { bolt = BOLT_LONG; rest = BOLT_AGAIN; }
             fast = pace * (float) Math.pow(0.93, Math.min(4, burns)) + (bolt > 0f ? 1.7f : 0f);
-            // out of anyone's sight it lets the other come up
-            if (d > 90f) fast = Math.min(fast, 5.5f);
+            // far ahead it lets the other come up; lost altogether, it stands
+            if (d > 55f) fast = Math.min(fast, 6.5f);
+            if (d > 150f) waits = true;
             float gx = goX - x, gz = goZ - z, g = (float) Math.sqrt(gx * gx + gz * gz);
             if (corner && g < 0.8f) { corner = false; aim(); gx = goX - x; gz = goZ - z; }
             else if (!corner && g < 1.6f) { choose(fx, fz); gx = goX - x; gz = goZ - z; }
@@ -192,7 +222,7 @@ final class Runaway {
         y += (g - y) * Math.min(1f, dt * 14f);
         step += speed * dt;
         // held by something: round it, or back
-        if (state == RUNS || state == WALKS) {
+        if (state == RUNS && !waits || state == WALKS) {
             wasT += dt;
             if (wasT > 0.35f) {
                 float mx = x - wasX, mz = z - wasZ;
@@ -215,6 +245,10 @@ final class Runaway {
         float much = state == SITS || state == LIES ? 9f * Math.max(0f, 1f - t / 9f) + 0.8f : state == RUNS ? 4f + 14f * hot : state == STRUCK || state == FALLS ? 14f : 0.3f;
         puff += much * dt;
         while (puff > 1f) { puff -= 1f; w.spray.steam(x, y, z, M4.sin(yaw) * speed, -M4.cos(yaw) * speed, 0.4f + 0.6f * hot, state == LIES ? 0.4f : state == SITS ? 0.8f : 1.2f); }
+        if ((state == RUNS || state == FALLS || state == STRUCK && t < 0.6f) && d < 70f) {
+            lick += dt * 55f;
+            while (lick > 1f) { lick -= 1f; w.spray.flame(x, y, z, M4.sin(yaw) * speed, -M4.cos(yaw) * speed); }
+        }
         if (state == RUNS && hot > 0.6f) {
             spark += (hot - 0.6f) * 40f * dt;
             while (spark > 1f) { spark -= 1f; w.spray.spark(x + M4.sin(yaw) * 0.2f, y + 2.2f, z - M4.cos(yaw) * 0.2f, M4.sin(yaw) * speed * 0.6f, 1.6f, -M4.cos(yaw) * speed * 0.6f, 1.4f); }
@@ -248,7 +282,13 @@ final class Runaway {
         Moves v = b.moves;
         b.bow = b.sway = b.reach = 0f;
         b.hung(true, dt);
-        if (state == RUNS) {
+        if (state == RUNS && speed < 1f) {
+            // it cannot keep still
+            int k = v.motion("idle");
+            b.stand(k, w.time * 2.6f, k, w.time * 2.6f, 0f);
+            b.bow = 0.16f + 0.05f * M4.sin(w.time * 9f);
+            b.sway = 0.05f * M4.sin(w.time * 6.3f + pace);
+        } else if (state == RUNS) {
             int run = v.motion("sprint"), jog = v.motion("jog");
             float s = step / 4.6f * (1f + 0.05f * hot);
             b.stand(run, s * v.length(run), jog, s * v.length(jog), 0.25f);

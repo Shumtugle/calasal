@@ -67,4 +67,36 @@ final class Streets {
         }
         return o;
     }
+
+    private float[] cost;
+    private int[] back;
+
+    /**
+     * The way from one spot to another along the streets: into o, the place on it so far ahead (x, y, z);
+     * given back, how much farther it is from there.
+     */
+    float route(float x, float z, float tx, float tz, float ahead, float[] o) {
+        int a = near(x, z), b = near(tx, tz), n = at.length;
+        if (cost == null) { cost = new float[n]; back = new int[n]; }
+        java.util.Arrays.fill(cost, 1e9f);
+        boolean[] shut = new boolean[n];
+        // from the end, so that the way is read from here on
+        cost[b] = 0f;
+        back[b] = -1;
+        for (;;) {
+            int k = -1;
+            for (int i = 0; i < n; i++) if (!shut[i] && cost[i] < 1e8f && (k < 0 || cost[i] < cost[k])) k = i;
+            if (k < 0 || k == a) break;
+            shut[k] = true;
+            for (int j : next[k]) {
+                float dx = at[j][0] - at[k][0], dz = at[j][2] - at[k][2], c = cost[k] + (float) Math.sqrt(dx * dx + dz * dz);
+                if (c < cost[j]) { cost[j] = c; back[j] = k; }
+            }
+        }
+        int k = a;
+        float gone = 0f;
+        while (back[k] >= 0 && cost[k] < 1e8f && gone < ahead) { gone += cost[k] - cost[back[k]]; k = back[k]; }
+        for (int i = 0; i < 3; i++) o[i] = at[k][i];
+        return cost[k] < 1e8f ? cost[k] : 0f;
+    }
 }

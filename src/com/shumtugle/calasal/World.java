@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.13";
+    static final String VERSION = "0.13.1";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -61,6 +61,8 @@ final class World {
 
     /** Whether a place may be in the picture: ahead of the eye, that is. */
     boolean sees(float px, float py, float pz) { return (px - eyeX) * M4.sin(eyeYaw) - (pz - eyeZ) * M4.cos(eyeYaw) > 0f; }
+    /** What happened, for whoever builds it. */
+    final Journal log = new Journal(this);
     /** How it all begins. */
     final Prologue tale = new Prologue(this);
     /** The room behind the brow, the pause; and those who watch. */
@@ -105,6 +107,8 @@ final class World {
             return;
         }
         down = true;
+        pressed = now;
+        wandered = 0f;
         downX = atX = px;
         downY = atY = py;
         feet.press();
@@ -113,6 +117,18 @@ final class World {
         flickAt = now;
         flicked = false;
     }
+
+    private float pressed, wandered;
+
+    /** A tap anywhere: while there is someone to stop, the mallet; whether it was that. */
+    boolean tap() {
+        if (!foot || !tale.free() || hunt.phase != Hunt.ON) return false;
+        hunt.toss();
+        return true;
+    }
+
+    /** A second finger's tap: the mallet if it would reach someone, else a leap. */
+    void second() { if (hunt.target() == null || !tap()) jump(); }
 
     /** Up off the ground; the machine does not. */
     void jump() {
@@ -139,6 +155,7 @@ final class World {
         if (!down) return;
         if (foot && tale.free()) {
             feet.turn((px - atX) / unit);
+            wandered += Math.abs(px - atX) + Math.abs(py - atY);
             flick(px, py);
         }
         atX = px;
@@ -154,6 +171,8 @@ final class World {
 
     /** The finger lifted, by the hand itself. */
     void lift() {
+        // a tap, not a hold: the mallet
+        if (down && now - pressed < 0.24f && wandered < unit * 0.10f) tap();
         if (down && foot) feet.lift();
         down = false;
     }
@@ -178,6 +197,7 @@ final class World {
     }
 
     void update(float dt) {
+        try { log.update(Math.min(dt, 0.1f)); } catch (RuntimeException e) { log.say("the journal: " + e); }
         if (room.open) {
             // all stands still; seen from inside, through the eyes
             room.update(dt);

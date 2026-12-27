@@ -39,6 +39,8 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
   large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and if that is not enough, the pace
   is an even thirty. When the phone runs hot, so does Freedie: the seams glow, there is steam, and it is a walk until
   it has cooled, soonest in water; a touch on the line that tells of it, and the run goes on.
+- A journal is kept of what happens, with time and place (`Journal.java`); the slate's last line hands it on as a file, and so
+  does the screen that tells of a fault.
 - The words are in `assets/lang`, a file a language, chosen by the phone's list of languages, or on the slate.
 
 ## Building

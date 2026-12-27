@@ -96,6 +96,29 @@ final class Synth {
         return 0.05f * e * a * (0.35f + 0.65f * Math.min(1f, rl * 1.6f));
     }
 
+    /** The chase's music: how much of it; how near a fire burns, 0 to 1. */
+    volatile float chase, fire;
+    private Iron iron;
+    private float cm, fm, fl, fp, fq;
+
+    /** Metal while someone is run after; none of it is made while it is not heard. */
+    private float drive() {
+        cm += (chase - cm) * (chase > cm ? 0.00006f : 0.00002f);
+        if (cm < 0.004f) { iron = null; return 0f; }
+        if (iron == null) iron = new Iron(System.nanoTime());
+        return iron.next() * cm;
+    }
+
+    /** Fire: a low flutter, and cracks in it. */
+    private float burns(float w, float w2) {
+        fm += (fire - fm) * 0.0003f;
+        if (fm < 0.004f) return 0f;
+        fl += (w - fl) * 0.018f;
+        fq += (fl - fq) * 0.004f;
+        fp = Math.abs(w2) > 0.9994f ? 1f : fp * 0.9965f;
+        return fm * ((fl - fq) * 1.1f + w * fp * 0.22f);
+    }
+
     private float hi, h1, h2;
 
     private float steam(float w) {
@@ -222,7 +245,9 @@ final class Synth {
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
             float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w) + motor(w);
             float road = car(w) + horn() + steam(w), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
-            float a1 = (mid + surfL + dog * vl + road * (1f - 0.6f * side)) * l, a2 = (mid + surfR + dog * vr + road * (1f + 0.6f * side)) * l;
+            float song = drive(), hot = burns(w2, w);
+            mid += hot;
+            float a1 = (mid + song + surfL + dog * vl + road * (1f - 0.6f * side)) * l, a2 = (mid + song + surfR + dog * vr + road * (1f + 0.6f * side)) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;
             in2 += (a2 - in2) * 0.045f;

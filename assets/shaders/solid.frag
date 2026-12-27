@@ -9,6 +9,7 @@ uniform float uNear;                     // 1: the machine itself, still before 
 uniform float uEve;                      // how many windows are lit
 uniform float uSpeed;
 uniform float uWet;                      // a coat of hair, how wet
+uniform float uBlaze;
 uniform float uHot, uClear;                      // the brum: how its seams glow
 out vec4 o;
 
@@ -262,6 +263,13 @@ void main() {
             // the mortar burns, and the bricks' edges by it
             float seam = step(0.93, vStuff.z), beat = 0.75 + 0.5 * vnoise(vec3(vOwn * 5.0 + vec3(0.0, -uTime * 0.35, 0.0)));
             c += mix(vec3(1.0, 0.09, 0.008), vec3(1.0, 0.25, 0.03), uHot * beat) * uHot * uHot * beat * (seam * 1.9 + (1.0 - seam) * 0.10 * (1.2 - vTint.a));
+        }
+        if (uBlaze > 0.004 && flag == 0) {
+            // the whole of it burns: the stone itself, and tongues going up over it
+            float up = vnoise(vec3(vPos.xz * 2.6, vPos.y * 1.7 - uTime * 3.1)), fine = vnoise(vec3(vPos.xz * 7.0, vPos.y * 4.0 - uTime * 6.5));
+            float heat = clamp(0.25 + 0.75 * up + 0.35 * (fine - 0.5) + 0.35 * step(0.93, vStuff.z), 0.0, 1.0);
+            vec3 f = mix(vec3(1.05, 0.045, 0.004), vec3(4.6, 0.95, 0.07), heat * heat * heat);
+            c = mix(c, f * (0.55 + 0.45 * a.g), uBlaze * 0.88);
         }
         // the one who is filmed is picked out from the dark a little, along the edges
         if (uNear > 0.5) c += (base * 0.030 + 0.030 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * vec3(0.72, 0.88, 1.15) * uLamp.x;

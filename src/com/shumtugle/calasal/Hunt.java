@@ -9,7 +9,7 @@ package com.shumtugle.calasal;
 final class Hunt {
     static final int NONE = 0, CALL = 1, ON = 2, LAST = 3, DONE = 4;
     static final int MANY = 5;
-    private static final float REACH = 17f, CLOSE = 2.5f, LOOK = 6.6f, WAIT = 14f;
+    private static final float REACH = 20f, CLOSE = 4.5f, AHEAD = 0.6f, LOOK = 6.6f, WAIT = 14f;
     /** Whose clay, how fast; where each is found, so far on through the town: x, z. */
     static final int[] CLAY = {Brum.OCHRE, Brum.PLUM, Brum.SAND, Brum.SLATE, Brum.ROSE};
     private static final float[] PACE = {8.1f, 8.5f, 8.8f, 9.0f, 9.3f};
@@ -69,6 +69,7 @@ final class Hunt {
         idle = -60f;
         w.tale.cam = null;
         w.eye.cut();
+        w.tale.homing = done;
         for (int i = 0; all != null && i < MANY; i++) if (all[i].state == Runaway.RUNS || all[i].state >= Runaway.FALLS) { all[i].state = Runaway.AWAY; }
     }
 
@@ -102,6 +103,17 @@ final class Hunt {
         return burnt >= 3 && t % 40f < 6f ? "hint.skip" : null;
     }
 
+    /** The nearest to the eye that is on fire; null, none. */
+    Runaway blaze() {
+        Runaway o = null;
+        float best = 80f * 80f;
+        for (int i = 0; phase != NONE && all != null && i < MANY; i++) {
+            float dx = all[i].x - w.eyeX, dz = all[i].z - w.eyeZ, d = dx * dx + dz * dz;
+            if (d < best && all[i].burning() > 0.02f) { best = d; o = all[i]; }
+        }
+        return o;
+    }
+
     private float near(Runaway a) { return (float) Math.hypot(a.x - w.x, a.z - w.z); }
 
     /** The nearest that still runs; null, none. */
@@ -130,7 +142,7 @@ final class Hunt {
             if (a.state != Runaway.RUNS || d > best || Math.abs(a.y - w.y) > 6f) continue;
             // not one behind the eye, nor behind a house
             float ex = a.x - w.eyeX, ez = a.z - w.eyeZ;
-            if (ex * M4.sin(w.eyeYaw) - ez * M4.cos(w.eyeYaw) < 0f || Solid.open(w.x, w.y + 1.9f, w.z, a.x, a.y + 1.7f, a.z, 0.15f) < 0.9f) continue;
+            if (ex * M4.sin(w.eyeYaw) - ez * M4.cos(w.eyeYaw) < (d < 5f ? 0f : AHEAD * (float) Math.sqrt(ex * ex + ez * ez)) || Solid.open(w.x, w.y + 1.9f, w.z, a.x, a.y + 1.7f, a.z, 0.15f) < 0.9f) continue;
             best = d;
             o = a;
         }
@@ -144,13 +156,19 @@ final class Hunt {
     float thrown = 9f;
     private boolean back;
     private Runaway after;
-    private float mx, my, mz, air, spin;
+    private float mx, my, mz, air, spin, farX, farY, farZ;
+    int throwsN;
     int clangs;
 
     void toss() {
-        Runaway a = target();
-        if (a == null) return;
-        after = a;
+        if (phase != ON || flying) return;
+        // nobody within reach: straight on, and back
+        after = target();
+        farX = w.x + M4.sin(w.eyeYaw) * 14f;
+        farY = w.y + 1.7f;
+        farZ = w.z - M4.cos(w.eyeYaw) * 14f;
+        throwsN++;
+        w.log.say(after == null ? "throws the mallet at nothing" : "throws the mallet, " + Math.round(near(after)) + " m");
         flying = true;
         back = false;
         air = thrown = 0f;
@@ -166,16 +184,16 @@ final class Hunt {
         air += dt;
         spin += dt * 21f;
         float hx = w.x - M4.cos(w.yaw) * 0.7f, hy = w.y + 1.5f, hz = w.z - M4.sin(w.yaw) * 0.7f;
-        float tx = back ? hx : after.x, ty = back ? hy : after.y + 2.1f, tz = back ? hz : after.z, dx = tx - mx, dy = ty - my, dz = tz - mz, d = Math.max(0.01f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz)), go = (back ? 27f : 31f) * dt;
+        float tx = back ? hx : after == null ? farX : after.x, ty = back ? hy : after == null ? farY : after.y + 2.1f, tz = back ? hz : after == null ? farZ : after.z, dx = tx - mx, dy = ty - my, dz = tz - mz, d = Math.max(0.01f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz)), go = (back ? 27f : 31f) * dt;
         if (d < Math.max(0.6f, go)) {
             if (back) { flying = false; thrown = 9f; return; }
-            if (after.state == Runaway.RUNS) hit(after, dx / d, dz / d);
+            if (after != null && after.state == Runaway.RUNS) hit(after, dx / d, dz / d);
             back = true;
             air = 0f;
             return;
         }
         float nx = mx + dx / d * go, ny = my + dy / d * go, nz = mz + dz / d * go;
-        if (!back && (air > 1.4f || after.state != Runaway.RUNS || Solid.open(mx, my, mz, nx, ny, nz, 0.1f) < 1f)) { back = true; air = 0f; clangs++; return; }
+        if (!back && (air > 1.4f || after != null && after.state != Runaway.RUNS || Solid.open(mx, my, mz, nx, ny, nz, 0.1f) < 1f)) { back = true; air = 0f; clangs++; w.log.say("the mallet strikes something"); return; }
         mx = nx;
         my = ny;
         mz = nz;
@@ -234,10 +252,9 @@ final class Hunt {
             call();
             if (t > LOOK) w.tale.written = Math.min(1f, w.tale.written + dt / 5f);
         } else if (phase == ON && w.foot) {
-            // close enough, it comes down by itself
-            for (int i = 0; i < MANY; i++) if (all[i].state == Runaway.RUNS && near(all[i]) < CLOSE && Math.abs(all[i].y - w.y) < 1.6f && !flying && !w.cars.fare.on()) {
-                thrown = 0.12f;
-                hit(all[i], M4.sin(w.yaw), -M4.cos(w.yaw));
+            // run down: thrown at by itself
+            for (int i = 0; i < MANY; i++) if (all[i].state == Runaway.RUNS && near(all[i]) < CLOSE && Math.abs(all[i].y - w.y) < 2.4f && !flying && target() != null) {
+                toss();
                 break;
             }
         } else if (phase == LAST && t > 1.5f && !flying) {

@@ -19,6 +19,14 @@ void main() {
         o = vec4(vec3(a), max(a * 0.92, s * 0.35));
         return;
     }
+    if (uWhat == 10) {
+        // a ball of fire: which way, how near
+        float r = length(p), n = vnoise(vec3(p * 3.2 + vec2(0.0, -uTurn * 1.9), float(uValue) * 7.0)), core = smoothstep(0.62, 0.50, r);
+        vec3 c = mix(vec3(0.98, 0.30, 0.05), vec3(1.0, 0.84, 0.36), smoothstep(0.62, 0.05, length(p - vec2(-0.10, 0.12)) + 0.45 * (n - 0.5)));
+        float ring = smoothstep(0.76, 0.68, r) * (1.0 - core), halo = pow(max(1.0 - r, 0.0), 1.6) * 0.75;
+        o = vec4(mix(mix(vec3(1.0, 0.36, 0.06), vec3(0.10, 0.03, 0.02), ring), c, core), max(core, max(ring * 0.75, halo)));
+        return;
+    }
     if (uWhat == 7) {
         // an arrow at the edge: that way
         float c = cos(uTurn), s = sin(uTurn);

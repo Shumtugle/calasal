@@ -48,6 +48,7 @@ public final class Chases {
             w.hunt.phase = Hunt.ON;
             for (int k = 0; k < 5; k++) {
                 Runaway r = w.hunt.all[k];
+                r.waits = false;
                 if (i % 60 == 0) { if (r.state == Runaway.RUNS && Math.hypot(r.x - x[k], r.z - z[k]) < 1.5) { stood[k]++; if (stood[k] < 4) System.out.printf("%d hardly moves at %.1f %.1f %.1f toward %s%n", k, r.x, r.y, r.z, r.told()); } x[k] = r.x; z[k] = r.z; }
             }
         }

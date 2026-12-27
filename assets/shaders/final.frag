@@ -99,16 +99,16 @@ void main() {
     }
     c += drop * textureLod(uGlow, uv, 0.0).rgb * 0.05;
     vec2 m = (vUv - 0.5) * vec2(min(uAspect, 1.4), min(1.0 / uAspect, 1.4)) * 1.1;
-    c *= 1.0 - 0.36 * smoothstep(0.15, 0.95, dot(m, m));
+    c *= 1.0 - 0.24 * smoothstep(0.15, 0.95, dot(m, m));
     c = film(c * uExpose * uWarm * (1.0 + vec3(1.7, 1.9, 2.3) * uCurtain.y));
     // the shadows a little toward the sea's blue-green, the lights toward the sun's gold
     float l = dot(c, vec3(0.25, 0.6, 0.15));
     c = mix(vec3(l), c, mix(1.10, 0.86, uStorm));
-    c += (vec3(-0.010, 0.004, 0.012) * (1.0 - smoothstep(0.0, 0.45, l)) + vec3(0.014, 0.004, -0.014) * smoothstep(0.4, 0.9, l)) * (1.0 - 0.6 * uStorm);
+    c += (vec3(0.006, 0.000, 0.006) * (1.0 - smoothstep(0.0, 0.45, l)) + vec3(0.014, 0.004, -0.014) * smoothstep(0.4, 0.9, l)) * (1.0 - 0.6 * uStorm);
     c = pow(max(c, 0.0), vec3(1.0 / 2.2));
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 * (1.0 - 0.6 * uCalm));
     // the deep shadows opened a little, the brightest lights drawn in
-    c += 0.014 * uCalm * (1.0 - c) * (1.0 - c) * (1.0 - c);
+    c += vec3(0.052, 0.040, 0.046) * uCalm * (1.0 - c) * (1.0 - c) * (1.0 - c);
     c *= 1.0 - 0.045 * uCalm * smoothstep(0.70, 1.0, c);
     float g = hash3(ivec3(ivec2(gl_FragCoord.xy), int(uTime * 24.0))) - 0.5;
     c += g * 0.028 * (1.0 - 0.6 * l);

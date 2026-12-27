@@ -21,6 +21,7 @@ uniform highp sampler2D uLamps;          // the lamps up in the town: for each p
 uniform highp vec4 uLampsAt;            // where that picture begins, a piece's size, how many across
 uniform highp vec4 uHead;              // the machine's headlamp: where, how bright
 uniform vec3 uHeadWay;
+uniform highp vec4 uFire;              // the nearest that burns: where, how bright
 uniform vec3 uRoom;                      // the lamps' light in the passages of the houses
 uniform vec2 uIn;                       // what moves: how far indoors it is, how much of the day comes to it there
 
@@ -40,7 +41,7 @@ float lit(highp sampler2DShadow m, highp vec4 lp, float texel, float bias, float
     if (soft < 0.5) return texture(m, p);
     float s = 0.0;
     for (int i = 0; i < 8; i++) {
-        float a = float(i) * 2.39996, q = sqrt((float(i) + 0.5) / 8.0) * 2.1;
+        float a = float(i) * 2.39996, q = sqrt((float(i) + 0.5) / 8.0) * 3.4;
         s += texture(m, vec3(p.xy + vec2(cos(a), sin(a)) * q * texel, p.z));
     }
     return s * 0.125;
@@ -75,6 +76,16 @@ vec3 lampOn(highp vec3 p, vec3 n, vec3 v, highp vec3 at, vec3 base, float r, flo
 /** All that burns at night, on a face: the two or three lamps nearest, the shops' windows, the headlamp. */
 vec3 lampsOn(highp vec3 p, vec3 n, vec3 v, vec3 base, float r, float f0) {
     vec3 c = vec3(0.0);
+    if (uFire.w > 0.01) {
+        // no small light: it lies on the road and on the walls by day too
+        highp vec3 l = uFire.xyz - p;
+        float d2 = dot(l, l);
+        if (d2 < 400.0) {
+            l *= inversesqrt(d2);
+            float w = 1.0 - d2 / 400.0;
+            c += (base + vec3(f0 * 0.6)) * (max(dot(n, l), 0.0) * 0.85 + 0.15) * w * w * vec3(1.0, 0.34, 0.07) * uFire.w / (d2 + 1.6);
+        }
+    }
     if (uLamp.x > 0.0) {
         for (int row = 0; row < 2; row++) {
             highp float z = row == 0 ? uLamp.z : uLamp.w, x0 = uLamp.y + (row == 0 ? 0.0 : 12.0), k = (p.x - x0) / 24.0, a = floor(k);

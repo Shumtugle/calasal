@@ -108,7 +108,7 @@ void main() {
         float a = sum(uv, 5, 5, 27);
         float st = smoothstep(0.5, 0.1, k.x), st2 = smoothstep(0.42, 0.1, k2.x) * step(0.55, k2.z);
         h = 0.3 + 0.25 * st + 0.2 * st2 + 0.15 * a;
-        c = vec3(0.50, 0.49, 0.48) * (0.62 + 0.4 * a) + vec3(0.17) * st * k.z + vec3(0.2, 0.18, 0.15) * st2 * k2.z;
+        c = vec3(0.73, 0.665, 0.64) * (0.72 + 0.28 * a) + vec3(0.12) * st * k.z + vec3(0.16, 0.13, 0.10) * st2 * k2.z;
         r = 0.84 - 0.12 * st;
     } else if (uLayer == 5) {
         // dry grass on thin earth

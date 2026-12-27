@@ -185,6 +185,10 @@ final class Prologue {
     private final float[] led = new float[3];
     private float ledX = Float.NaN;
     float further;
+    /** After a job: the sign of the house leads home, until one is there. */
+    boolean homing;
+    private final float[] lead = new float[3];
+    private float askedAt = -9f, rest;
 
     /**
      * Where the way to the vets' goes on from here, along the streets, not through the houses: to the
@@ -218,13 +222,18 @@ final class Prologue {
 
     private float rideT;
 
-    String hint() {
+    /** The line as last shown; for the journal. */
+    String lined;
+
+    String hint() { return lined = line(); }
+
+    private String line() {
         if (free() && !w.foot && w.aground > 0f) return "hint.aground";
         if (free() && w.foot && !w.lift.known && w.lift.near()) return "hint.lift";
         if (step == OVER && w.cars != null) {
             // once told, it is known
             Fare f = w.cars.fare;
-            if (f.on()) { rideT += 1f / 60f; if (rideT < 9f) return f.mayLeave() ? "hint.off" : null; }
+            if (f.on()) { rideT += 1f / 60f; if (f.wants) return "hint.soon"; if (rideT < 9f) return "hint.off"; }
             else if (rideT == 0f && w.offer.what == Offer.PICKUP && !w.offer.car.duty) return "hint.fare";
         }
         if (step == GO) {
@@ -283,10 +292,23 @@ final class Prologue {
             return 8;
         }
         if (step == OVER && w.hunt.phase == Hunt.ON) {
-            Runaway a = w.hunt.next();
-            if (a == null || w.offer.what == Offer.MALLET) return -1;
-            o[0] = a.x; o[1] = a.y + 3.3f; o[2] = a.z;
-            return 10;
+            return -1;
+        }
+        if (homing && step == OVER && w.shore != null && w.shore.streets != null && Home.lot != null) {
+            // after a job: the way home, along the streets
+            float hx = House.x(Home.DOOR, -0.3f), hz = House.z(Home.DOOR, -0.3f), dx = hx - w.x, dz = hz - w.z;
+            if (w.house.in() || w.house.sits || dx * dx + dz * dz < 14f * 14f) { if (w.house.in() || w.house.sits) homing = false; return -1; }
+            if (w.time - askedAt > 0.6f || w.time < askedAt) {
+                askedAt = w.time;
+                further = w.shore.streets.route(w.x, w.z, House.x(Home.DOOR, 1.5f), House.z(Home.DOOR, 1.5f), 32f, lead);
+                rest = further;
+                if (lead[0] == hx || dx * dx + dz * dz < 34f * 34f) { lead[0] = hx; lead[1] = Home.lot.floor + 2.4f; lead[2] = hz; }
+            }
+            for (int i = 0; i < 3; i++) led[i] = ledX != ledX || Math.abs(lead[i] - led[i]) > 60f ? lead[i] : led[i] + (lead[i] - led[i]) * 0.07f;
+            ledX = 0f;
+            o[0] = led[0]; o[1] = led[1] + 2.8f; o[2] = led[2];
+            further = rest;
+            return 8;
         }
         if (waits()) {
             Cars.Car c = duty().car;

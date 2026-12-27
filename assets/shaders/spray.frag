@@ -10,6 +10,12 @@ void main() {
         o = vec4(vec3(6.0, 2.2, 0.45), vHow.x * smoothstep(1.0, 0.15, r));
         return;
     }
+    if (vHow.y > 5.5) {
+        // a tongue of fire: yellow at its foot, red where it tears off
+        float n = vnoise2((vUv + vHow.z) * vec2(2.6, 1.6) + vec2(0.0, -vHow.w * 2.0)), k = smoothstep(0.95, 0.25, r + 0.7 * (n - 0.45));
+        o = vec4(mix(vec3(5.0, 1.25, 0.12), vec3(2.4, 0.20, 0.015), clamp(vHow.w * 1.3 + r * 0.4, 0.0, 1.0)), k * vHow.x);
+        return;
+    }
     float a;
     vec2 q = vUv + vHow.z;
     if (vHow.y > 0.5 && vHow.y < 1.5) {
@@ -29,6 +35,6 @@ void main() {
     vec3 tone = vHow.y > 1.5 && vHow.y < 2.5 ? vec3(0.62, 0.50, 0.36) : vec3(0.92, 0.95, 0.97);
     vec3 c = tone * (amb + uSunCol * sun * (0.38 + (vHow.y > 1.5 && vHow.y < 2.5 ? 0.6 : 2.2) * th));
     // steam off what glows: lit from below while it is young
-    if (vHow.y > 4.5) c = c * 1.5 + vec3(1.0, 0.52, 0.24) * 0.65 * (1.0 - vHow.w) * (1.0 - vHow.w);
+    if (vHow.y > 4.5 && vHow.y < 5.5) c = c * 1.5 + vec3(1.0, 0.52, 0.24) * 0.65 * (1.0 - vHow.w) * (1.0 - vHow.w);
     o = vec4(airTo(c, vPos), a);
 }

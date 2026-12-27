@@ -123,7 +123,9 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         broken = true;
         java.io.StringWriter w = new java.io.StringWriter();
         e.printStackTrace(new java.io.PrintWriter(w));
-        home.fault("Calasal " + World.VERSION + "\n" + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + "\n\n" + w);
+        world.log.say("broken: " + e);
+        write();
+        home.fault("Calasal " + World.VERSION + "\n" + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + "\n\n" + w + "\n" + world.log.end());
     }
 
     @Override
@@ -132,10 +134,20 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         sound.start();
     }
 
+    private long wrote;
+
+    /** What is new in the journal, to its file. */
+    private void write() {
+        String s = world.log.take();
+        if (s.length() == 0) return;
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home.getFilesDir(), MainActivity.NOW), true)) { o.write(s.getBytes("UTF-8")); } catch (IOException e) { /* it goes on without */ }
+    }
+
     @Override
     public void onPause() {
         sound.stop();
         super.onPause();
+        write();
         last = 0;
     }
 
@@ -224,8 +236,13 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             }
             render.pace.rest = world.heat.over;
             render.pace.frame(dt);
-            probe.frame(dt, world, render.pace, render.percent());
+            // what only watches must never stop the game
+            try { probe.frame(dt, world, render.pace, render.percent()); } catch (RuntimeException e) { world.log.say("the probe: " + e); }
             warm(now);
+            world.log.fps = render.fps;
+            world.log.percent = render.percent();
+            world.log.heat = render.pace.hot;
+            if (now - wrote > 6000000000L) { wrote = now; write(); }
             dt = Math.min(dt, 0.05f);
             world.update(dt);
             render.frame(dt);
@@ -272,7 +289,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (second && render.offer(x, y)) world.offer.take(); else if (drives) world.press(x, y); else if (second) world.jump();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (second && render.offer(x, y)) world.offer.take(); else if (drives) world.press(x, y); else if (second) world.second();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {
@@ -327,6 +344,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             case Room.ABOUT: world.room.about = true; break;
             case Room.HOUSE: world.room.leave(); world.tale.homeward(); break;
             case Room.SKIP: case Room.AGAIN: world.room.leave(); world.tale.button(); break;
+            case Room.JOURNAL: write(); home.send(); break;
             case Room.WEATHER: world.mood(World.AFTER[world.mood]); break;
             case Room.SOUND: render.sound = !render.sound; break;
             case Room.PICTURE: render.quality((render.quality + 1) % 3); break;

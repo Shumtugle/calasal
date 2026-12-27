@@ -6,7 +6,6 @@ package com.shumtugle.calasal;
  */
 final class Probe {
     private static final int MOST = 8;
-    private static final String[] HOURS = {"evening", "day", "storm", "night"};
     private final float[] took = new float[MOST], x = new float[MOST], z = new float[MOST];
     private final String[] what = new String[MOST];
     private int n, frames;
@@ -34,7 +33,7 @@ final class Probe {
         took[at] = each;
         x[at] = w.x;
         z[at] = w.z;
-        what[at] = String.format(java.util.Locale.ROOT, "%2d fps  %3d%%  X %d Z %d  %s, %s%s, heat %s\n", Math.round(1f / each), percent, Math.round(-w.x), Math.round(w.z), HOURS[w.mood], w.foot ? w.feet.state == Foot.SWIM ? "swims" : "on foot" : "rides", pace.half ? ", at 30" : "", pace.hot < 0 ? "?" : "" + pace.hot);
+        what[at] = String.format(java.util.Locale.ROOT, "%2d fps  %3d%%  X %d Z %d  %s, %s%s, heat %s\n", Math.round(1f / each), percent, Math.round(-w.x), Math.round(w.z), Journal.hour(w.mood), w.foot ? w.feet.state == Foot.SWIM ? "swims" : "on foot" : "rides", pace.half ? ", at 30" : "", pace.hot < 0 ? "?" : "" + pace.hot);
     }
 
     String told() {

@@ -57,7 +57,13 @@ final class Fare {
     /** It is held for the brum. */
     boolean holds(Cars.Car c) { return c == car && (state == HAILED || state == UP); }
 
+    /** Asked to be let down, on a stretch where one cannot be. */
+    boolean wants;
+
+    private World w0() { return cars.w; }
+
     void clear() {
+        wants = false;
         state = NONE;
         car = null;
     }
@@ -113,6 +119,7 @@ final class Fare {
         float want = car.yaw + 3.14159f;
         w.yaw += (float) Math.IEEEremainder(want - w.yaw, 2 * Math.PI) * (k < 1f ? Math.min(1f, dt * 9f) : 1f);
         if (state == UP && k >= 1f) { state = RIDES; t = 0f; }
+        if (wants && mayLeave()) { off(); return; }
         if (car.v > 3f) w.hearts.drift(0.2f);
         left += dt;
     }
@@ -134,7 +141,10 @@ final class Fare {
 
     /** Down, on the pavement's side if there is room, a little on in the way it goes. */
     void off() {
-        if (!mayLeave()) return;
+        if (!on() || state == DOWN) return;
+        // where one cannot be let down, at the first place one can
+        if (!mayLeave()) { wants = !wants; w0().log.say(wants ? "asks to be let down, as soon as it can be" : "rides on after all"); return; }
+        wants = false;
         World w = cars.w;
         float on = car.v * HOP * 0.8f;
         for (int i = 0; i < 4; i++) {

@@ -726,7 +726,7 @@ final class Quarter {
                     }
                     part(0, 1, f, -1f);
                     part(0, 2, f, 1f);
-                    t.m.of(Mesh.ASPHALT, 0x8C8A88, 0.88f, Mesh.DULL);
+                    t.m.of(Mesh.ASPHALT, 0xB8ADA6, 0.88f, Mesh.DULL);
                     lay(1, Land.WALK - Land.STREET, true);
                     if (many[1] >= 3 && many[2] >= 3) kerb(f);
                     for (int c = 0; c < many[2]; c++) g[c] = many[2] == 3 && many[1] < 3 ? g[c] : -1f;

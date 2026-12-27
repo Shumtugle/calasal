@@ -75,6 +75,12 @@ final class Spray {
                 1.0f + 1.0f * rnd.nextFloat(), (0.24f + 0.24f * rnd.nextFloat()) * (0.6f + 0.7f * much), 5);
     }
 
+    /** A tongue of fire off one that burns, going with it. */
+    void flame(float x, float y, float z, float ax, float az) {
+        float a = 6.283f * rnd.nextFloat(), d = 0.15f + 0.35f * rnd.nextFloat();
+        add(x + d * M4.cos(a), y + 0.4f + 2.0f * rnd.nextFloat(), z + d * M4.sin(a), ax * 0.8f, 1.5f + 1.3f * rnd.nextFloat(), az * 0.8f, 0.30f + 0.25f * rnd.nextFloat(), 0.11f + 0.11f * rnd.nextFloat(), 6);
+    }
+
     /** A spark from somewhere, flung about that way as hard. */
     void spark(float x, float y, float z, float ax, float ay, float az, float hard) { add(x, y, z, ax + hard * r(), ay + hard * 0.8f * rnd.nextFloat(), az + hard * r(), 0.45f + 0.5f * rnd.nextFloat(), 0.030f + 0.03f * rnd.nextFloat(), 4); }
 
@@ -106,7 +112,7 @@ final class Spray {
             if (life[i] <= 0f) continue;
             age[i] += dt;
             if (age[i] >= life[i]) { life[i] = 0f; continue; }
-            float air = kind[i] == 1f ? 0.5f : kind[i] == 4f ? 0.9f : 2.4f, fall = kind[i] == 4f ? 8f : kind[i] == 1f ? 9.8f : kind[i] == 0f ? 3.4f : kind[i] == 3f || kind[i] == 5f ? -1.9f : 2.2f;
+            float air = kind[i] == 1f ? 0.5f : kind[i] == 4f ? 0.9f : 2.4f, fall = kind[i] == 4f ? 8f : kind[i] == 1f ? 9.8f : kind[i] == 0f ? 3.4f : kind[i] == 3f || kind[i] >= 5f ? -1.9f : 2.2f;
             float k = (float) Math.exp(-air * dt);
             vx[i] *= k; vz[i] *= k;
             vy[i] = vy[i] * k - fall * dt;
@@ -127,10 +133,10 @@ final class Spray {
             float t = age[i] / life[i];
             int o = count++ * EACH;
             out[o] = px[i]; out[o + 1] = py[i]; out[o + 2] = pz[i];
-            out[o + 3] = size[i] * (kind[i] == 4f ? 1f - 0.4f * t : 0.55f + (kind[i] == 1f ? 1.1f : 2.6f) * t);
+            out[o + 3] = size[i] * (kind[i] == 4f ? 1f - 0.4f * t : kind[i] == 6f ? 1.15f - 0.6f * t : 0.55f + (kind[i] == 1f ? 1.1f : 2.6f) * t);
             float show = Math.min(1f, t * 9f) * (1f - t) * (1f - t);
             // not in the rider's face
-            out[o + 4] = show * Math.min(1f, Math.max(0f, far[i] - 0.35f) / 1.6f) * (kind[i] == 4f ? 1f : kind[i] == 0f ? 0.42f : kind[i] == 1f ? 0.85f : kind[i] == 3f || kind[i] == 5f ? 0.85f : 0.28f);
+            out[o + 4] = show * Math.min(1f, Math.max(0f, far[i] - 0.35f) / 1.6f) * (kind[i] == 4f || kind[i] == 6f ? 1f : kind[i] == 0f ? 0.42f : kind[i] == 1f ? 0.85f : kind[i] == 3f || kind[i] == 5f ? 0.85f : 0.28f);
             out[o + 5] = kind[i];
             out[o + 6] = i * 2.4f;
             out[o + 7] = t;
