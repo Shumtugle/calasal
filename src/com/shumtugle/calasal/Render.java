@@ -930,7 +930,8 @@ final class Render {
         float dx = d.put[0][12] - w.eyeX, dy = d.put[0][13] - w.eyeY, dz = d.put[0][14] - w.eyeZ, far = dx * dx + dy * dy + dz * dz;
         // fifteen pieces: only where there is something to see of them
         if (p == pDepth && !w.tale.filmed() && Math.abs(d.put[0][12] - w.x) + Math.abs(d.put[0][14] - w.z) > 14f) return;
-        if (p != pDepth && (far > 120f * 120f || !seen(d.x, d.y + 0.4f, d.z, 1.2f)) && !w.tale.filmed()) return;
+        // where it is put, not where it stands by itself: carried, it is with the brum
+        if (p != pDepth && (far > 120f * 120f || !seen(d.put[0][12], d.put[0][13], d.put[0][14], 1.4f)) && !w.tale.filmed()) return;
         boolean bare = plain || far > 24f * 24f;
         inside(p, d.put[0][12], d.put[0][13], d.put[0][14]);
         p.set("uWet", d.wet);
@@ -1658,7 +1659,7 @@ final class Render {
     }
 
     /** From the right: all stands still, or past the film; the compass; and, when it is of use, the machine's. */
-    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() ? 3 : 2; }
+    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() || w.cars != null && w.cars.fare.mayLeave() ? 3 : 2; }
 
     /** Whether the place is told in numbers under the compass. */
     boolean placed;
@@ -1721,7 +1722,7 @@ final class Render {
             return;
         }
         for (int k = 0, n = buttons(); k < n; k++) {
-            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot ? 1 : 0).set("uPx", u);
+            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
             // north is behind one who looks out to sea
             pHud.set("uTurn", 3.14159f - w.eyeYaw);
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
@@ -1730,9 +1731,9 @@ final class Render {
         if (!filmed) {
             count(fps, u * 1.6f, u * 1.45f, u * 0.42f);
             count(percent(), u * 1.6f, u * 2.35f, u * 0.24f);
-            rungs = null;
+            offered = false;
             if (w.tale.cam == null) {
-                ladder(u);
+                offer(u);
                 sign(u);
             }
         }
@@ -1744,32 +1745,40 @@ final class Render {
 
     private final float[] goal = new float[3];
 
-    // the ladder whose sign is shown, and where on the screen
-    private float[] rungs;
-    private float rungX, rungY;
+    // the sign of what may be done close by: whether it is shown, where on the screen, how large
+    private boolean offered;
+    private float offerX, offerY, offerS;
 
-    /** Over the foot of a ladder near by: touched, the brum goes to it and up. */
-    private void ladder(float u) {
-        if (!w.foot || !w.tale.free()) return;
-        float[] l = w.feet.offered(goal);
-        if (l == null) return;
-        float dx = goal[0] - w.eyeX, dy = goal[1] + 0.06f * M4.sin(w.time * 2.2f) - w.eyeY, dz = goal[2] - w.eyeZ;
-        float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]);
-        if (ahead < 1f) return;
-        float x = (dx * right[0] + dy * right[1] + dz * right[2]) / ahead / (tanY * aspect), y = (dx * up[0] + dy * up[1] + dz * up[2]) / ahead / tanY;
-        if (Math.abs(x) > 0.92f || Math.abs(y) > 0.8f) return;
-        float s = u * Math.max(0.62f, Math.min(0.95f, 7f / ahead));
-        pHud.use().set("uWhat", 6).set("uValue", 3).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
+    /** Over a thing close by that can be used: touched, the brum goes and does it. */
+    private void offer(float u) {
+        Offer f = w.offer;
+        if (f.what < 0) return;
+        float dx = f.x - w.eyeX, dy = f.y + 0.06f * M4.sin(w.time * 2.2f) - w.eyeY, dz = f.z - w.eyeZ;
+        float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
+        float deep = Math.max(ahead, 1f), x = a / deep / (tanY * aspect), y = b / deep / tanY, s = u * Math.max(0.86f, Math.min(1.15f, 8f / deep));
+        // out of the picture, at its edge: within the thumb's reach all the same
+        float ex = 1f - 2.4f * u / sw, ey = 0.62f;
+        if (ahead < 1f || Math.abs(x) > ex) {
+            // lower than the sign over where to go, which may be at the same edge
+            x = ahead < 1f ? a < 0f ? -ex : ex : x;
+            y = -0.24f;
+        }
+        x = Math.max(-ex, Math.min(ex, x));
+        y = Math.max(-0.45f, Math.min(ey, y));
+        // a ring that breathes, so that it is seen to be a thing to touch
+        float r = s * (1.10f + 0.05f * M4.sin(w.time * 3.4f));
+        pHud.use().set("uWhat", 6).set("uValue", f.what).set("uPx", r).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        rungs = l;
-        rungX = (x * 0.5f + 0.5f) * sw;
-        rungY = (0.5f - y * 0.5f) * sh;
+        offered = true;
+        offerS = r;
+        offerX = (x * 0.5f + 0.5f) * sw;
+        offerY = (0.5f - y * 0.5f) * sh;
     }
 
-    /** The ladder whose sign is at a place on the screen; null, none. */
-    float[] rungs(float x, float y) {
-        float u = unit(), dx = x - rungX, dy = y - rungY;
-        return rungs != null && !w.room.open && dx * dx + dy * dy < u * u * 1.6f ? rungs : null;
+    /** Whether a place on the screen is that sign. */
+    boolean offer(float x, float y) {
+        float dx = x - offerX, dy = y - offerY;
+        return offered && w.offer.what >= 0 && !w.room.open && dx * dx + dy * dy < offerS * offerS * 1.7f;
     }
 
     /** The sign over where to go, how far it is under it; out of the picture, an arrow at its edge. */

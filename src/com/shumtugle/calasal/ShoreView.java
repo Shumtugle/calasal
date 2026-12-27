@@ -256,7 +256,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives && render.rungs(x, y) != null) world.feet.lead(render.rungs(x, y)); else if (drives) world.press(x, y); else if (second) world.jump();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives) world.press(x, y); else if (second) world.jump();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {
@@ -292,7 +292,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             return;
         }
         if (b == 0) { world.release(); world.room.enter(); }
-        else if (b == 1) world.onFoot(!world.foot);
+        else if (b == 1) { if (world.cars != null && world.cars.fare.on()) world.cars.fare.off(); else world.onFoot(!world.foot); }
         else if (b == 4) render.placed = !render.placed;
         else world.tale.button();
         keep();

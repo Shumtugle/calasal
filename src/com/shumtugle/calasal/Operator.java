@@ -42,6 +42,31 @@ final class Operator {
         rode = true;
     }
 
+    /** With a car the brum sits in: round it where the finger has it, behind it at first; nearer where a wall comes. */
+    private void along(float dt, Fare f) {
+        Cars.Car c = f.car;
+        float k = Math.min(1f, dt * 4f);
+        if (!rode) { heading = (float) Math.atan2(c.x - x, z - c.z); round = 0f; far = (float) Math.sqrt((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)); rise = 0.2f; }
+        heading += wrap(c.yaw + f.round - heading) * k;
+        float a = 0.30f * M4.cos(f.round);
+        far += (7.4f - far) * k;
+        rise += (0.17f + 0.05f * Math.abs(M4.sin(f.round)) - rise) * k;
+        float px = c.x, py = c.y + 2.35f, pz = c.z;
+        put(px, py, pz, 0f, rise, far);
+        float open = Solid.open(px, py, pz, at[0], at[1], at[2], BALL);
+        if (open < 1f) put(px, py, pz, 0f, rise, Math.max(2.6f, open * far - 0.1f));
+        x = at[0];
+        z = at[2];
+        y = Math.max(at[1], Land.drive(x, z) + 0.5f) + 0.012f * M4.sin(w.time * 1.7f);
+        float tx = c.x + M4.sin(c.yaw) * 2.2f * a, tz = c.z - M4.cos(c.yaw) * 2.2f * a, dx = tx - x, dz = tz - z, l = (float) Math.sqrt(dx * dx + dz * dz);
+        yaw = (float) Math.atan2(dx, -dz);
+        pitch = (float) Math.atan2(c.y + 1.95f - y, Math.max(l, 0.3f));
+        rode = true;
+    }
+
+    /** What it was taken along by has let the brum go. */
+    void turned() { after(); }
+
     /** The ride over: it goes on from where it stands, round to behind. */
     private void after() {
         rode = false;
@@ -57,6 +82,10 @@ final class Operator {
     void shoot(float dt, Foot f) {
         if (f.state == Foot.LIFT) {
             ride(dt);
+            return;
+        }
+        if (w.cars != null && w.cars.fare.on()) {
+            along(dt, w.cars.fare);
             return;
         }
         if (rode) after();

@@ -56,6 +56,8 @@ final class Cars {
     static final float[][] BARS = new float[2][];
     final float[] up = new float[2];
     final Duty duty;
+    /** Freedie taken along by one of them. */
+    final Fare fare = new Fare(this);
     /** For the ear: the nearest one's noise, from which side; how many times a horn was sounded. */
     float loud, pan;
     int horns;
@@ -221,7 +223,7 @@ final class Cars {
             float want = r.fast[(int) c.s % r.n] * (storm ? 0.82f : 1f), gap = ((next.s - c.s) % r.n + r.n) % r.n - Carriage.DIMS[c.kind][0] - Carriage.DIMS[next.kind][0];
             float dx = c.x - w.eyeX, dz = c.z - w.eyeZ, far = dx * dx + dz * dz, stop = gap - 3f;
             boolean blocked = false;
-            if (c != under && w.foot) {
+            if (c != under && c != fare.car && w.foot) {
                 float d = clear(c, px, py, pz, 0.75f);
                 if (d < stop) { stop = d - 4.2f; blocked = d < 9f; }
             }
@@ -239,6 +241,7 @@ final class Cars {
                 float mx = c.x - duty.crossX, mz = c.z - duty.crossZ, hx = y.x - duty.crossX, hz = y.z - duty.crossZ, mine = (float) Math.sqrt(mx * mx + mz * mz);
                 if (mine > 10f && mine < 30f && hx * hx + hz * hz < 30f * 30f && mx * M4.sin(c.yaw) - mz * M4.cos(c.yaw) < 0f) stop = Math.min(stop, mine - 11f);
             }
+            if (fare.holds(c)) stop = 0f;
             float back = duty.waited > 1.2f && c.v < 0.1f && Math.abs(y.x - c.x) + Math.abs(y.z - c.z) < 9f ? 1.3f : 0f;
             if (blocked && c.v < 0.4f) c.wait += dt; else if (!blocked) c.wait = Math.max(0f, c.wait - dt * 2f);
             c.horned += dt;
@@ -264,7 +267,7 @@ final class Cars {
             // nose to nose with it: a little back
             c.s = (c.s + c.v * dt - back * dt + r.n) % r.n;
             // what is on it presses it down on its springs; braking, it nods
-            float load = c == under ? 0.075f : 0f;
+            float load = c == under || c == fare.car && fare.on() ? 0.075f : 0f;
             if (c == under && !c.trodden) { c.dipV -= 0.9f; c.trodden = true; if (c.horned > 2f) { c.horned = 0f; horns++; } }
             if (c != under) c.trodden = false;
             c.dipV += ((-load - c.dip) * 120f - c.dipV * 9f) * dt;
@@ -286,6 +289,7 @@ final class Cars {
             if (under.v > 3f) w.hearts.drift(0.25f);
         }
         riding = under;
+        fare.update(dt);
         for (int k = 0; k < 2; k++) {
             boolean one = false;
             for (int i = 0; i < MANY && !one; i++) one = all[i] != under && Math.abs(all[i].x - BARS[k][0]) + Math.abs(all[i].z - BARS[k][2]) < 17f;
@@ -303,6 +307,15 @@ final class Cars {
                 pan = (dx * M4.cos(w.eyeYaw) + dz * M4.sin(w.eyeYaw)) / d;
             }
         }
+    }
+
+    /** Whether it is on the stretch behind the barriers, where only cars go. */
+    boolean shut(Car c) {
+        int k = c.ring == rings[0] ? 0 : 2;
+        if (c.duty) return false;
+        float a = gate[k], b = gate[k + 1], n = c.ring.n, long1 = ((b - a) % n + n) % n, at = ((c.s - a) % n + n) % n;
+        // the shorter of the two ways between them is the shut one
+        return (long1 < n * 0.5f) == (at < long1);
     }
 
     /** The one whose roof is stood on; null, none. */

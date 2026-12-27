@@ -163,9 +163,17 @@ final class Prologue {
         w.release();
     }
 
+    private float rideT;
+
     String hint() {
         if (free() && !w.foot && w.aground > 0f) return "hint.aground";
         if (free() && w.foot && !w.lift.known && w.lift.near()) return "hint.lift";
+        if (step == OVER && w.cars != null) {
+            // once told, it is known
+            Fare f = w.cars.fare;
+            if (f.on()) { rideT += 1f / 60f; if (rideT < 9f) return f.mayLeave() ? "hint.off" : null; }
+            else if (rideT == 0f && w.offer.what == Offer.PICKUP && !w.offer.car.duty) return "hint.fare";
+        }
         if (step == GO) {
             if (w.foot && w.feet.state != Foot.SWIM) return moved < 5f ? "hint.walk" : w.mayRide() ? "hint.mount" : "hint.machine";
             if (w.foot) return null;
@@ -214,6 +222,8 @@ final class Prologue {
         if (waits()) {
             Cars.Car c = duty().car;
             float dx = c.x - w.x, dz = c.z - w.z;
+            // close by, the sign on it is one to be touched
+            if (dx * dx + dz * dz < 14f * 14f) return -1;
             if (dx * dx + dz * dz > 50f * 50f) {
                 // far off: along the streets, as before
                 toVets();

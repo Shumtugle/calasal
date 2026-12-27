@@ -67,6 +67,45 @@ final class Lift {
         return Math.abs(v() - hall.kz) < 4.5f;
     }
 
+    /** Whether its sign is to be seen from here: at the way in from the street, at the cage from within, at the hut from the roof; where, into o. */
+    boolean offered(float[] o) {
+        Hall h = hall;
+        if (h == null || !left) return false;
+        float u = u(), v = v(), up = w.y - h.lot.floor, a, b, q;
+        if (up > h.level * 0.5f) {
+            if (Math.abs(up - h.level) > 2.6f) return false;
+            a = h.kx - h.way * 0.9f; b = h.kz; q = h.level + 2.75f;
+        } else if (Hall.by(w.x, w.y, w.z) == h) {
+            a = h.kx - h.way * 0.9f; b = h.kz; q = 2.35f;
+        } else {
+            boolean behind = v > h.lot.deep * 0.5f;
+            if (Math.abs(up) > 2f || behind && !h.through) return false;
+            a = h.cx; b = behind ? h.lot.deep + 0.5f : -0.5f; q = 3.45f;
+        }
+        if ((u - a) * (u - a) + (v - b) * (v - b) > 11f * 11f) return false;
+        o[0] = h.lot.wx(a, b);
+        o[1] = h.lot.floor + q;
+        o[2] = h.lot.wz(a, b);
+        return true;
+    }
+
+    /** From here into the cage, place by place. */
+    float[][] way() {
+        Hall h = hall;
+        float u = u(), v = v(), up = w.y - h.lot.floor;
+        java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
+        if (up > h.level * 0.5f) l.add(new float[]{h.kx - h.way * 2.3f, h.kz});
+        else {
+            if (v < 0.4f) { l.add(new float[]{h.cx, -1.3f}); l.add(new float[]{h.cx, 1.2f}); }
+            else if (v > h.lot.deep - 0.4f) { l.add(new float[]{h.cx, h.lot.deep + 1.3f}); l.add(new float[]{h.cx, h.lot.deep - 1.2f}); }
+            l.add(new float[]{h.cx, h.kz});
+        }
+        l.add(new float[]{h.kx, h.kz});
+        float[][] o = new float[l.size()][];
+        for (int i = 0; i < o.length; i++) o[i] = new float[]{h.lot.wx(l.get(i)[0], l.get(i)[1]), h.lot.wz(l.get(i)[0], l.get(i)[1])};
+        return o;
+    }
+
     /** A place in the cage for a small one, beside the brum: x, y, z into o. */
     void corner(float[] o) {
         o[0] = hall.lot.wx(hall.kx - hall.way * 0.52f, hall.kz - 0.46f);

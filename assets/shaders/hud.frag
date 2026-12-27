@@ -115,6 +115,15 @@ void main() {
             float d = seg(vec2(abs(p.x), p.y), vec2(0.23, -0.52), vec2(0.23, 0.52)) - 0.055;
             for (int i = 0; i < 4; i++) d = min(d, seg(vec2(abs(p.x), p.y), vec2(0.0, -0.345 + 0.23 * float(i)), vec2(0.23, -0.345 + 0.23 * float(i))) - 0.04);
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 5 && uWhat == 6) {
+            // a lift: a cage, an arrow up and one down in it
+            float d = abs(max(abs(p.x), abs(p.y) * 0.86) - 0.44) - 0.045;
+            for (int i = 0; i < 2; i++) {
+                vec2 q = i == 0 ? vec2(p.x + 0.185, p.y) : vec2(p.x - 0.185, -p.y);
+                d = min(d, max(abs(q.x) * 1.5 + q.y - 0.29, 0.07 - q.y) * 0.6);
+                d = min(d, max(abs(q.x) - 0.038, abs(q.y + 0.09) - 0.17));
+            }
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 4 && uWhat == 6) {
             // a pickup: its cab, its bed, two wheels
             float d = max(abs(p.x - 0.02) - 0.50, abs(p.y + 0.10) - 0.10);

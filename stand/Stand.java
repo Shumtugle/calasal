@@ -101,6 +101,24 @@ public final class Stand {
                     who.live(0.4f, who.x + 5f * (float) Math.sin(turn), who.z - 5f * (float) Math.cos(turn));
                     break;
                 }
+            } else if (c[0].equals("fare")) {
+                // fare RING METERS TURN: in the bed of a pickup so far along a ring, the eye turned so
+                Cars.Car one = null;
+                for (int i = 0; i < Cars.EACH && one == null; i++) if (world.cars.all[Integer.parseInt(c[1]) * Cars.EACH + i].kind == Carriage.PICKUP) one = world.cars.all[Integer.parseInt(c[1]) * Cars.EACH + i];
+                world.foot = true;
+                world.tale.home = world.tale.rode = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                one.s = f(c[2]);
+                world.cars.place(one, 0.02f);
+                world.put(one.x + 1.6f, one.z, 0f);
+                world.feet.place();
+                one.v = 0f;
+                world.cars.fare.hail(one);
+                for (int i = 0; i < 240; i++) world.update(1f / 60f);
+                world.cars.fare.round = (float) Math.toRadians(f(c[3]));
+                for (int i = 0; i < 90; i++) world.update(1f / 60f);
+                System.out.println("in it: " + world.cars.fare.on() + " at " + one.s + " of " + one.ring.n + " shut " + world.cars.shut(one));
             } else if (c[0].equals("still")) {
                 still = !still;
             } else if (c[0].equals("step")) {

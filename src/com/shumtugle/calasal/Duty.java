@@ -17,6 +17,8 @@ final class Duty {
     int state;
     /** Freedie is in the bed. */
     boolean aboard;
+    /** Its sign was touched: whoever comes up to it means it. */
+    boolean called;
     /** How far the one at the wheel has the head turned, bent; how far the right hand is off to the button. */
     float look, nod, press;
     /** How white the picture is: the button struck. */
@@ -215,7 +217,7 @@ final class Duty {
         if (way == null || state != STANDS || !w.foot || w.feet.state != Foot.GROUND && w.feet.state != Foot.AIR) { touching = 0f; return false; }
         float dx = w.x - car.x, dz = w.z - car.z, c = M4.cos(car.yaw), s = M4.sin(car.yaw), u = dx * c + dz * s, v = dz * c - dx * s, up = w.y - car.y;
         boolean in = Math.abs(u) < 1.0f && v > Carriage.BED_FROM - 0.1f && v < Carriage.BED_TO + 0.2f && up > 0.5f && up < 1.6f;
-        boolean by = Math.abs(u) < 1.95f && v > -3.7f && v < Carriage.BED_TO + 1.2f && up < 1.7f && w.down;
+        boolean by = Math.abs(u) < 1.95f && v > -3.7f && v < Carriage.BED_TO + 1.2f && up < 1.7f && (w.down || called);
         touching = in || by ? touching + dt : 0f;
         return in && touching > 0.1f || touching > 0.45f;
     }
@@ -223,6 +225,7 @@ final class Duty {
     /** Freedie up on the bench, and away. */
     void take() {
         aboard = true;
+        called = false;
         state = TAKES;
         struck = false;
         t = waited = 0f;

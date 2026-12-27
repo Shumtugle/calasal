@@ -34,6 +34,9 @@ final class Foot {
     // off a ladder: how long ago; how long it has stood at the foot of one; led to one: to which, for how long
     private float letGoT = 9f, stoodBy, ledT;
     private float[] ledTo;
+    // or led along a way of its own: x, z, x, z; which of them is next
+    private float[][] way;
+    private int wayAt;
     // dropped off one on purpose: not taken again in this fall, until the finger is set down anew
     private boolean shy;
     static final float GRAB = 1.3f, AGAIN = 0.8f, STAND_BY = 0.35f;
@@ -99,6 +102,10 @@ final class Foot {
     /** The finger moves aside by so much: the brum turns by as much, there and then. */
     void turn(float by) {
         if (state == CLIMB || state == LIFT) return;
+        if (state == SITS) {
+            if (w.cars != null && w.cars.fare.on()) w.cars.fare.turn(by);
+            return;
+        }
         w.yaw += by / QUARTER * 1.5708f;
         aside += Math.abs(by);
     }
@@ -273,6 +280,8 @@ final class Foot {
         w.z = at[1];
         if (take(dt)) return;
         if (state == GROUND && w.lift.take()) {
+            ledTo = null;
+            way = null;
             to(LIFT);
             w.lift.begin();
             w.speed = 0f;
@@ -454,8 +463,20 @@ final class Foot {
         return found;
     }
 
+    /** Whether it goes somewhere by itself now. */
+    boolean led() { return ledTo != null; }
+
+    /** Off along a way by itself, to the end of it. */
+    void lead(float[][] to) {
+        way = to;
+        wayAt = 0;
+        if (ledTo == null) { ledT = 0f; standing = false; }
+        ledTo = new float[]{to[0][0], to[0][1], 0f, 0f, 0f, 0f};
+    }
+
     /** Off to a ladder by itself, and up it. */
     void lead(float[] l) {
+        way = null;
         ledTo = l;
         ledT = 0f;
         standing = false;
@@ -465,11 +486,18 @@ final class Foot {
     private boolean lead(float dt) {
         ledT += dt;
         float dx = ledTo[0] - ledTo[4] * 0.6f - w.x, dz = ledTo[1] - ledTo[5] * 0.6f - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+        if (way != null && d < (wayAt < way.length - 1 ? 0.75f : 0.35f)) {
+            if (++wayAt >= way.length) { ledTo = null; way = null; return false; }
+            ledTo[0] = way[wayAt][0];
+            ledTo[1] = way[wayAt][1];
+            ledT = 0f;
+        }
         if (ledT > 8f || state != GROUND) {
             ledTo = null;
+            way = null;
             return false;
         }
-        float to = d < 0.7f ? (float) Math.atan2(ledTo[4], -ledTo[5]) : (float) Math.atan2(dx, -dz);
+        float to = way == null && d < 0.7f ? (float) Math.atan2(ledTo[4], -ledTo[5]) : (float) Math.atan2(dx, -dz);
         float by = wrap(to - w.yaw);
         w.yaw += by * Math.min(1f, dt * 9f);
         w.speed = Math.min(w.speed, Math.max(1.4f, d * 2.4f) * Math.max(0.25f, M4.cos(Math.min(1.4f, Math.abs(by)))));
