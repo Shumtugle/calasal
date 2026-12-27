@@ -93,6 +93,7 @@ final class Render {
 
     /** The surface is new: everything on the graphics side is to be made again. */
     void created() {
+        began = 0;
         stage = 0;
         mood = -1;
         pages.clear();
@@ -112,15 +113,18 @@ final class Render {
 
     /** Does the next piece of getting ready; how far along, 0 to 1. */
     float prepare() {
+        if (began == 0) began = System.nanoTime();
         int s = stage;
         if (s < 100) {
             if (program(s)) { stage++; return 0.02f * s; }
             stage = 100;
+            programs = since();
             vNone = array();
             return 0.4f;
         }
         if (s == 100) {
-            if (!place.done) return 0.4f + 0.08f * place.part;
+            if (!place.done) return 0.4f + 0.45f * place.part;
+            waited = since();
             chance();
             stuff();
             upload();
@@ -132,11 +136,19 @@ final class Render {
         }
         // the houses close by, before anything is seen
         for (int i = 0; i < 4; i++) {
-            if (houses.tend(w.eyeX, w.eyeZ, 110f)) { stage = 102; break; }
+            if (houses.tend(w.eyeX, w.eyeZ, 110f)) { stage = 102; opened = since(); break; }
             houses.masons.await();
         }
-        return 0.95f;
+        return 0.98f;
     }
+
+    // the time the getting ready began; how long after it the programs were done, the place was built, all was open; seconds
+    private long began;
+    float programs, waited, opened;
+
+    float built() { return place.took; }
+
+    private float since() { return (System.nanoTime() - began) / 1e9f; }
 
     private boolean program(int s) {
         String S = "noise skymap scene";

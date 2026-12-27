@@ -31,6 +31,7 @@ final class Trial {
         yaw = w.yaw;
         out.append("Calasal ").append(World.VERSION).append('\n').append(glGetString(GL_RENDERER)).append('\n');
         out.append("before: ").append(r.fps).append(" fps, ").append(r.percent()).append("%\n");
+        out.append(String.format(java.util.Locale.ROOT, "opening: programs %.1f s, place ready %.1f s (took %.1f), open %.1f s\n", r.programs, r.waited, r.built(), r.opened));
     }
 
     /** The next line; true when all are done. */

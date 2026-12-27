@@ -49,6 +49,7 @@ public final class Stand {
         world.screen(w, h);
         while (!r.ready()) r.prepare();
         check("ready");
+        System.out.printf("opening: programs %.1f s, place ready %.1f s (took %.1f), open %.1f s%n", r.programs, r.waited, r.built(), r.opened);
         float dt = 1f / 60f;
         for (String line : Files.readAllLines(new File(a[3]).toPath())) {
             String[] c = line.trim().split("\\s+");

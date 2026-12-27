@@ -31,9 +31,70 @@ final class Place {
     Pup pup;
     private final float[] spot = new float[2];
     volatile boolean done;
-    volatile int part;
+    /** How much of it is ready, 0 to 1. */
+    volatile float part;
+    /** How long it took, seconds. */
+    float took;
+
+    /** A piece of the work with a hand of its own; it touches nothing the others do. */
+    private abstract class Hand extends Thread {
+        private Throwable wrong;
+
+        Hand(String name) {
+            super(name);
+            start();
+        }
+
+        abstract void work();
+
+        @Override
+        public void run() { try { work(); } catch (Throwable e) { wrong = e; } }
+
+        void done() {
+            try { join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
+            if (wrong != null) throw new RuntimeException(wrong);
+        }
+    }
+
+    private synchronized void ready(float much) { part += much; }
 
     void build() {
+        long from = System.nanoTime();
+        // what all of them read is there before they begin
+        Ways.top(0f, 40f);
+        Land.ground(0f, 0f);
+        Noise.fbm(0f, 0f, 0f, 1);
+        Hand rock = new Hand("rock") {
+            void work() {
+                rocks = Rocks.build(1).cut(CELL);
+                rocksFar = Rocks.build(4).cut(CELL);
+                fall = Rocks.fall();
+                ready(0.15f);
+            }
+        };
+        Hand figures = new Hand("figures") {
+            void work() {
+                body = Rig.body();
+                bar = Rig.bar();
+                hands = Rig.hands();
+                if (moves != null) {
+                    brum = new Brum(moves, 0.8f);
+                    brumFar = new Brum(moves, 0.42f);
+                    for (int i = 0; i < 2; i++) folk[i] = new Folk(moves, i);
+                }
+                ready(0.15f);
+            }
+        };
+        Hand rest = new Hand("rest") {
+            void work() {
+                pup = new Pup();
+                ball = Pup.ball();
+                room = Room.build();
+                ground();
+                water();
+                ready(0.15f);
+            }
+        };
         Mesh[] t = Town.build();
         town = t[0].cut(STREETS);
         townNear = t[1].cut(CELL);
@@ -46,13 +107,9 @@ final class Place {
         walls.trim();
         over.trim();
         cast.trim();
-        part = 1;
-        rocks = Rocks.build(1).cut(CELL);
-        rocksFar = Rocks.build(4).cut(CELL);
-        fall = Rocks.fall();
-        part = 2;
+        ready(0.35f);
         land = land().cut(CELL);
-        part = 3;
+        ready(0.1f);
         for (int k = 0; k < 3; k++) {
             palm[k] = Plants.palm(k * 7 + 3, 7.4f + k * 0.9f, false);
             palmFar[k] = Plants.palm(k * 7 + 3, 7.4f + k * 0.9f, true);
@@ -72,18 +129,11 @@ final class Place {
         bushes = Plants.bushes(0);
         tuft = Plants.tuft(5);
         tufts = Plants.tufts(0);
-        body = Rig.body();
-        bar = Rig.bar();
-        hands = Rig.hands();
         buoy = Town.buoy();
-        pup = new Pup();
-        ball = Pup.ball();
-        room = Room.build();
+        figures.done();
         if (moves != null) {
-            brum = new Brum(moves, 0.8f);
-            brumFar = new Brum(moves, 0.42f);
             for (int i = 0; i < 2; i++) {
-                Folk f = folk[i] = new Folk(moves, i);
+                Folk f = folk[i];
                 Quarter.before(i == 0 ? 2.5f : 2.9f, i == 0 ? -1.15f : 0.95f, spot);
                 f.x = f.x0 = spot[0];
                 f.z = f.z0 = spot[1];
@@ -94,10 +144,9 @@ final class Place {
                 f.post = Solid.POSTS.get(Solid.POSTS.size() - 1);
             }
         }
-        part = 4;
-        ground();
-        water();
-        part = 5;
+        rock.done();
+        rest.done();
+        took = (System.nanoTime() - from) / 1e9f;
         done = true;
     }
 

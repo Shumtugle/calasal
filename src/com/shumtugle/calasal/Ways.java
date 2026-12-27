@@ -18,6 +18,8 @@ final class Ways {
             {-237f, 29.7f, -180f, 29.9f, -120f, 30.6f, -60f, 30.2f, 0f, 30f, 60f, 30.5f, 100f, 30.1f, 127.6f, 29.8f}};
     /** Each line, close-set: x, z, the way along it, how far along; five numbers a point, a meter and a half or so apart. */
     static final float[][] LINE = new float[MARKS.length][];
+    private static final int RUN = 8;
+    private static final float[][] ROUND = new float[MARKS.length][];
     /** How far one may go: as far as the streets are done. */
     static final float EAST = -142f, WEST = 40f, NORTH = 186f;
 
@@ -28,7 +30,29 @@ final class Ways {
 
     static {
         for (int i = 0; i < MARKS.length; i++) LINE[i] = through(MARKS[i]);
-        for (int j = 0; j < NZ; j++) for (int i = 0; i < NX; i++) ROADWAY[j * NX + i] = road(X0 + i * STEP, Z0 + j * STEP);
+        for (int i = 0; i < MARKS.length; i++) ROUND[i] = rounds(LINE[i]);
+        // only on which side of the roadway's edge a place is matters there: a piece that lies clear of any edge is settled by its middle
+        int n = 8;
+        for (int j = 0; j < NZ; j += n) for (int i = 0; i < NX; i += n) {
+            float half = (n - 1) * 0.5f, d = road(X0 + (i + half) * STEP, Z0 + (j + half) * STEP);
+            boolean clear = Math.abs(d) > (half + 1f) * STEP * 1.4143f + 0.1f;
+            for (int q = j; q < Math.min(j + n, NZ); q++) for (int p = i; p < Math.min(i + n, NX); p++) ROADWAY[q * NX + p] = clear ? d : road(X0 + p * STEP, Z0 + q * STEP);
+        }
+    }
+
+    /** For every few pieces of a line together, a circle round them: its middle, its radius. */
+    private static float[] rounds(float[] l) {
+        int n = l.length / 5 - 1, m = (n + RUN - 1) / RUN;
+        float[] o = new float[m * 3];
+        for (int g = 0; g < m; g++) {
+            int a = g * RUN, b = Math.min(n, a + RUN);
+            float x = (l[a * 5] + l[b * 5]) * 0.5f, z = (l[a * 5 + 1] + l[b * 5 + 1]) * 0.5f, r = 0f;
+            for (int i = a; i <= b; i++) r = Math.max(r, (float) Math.hypot(l[i * 5] - x, l[i * 5 + 1] - z));
+            o[g * 3] = x;
+            o[g * 3 + 1] = z;
+            o[g * 3 + 2] = r + 0.01f;
+        }
+        return o;
     }
 
     private Ways() { }
@@ -82,16 +106,26 @@ final class Ways {
     /** How far a place is from a line's middle; how far along the nearest of it is, into o, if asked. */
     static float from(int line, float x, float z, float[] o) {
         float[] l = LINE[line];
-        float best = 1e9f, along = 0f;
-        for (int i = 0; i + 5 < l.length; i += 5) {
-            float ax = l[i], az = l[i + 1], dx = l[i + 5] - ax, dz = l[i + 6] - az, ex = x - ax, ez = z - az;
-            float t = Math.max(0f, Math.min(1f, (ex * dx + ez * dz) / (dx * dx + dz * dz)));
-            ex -= dx * t;
-            ez -= dz * t;
-            float d = ex * ex + ez * ez;
-            if (d < best) {
-                best = d;
-                along = l[i + 4] + (l[i + 9] - l[i + 4]) * t;
+        float best = 1e9f, along = 0f, most = 1e9f;
+        // no farther than the far side of the nearest circle: circles all beyond that are passed by
+        float[] c = ROUND[line];
+        for (int g = 0; g < c.length; g += 3) {
+            float dx = c[g] - x, dz = c[g + 1] - z;
+            most = Math.min(most, (float) Math.sqrt(dx * dx + dz * dz) + c[g + 2]);
+        }
+        for (int g = 0; g < c.length; g += 3) {
+            float gx = c[g] - x, gz = c[g + 1] - z, reach = most + c[g + 2] + 0.01f;
+            if (gx * gx + gz * gz > reach * reach) continue;
+            for (int i = g / 3 * RUN * 5, end = Math.min(l.length - 5, i + RUN * 5); i < end; i += 5) {
+                float ax = l[i], az = l[i + 1], dx = l[i + 5] - ax, dz = l[i + 6] - az, ex = x - ax, ez = z - az;
+                float t = Math.max(0f, Math.min(1f, (ex * dx + ez * dz) / (dx * dx + dz * dz)));
+                ex -= dx * t;
+                ez -= dz * t;
+                float d = ex * ex + ez * ez;
+                if (d < best) {
+                    best = d;
+                    along = l[i + 4] + (l[i + 9] - l[i + 4]) * t;
+                }
             }
         }
         if (o != null) o[0] = along;
