@@ -40,9 +40,9 @@ final class Render {
     private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart;
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
-    private Part town, townNear, townFar, rocks, rocksFar, land;
+    private Part town, townNear, townFar, rocks, rocksFar, land, stream;
     private Houses houses;
-    private Kind bush, bushFar, tuft, tree, treeFar, treeLast;
+    private Kind bush, bushFar, tuft, tree, treeFar, treeLast, cypress, cypressFar, cypressLast;
     private final Kind[] palm = new Kind[3], palmFar = new Kind[3];
     private FloatBuffer fMany;
     // the sides of what is seen, facing in: four numbers each
@@ -589,6 +589,7 @@ final class Render {
         town = new Part(place.town);
         townNear = new Part(place.townNear);
         townFar = new Part(place.townFar);
+        stream = new Part(place.stream);
         houses = new Houses();
         rocks = new Part(place.rocks);
         rocksFar = new Part(place.rocksFar);
@@ -599,6 +600,13 @@ final class Render {
         vHands = put(place.hands, null);
         vBall = put(place.ball, null);
         vRoom = put(place.room, null);
+        for (int i = 0; i < vCar.length; i++) {
+            vCar[i] = put(place.car[i], null);
+            vCarFar[i] = put(place.carFar[i], null);
+        }
+        for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
+        vArm = put(place.arm, null);
+        vPost = put(place.post, null);
         vCage = put(place.cage, null);
         vGate = put(place.gate, null);
         for (int i = 0; i < Pup.PARTS; i++) {
@@ -621,6 +629,8 @@ final class Render {
             }
             for (int k = 0; k < 2; k++) vLeaf[k] = put(place.leaf[k], null);
             w.folk = place.folk;
+            w.cars = place.cars;
+            w.cars.w = w;
             w.crowd = place.crowd;
             w.crowd.w = w;
             int n = w.crowd.all.size();
@@ -643,6 +653,9 @@ final class Render {
         tree = new Kind(place.tree, place.trees);
         treeFar = new Kind(place.treeFar, place.trees);
         treeLast = new Kind(place.treeLast, place.trees);
+        cypress = new Kind(place.cypress, place.cypresses);
+        cypressFar = new Kind(place.cypressFar, place.cypresses);
+        cypressLast = new Kind(place.cypressLast, place.cypresses);
         for (int k = 0; k < 3; k++) {
             palm[k] = new Kind(place.palm[k], place.palms[k]);
             palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
@@ -865,7 +878,16 @@ final class Render {
         bind(15, GL_TEXTURE_2D, tSky);
         glGenerateMipmap(GL_TEXTURE_2D);
         // the shadows of all that stands still
-        light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 212f});
+        standing();
+        settle = 1f;
+    }
+
+    // which piece of the town the standing shadows are cast for: by the sea, or past the river
+    private boolean eastward;
+
+    /** The shadows of all that stands still, for the piece one is in. */
+    private void standing() {
+        if (eastward) light(shadowMat, new float[]{-450f, 4f, 60f}, new float[]{-100f, 72f, 300f}); else light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 212f});
         glBindFramebuffer(GL_FRAMEBUFFER, fShadow);
         glViewport(0, 0, SHADOW, SHADOW);
         glEnable(GL_DEPTH_TEST);
@@ -884,9 +906,9 @@ final class Render {
         for (int k = 0; k < 3; k++) palm[k].all();
         bush.all();
         tree.all();
+        cypressFar.all();
         glDisable(GL_POLYGON_OFFSET_FILL);
         first = true;
-        settle = 1f;
     }
 
     /** The sun's view of a box. */
@@ -1028,6 +1050,55 @@ final class Render {
         if (!shade) p.set("uIn", 0f, 0f);
     }
 
+    private final int[] vCar = new int[Cars.KINDS.length], vCarFar = new int[Cars.KINDS.length], vWheel = new int[Carriage.DIMS.length * 2];
+    private int vArm, vPost;
+    private final float[] carPut = new float[16], wheelPut = new float[16], onePut = new float[16];
+
+    /** The cars, their wheels; the barriers they go through. Into the brum's shadows, only those beside it. */
+    private void cars(Program p) {
+        if (w.cars == null) return;
+        boolean shade = p == pDepth;
+        for (int i = 0; i < w.cars.all.length; i++) {
+            Cars.Car c = w.cars.all[i];
+            float dx = c.x - (shade ? w.x : w.eyeX), dz = c.z - (shade ? w.z : w.eyeZ), d = dx * dx + dz * dz;
+            if (d > (shade ? 49f : 280f * 280f) || !shade && !seen(c.x, c.y + 0.8f, c.z, 2.8f)) continue;
+            boolean near = d < 42f * 42f && !shade;
+            float slope = Cars.slope(c);
+            M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, slope + c.pitch, c.roll);
+            p.matrix("uPut", carPut);
+            draw((near ? vCar : vCarFar)[c.look], (near ? place.car : place.carFar)[c.look].count);
+            if (d > 110f * 110f) continue;
+            M4.place(carPut, c.x, c.y, c.z, c.yaw, slope, 0f);
+            float[] m = Carriage.DIMS[c.kind];
+            for (int k = 0; k < 4; k++) {
+                int side = k % 2;
+                M4.place(onePut, (side == 0 ? 1f : -1f) * (m[1] - 0.115f), m[5], k < 2 ? -m[4] : m[4], k < 2 ? c.steer : 0f, -c.spin % 6.28318f, 0f);
+                M4.mul(wheelPut, carPut, onePut);
+                p.matrix("uPut", wheelPut);
+                draw(vWheel[c.kind * 2 + side], place.wheel[c.kind * 2 + side].count);
+            }
+        }
+        if (!shade) for (int k = 0; k < 2; k++) {
+            float[] b = Cars.BARS[k];
+            float dx = b[0] - w.eyeX, dz = b[2] - w.eyeZ;
+            if (dx * dx + dz * dz > 200f * 200f) continue;
+            // two arms, a half of the road each
+            for (int e = 0; e < 2; e++) {
+                float turn = b[3] + (e == 0 ? 0f : 3.14159f), h = b[4] + 0.35f;
+                M4.place(carPut, b[0] - h * M4.cos(turn), b[1], b[2] - h * M4.sin(turn), turn, 0f, 0f);
+                p.matrix("uPut", carPut);
+                draw(vPost, place.post.count);
+                M4.place(carPut, b[0] - h * M4.cos(turn), b[1] + 0.95f, b[2] - h * M4.sin(turn), turn, 0f, 0f);
+                M4.place(onePut, 0f, 0f, 0f, 0f, 0f, 1.35f * w.cars.up[k]);
+                M4.mul(wheelPut, carPut, onePut);
+                for (int i = 0; i < 3; i++) wheelPut[i] *= h - 0.15f;
+                p.matrix("uPut", wheelPut);
+                draw(vArm, place.arm.count);
+            }
+        }
+        p.matrix("uPut", ONE);
+    }
+
     /** The two leaves of the vets' door, as far open as they are. */
     private void leaves(Program p) {
         if (vLeaf[0] == 0) return;
@@ -1105,6 +1176,17 @@ final class Render {
             float[] o = roomPut;
             p.set("uHead", w.eyeX - 0.35f * o[0] + 1.0f * o[4] + 0.5f * o[8], w.eyeY - 0.35f * o[1] + 1.0f * o[5] + 0.5f * o[9], w.eyeZ - 0.35f * o[2] + 1.0f * o[6] + 0.5f * o[10], (0.85f + 0.03f * M4.sin(w.room.time * 7.3f)) / m[9]);
             p.set("uHeadWay", 0.11f * o[0] - 0.42f * o[4] - 0.90f * o[8], 0.11f * o[1] - 0.42f * o[5] - 0.90f * o[9], 0.11f * o[2] - 0.42f * o[6] - 0.90f * o[10]);
+        } else if (w.foot && w.cars != null && mood >= World.STORM) {
+            // no machine: the lamps of the car that comes nearest light the road before it
+            Cars.Car c = null;
+            float best = 70f * 70f;
+            for (int i = 0; i < w.cars.all.length; i++) {
+                Cars.Car a = w.cars.all[i];
+                float dx = a.x - w.x, dz = a.z - w.z, d = dx * dx + dz * dz;
+                if (d < best) { best = d; c = a; }
+            }
+            if (c == null) p.set("uHead", 0f, 0f, 0f, 0f).set("uHeadWay", 0f, 0f, 1f);
+            else p.set("uHead", c.x + M4.sin(c.yaw) * 2.3f, c.y + 0.65f, c.z - M4.cos(c.yaw) * 2.3f, (mood == World.NIGHT ? 0.9f : 0.5f) * (1f - Noise.step(40f, 68f, (float) Math.sqrt(best)))).set("uHeadWay", M4.sin(c.yaw), -0.12f + Cars.slope(c), -M4.cos(c.yaw));
         } else p.set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
         // lamps in the houses: against a bright day, dim; the later, the more they are seen
         float in = ROOMS[mood] / m[9];
@@ -1132,6 +1214,7 @@ final class Render {
             town.show(0f, ALL);
             if (!mirror) townNear.show(0f, TOWN_NEAR);
             townFar.show(mirror ? 0f : TOWN_NEAR, 260f);
+            if (!mirror) stream.show(0f, 420f);
             north = ALL;
         }
         if ((without & Trial.ROCK) == 0) {
@@ -1153,6 +1236,9 @@ final class Render {
                 tree.show(1.7f, TREE_NEAR, 1.9f, 2f, false);
                 treeFar.show(TREE_NEAR, TREE_LAST, 1.9f, 2f, false);
                 treeLast.show(TREE_LAST, ALL, 1.9f, 2f, false);
+                cypress.show(1.2f, TREE_NEAR, 3.8f, 3.5f, false);
+                cypressFar.show(TREE_NEAR, TREE_LAST, 3.8f, 3.5f, false);
+                cypressLast.show(TREE_LAST, ALL, 3.8f, 3.5f, false);
                 bush.show(0f, BUSH_NEAR, 1.3f, 0.5f, false);
                 bushFar.show(BUSH_NEAR, ALL, 1.3f, 0.5f, false);
                 tuft.show(0f, TUFT_FAR, 0.9f, 0.3f, true);
@@ -1166,6 +1252,7 @@ final class Render {
             leaves(pSolid);
             cage(pSolid);
             town(pSolid);
+            cars(pSolid);
         }
     }
 
@@ -1311,6 +1398,11 @@ final class Render {
         if (mood != w.mood) weather();
         eye();
         if (patient) houses.finish(w.eyeX, w.eyeZ); else houses.tend(w.eyeX, w.eyeZ, 0f);
+        // past the clinic the shadows are cast anew, for what is there
+        if (eastward ? w.eyeX > -150f : w.eyeX < -178f && w.eyeZ > 60f) {
+            eastward = !eastward;
+            standing();
+        }
         if (houses.fresh(dt)) shadowsOfFresh();
         float[] m = MOODS[mood];
         sent = calls = 0;
@@ -1396,6 +1488,7 @@ final class Render {
             pup(pDepth, true);
             if (bySide) folk(pDepth);
             if (!w.tale.filmed()) town(pDepth);
+            if (!w.tale.filmed()) cars(pDepth);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
 

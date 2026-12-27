@@ -1,0 +1,370 @@
+package com.shumtugle.calasal;
+
+/**
+ * The traffic: two rings, one inside the other, up the avenue, over the bridge to the terrace, down to
+ * the shore and back along it; each car keeps to the right. They brake before whoever is in the way,
+ * sound the horn when it lasts, and in the end go round. One may stand on a roof: the car goes on.
+ */
+final class Cars {
+    static final int EACH = 9;
+    private static final float CRUISE = 10.5f, SLOW = 4.2f, PICK = 2.2f, BRAKE = 5.5f, SEE = 26f;
+    static final int[][] KINDS = {{Carriage.SEDAN, 0xB5352C}, {Carriage.SMALL, 0x9DD1B8}, {Carriage.VAN, 0xF1EFE8}, {Carriage.HATCH, 0x2D3A57}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xE9B63A}, {Carriage.HATCH, 0xE9E1CB}, {Carriage.SEDAN, 0x6E9DB0}, {Carriage.SMALL, 0xD9473A}};
+
+    /** One of the two ways round: a place every meter, closed; how fast one may go there. */
+    static final class Ring {
+        float[] x, z, y, yaw, fast;
+        int n;
+
+        /** A place so far along, so far to the left of it: x, y, z, the way, into o. */
+        void at(float s, float left, float[] o) {
+            s = ((s % n) + n) % n;
+            int i = (int) s, j = (i + 1) % n;
+            float k = s - i, turn = (float) Math.IEEEremainder(yaw[j] - yaw[i], 2 * Math.PI);
+            o[3] = yaw[i] + turn * k;
+            o[0] = x[i] + (x[j] - x[i]) * k - left * M4.cos(o[3]);
+            o[1] = y[i] + (y[j] - y[i]) * k;
+            o[2] = z[i] + (z[j] - z[i]) * k - left * M4.sin(o[3]);
+        }
+    }
+
+    static final class Car {
+        Ring ring;
+        int kind, look;
+        /** Where it is, how it lies; its wheels' turn, how far they are turned aside. */
+        float x, y, z, yaw, pitch, roll, spin, steer;
+        float s, v, aside, dip;
+        private float wantAside, wait, horned, dipV, was;
+        private boolean trodden;
+        final float[][] solid = {{0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}};
+    }
+
+    final Ring[] rings = new Ring[2];
+    final Car[] all = new Car[EACH * 2];
+    /** The barriers cars alone go through: x, y, z, the way across the road, half its breadth; how far each is up. */
+    static final float[][] BARS = new float[2][];
+    final float[] up = new float[2];
+    /** For the ear: the nearest one's noise, from which side; how many times a horn was sounded. */
+    float loud, pan;
+    int horns;
+    World w;
+    /** Where along each ring the barriers stand. */
+    private final float[] gate = new float[4];
+    private final float[] o = new float[4];
+
+    Cars() {
+        rings[0] = ring(false);
+        rings[1] = ring(true);
+        for (int i = 0; i < all.length; i++) {
+            Car c = all[i] = new Car();
+            c.ring = rings[i / EACH];
+            c.look = (i * 4 + i / EACH) % KINDS.length;
+            c.kind = KINDS[c.look][0];
+            c.s = c.ring.n * ((i % EACH) + 0.35f * Noise.hash(i, 3, 5)) / EACH;
+            c.v = 8f;
+            place(c, 0.02f);
+        }
+        float[] p = new float[4];
+        BARS[0] = new float[]{Land.EAST - 1f, Land.STREET, 0f, 1.5708f, Land.ROAD};
+        Ways.at(Ways.DOWN, 38.8f, p);
+        BARS[1] = new float[]{p[0], Ways.hill(p[0], p[1]) - Land.WALK + Land.STREET, p[1], (float) Math.atan2(p[2], -p[3]), Ways.HALF[Ways.DOWN]};
+        for (int k = 0; k < 4; k++) {
+            Ring g = rings[k / 2];
+            float best = 1e9f;
+            for (int i = 0; i < g.n; i++) {
+                float dx = g.x[i] - BARS[k % 2][0], dz = g.z[i] - BARS[k % 2][2], d = dx * dx + dz * dz;
+                if (d < best) { best = d; gate[k] = i; }
+            }
+        }
+    }
+
+    // ---- the ways round ----
+
+    private static Ring ring(boolean back) {
+        // the avenue up, the third street and the bridge east, down to the sea, along it west; or all of it the other way
+        float[] o = new float[1];
+        Ways.from(Ways.THIRD, -36f, 142f, o);
+        float third = o[0];
+        Ways.from(Ways.AVENUE, -36f, 142f, o);
+        float avenue = o[0];
+        Ways.from(Ways.AVENUE, -1f, 5f, o);
+        float foot = o[0], r = 8.5f;
+        java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
+        int[] line = {Ways.AVENUE, Ways.THIRD, Ways.BRIDGE, Ways.DOWN, -1};
+        float[] from = {foot + r - 5f, third - r, 0f, r, -297f + r + 3f}, to = {avenue - r, 0f, Ways.length(Ways.BRIDGE) - r, Ways.length(Ways.DOWN) - r - 1f, -1f - r - 3f}, lane = {1.9f, 1.45f, 1.45f, 1.45f, 2.7f};
+        float[] p = new float[4];
+        java.util.ArrayList<float[][]> parts = new java.util.ArrayList<float[][]>();
+        for (int k = 0; k < line.length; k++) {
+            float len = Math.abs(to[k] - from[k]);
+            int n = Math.round(len);
+            float[][] part = new float[n + 1][];
+            for (int i = 0; i <= n; i++) {
+                float s = from[k] + (to[k] - from[k]) * i / n, g = Math.signum(to[k] - from[k]) * (back ? -1f : 1f);
+                if (line[k] >= 0) Ways.at(line[k], s, p); else { p[0] = s; p[1] = 0f; p[2] = 1f; p[3] = 0f; }
+                // its right is where its way, turned, looks
+                float dx = p[2] * g, dz = p[3] * g;
+                part[back ? n - i : i] = new float[]{p[0] - dz * lane[k], p[1] + dx * lane[k], dx, dz};
+            }
+            if (back) parts.add(0, part); else parts.add(part);
+        }
+        for (int k = 0; k < parts.size(); k++) {
+            float[][] a = parts.get(k), b = parts.get((k + 1) % parts.size());
+            for (int i = 0; i < a.length; i++) l.add(a[i]);
+            // round the corner: a curve from one straight's end to the next one's beginning, by where they would meet
+            float[] e = a[a.length - 1], f = b[0];
+            float cross = e[2] * f[3] - e[3] * f[2], gap = (float) Math.hypot(f[0] - e[0], f[1] - e[1]);
+            float mx = (e[0] + f[0]) * 0.5f, mz = (e[1] + f[1]) * 0.5f;
+            if (Math.abs(cross) > 0.2f) {
+                float t = ((f[0] - e[0]) * f[3] - (f[1] - e[1]) * f[2]) / cross;
+                mx = e[0] + e[2] * t;
+                mz = e[1] + e[3] * t;
+            }
+            int n = Math.max(1, Math.round(gap * 1.1f));
+            for (int i = 1; i < n; i++) {
+                float u = i / (float) n, v = 1f - u;
+                l.add(new float[]{v * v * e[0] + 2 * u * v * mx + u * u * f[0], v * v * e[1] + 2 * u * v * mz + u * u * f[1]});
+            }
+        }
+        // laid out anew, a place every meter
+        int m = l.size();
+        float all = 0f;
+        float[] at = new float[m + 1];
+        for (int i = 0; i < m; i++) {
+            float[] a = l.get(i), b = l.get((i + 1) % m);
+            all += Math.hypot(b[0] - a[0], b[1] - a[1]);
+            at[i + 1] = all;
+        }
+        Ring g = new Ring();
+        g.n = Math.round(all);
+        g.x = new float[g.n];
+        g.z = new float[g.n];
+        g.y = new float[g.n];
+        g.yaw = new float[g.n];
+        g.fast = new float[g.n];
+        int j = 0;
+        for (int i = 0; i < g.n; i++) {
+            float s = all * i / g.n;
+            while (at[j + 1] < s) j++;
+            float[] a = l.get(j), b = l.get((j + 1) % m);
+            float k = (s - at[j]) / Math.max(1e-4f, at[j + 1] - at[j]);
+            g.x[i] = a[0] + (b[0] - a[0]) * k;
+            g.z[i] = a[1] + (b[1] - a[1]) * k;
+        }
+        for (int turn = 0; turn < 3; turn++) {
+            float[] x = g.x.clone(), z = g.z.clone();
+            for (int i = 0; i < g.n; i++) {
+                int a = (i + g.n - 1) % g.n, b = (i + 1) % g.n;
+                g.x[i] = 0.5f * x[i] + 0.25f * (x[a] + x[b]);
+                g.z[i] = 0.5f * z[i] + 0.25f * (z[a] + z[b]);
+            }
+        }
+        for (int i = 0; i < g.n; i++) {
+            int a = (i + g.n - 2) % g.n, b = (i + 2) % g.n;
+            g.yaw[i] = (float) Math.atan2(g.x[b] - g.x[a], -(g.z[b] - g.z[a]));
+            g.y[i] = g.z[i] < 18f ? Land.STREET : Ways.hill(g.x[i], g.z[i]) - Land.WALK + Land.STREET;
+        }
+        for (int i = 0; i < g.n; i++) {
+            float bend = Math.abs((float) Math.IEEEremainder(g.yaw[(i + 3) % g.n] - g.yaw[(i + g.n - 3) % g.n], 2 * Math.PI)) / 6f;
+            g.fast[i] = Math.max(SLOW, Math.min(CRUISE, (float) Math.sqrt(2.4f / Math.max(bend, 1e-3f))));
+        }
+        // slowed for a bend before it, not in it
+        for (int i = 2 * g.n - 1; i >= 0; i--) {
+            int a = i % g.n, b = (i + 1) % g.n;
+            g.fast[a] = Math.min(g.fast[a], (float) Math.sqrt(g.fast[b] * g.fast[b] + 2f * 2.2f));
+        }
+        return g;
+    }
+
+    // ---- on the way ----
+
+    void update(float dt) {
+        float px = w.x, pz = w.z, py = w.y;
+        boolean storm = w.mood == World.STORM;
+        // who stands on a roof goes with it
+        Car under = null;
+        float lu = 0f, lv = 0f, was = 0f;
+        if (w.foot && w.feet.state == Foot.GROUND) for (int i = 0; i < all.length; i++) {
+            Car c = all[i];
+            if (Math.abs(c.x - px) + Math.abs(c.z - pz) > 7f) continue;
+            float dx = px - c.x, dz = pz - c.z, u = dx * M4.cos(c.yaw) + dz * M4.sin(c.yaw), v = dz * M4.cos(c.yaw) - dx * M4.sin(c.yaw);
+            float[] d = Carriage.DIMS[c.kind];
+            if (Math.abs(u) < d[1] + 0.15f && Math.abs(v) < d[0] + 0.15f && py - c.y > d[2] - 0.25f && py - c.y < d[3] + 0.25f) {
+                under = c;
+                lu = u;
+                lv = v;
+                was = c.yaw;
+            }
+        }
+        loud *= (float) Math.exp(-dt * 4f);
+        for (int i = 0; i < all.length; i++) {
+            Car c = all[i], next = all[i / EACH * EACH + (i + 1) % EACH];
+            Ring r = c.ring;
+            float want = r.fast[(int) c.s % r.n] * (storm ? 0.82f : 1f), gap = ((next.s - c.s) % r.n + r.n) % r.n - Carriage.DIMS[c.kind][0] - Carriage.DIMS[next.kind][0];
+            float dx = c.x - w.eyeX, dz = c.z - w.eyeZ, far = dx * dx + dz * dz, stop = gap - 3f;
+            boolean blocked = false;
+            if (c != under && w.foot) {
+                float d = clear(c, px, py, pz, 0.75f);
+                if (d < stop) { stop = d - 4.2f; blocked = d < 9f; }
+            }
+            if (w.tale.pup != null && !w.tale.carried && w.tale.pup.y < c.y + 1f) {
+                float d = clear(c, w.tale.pup.x, w.tale.pup.y, w.tale.pup.z, 0.35f);
+                if (d < stop) { stop = d - 3.6f; blocked = d < 8f; }
+            }
+            if (blocked && c.v < 0.4f) c.wait += dt; else if (!blocked) c.wait = Math.max(0f, c.wait - dt * 2f);
+            c.horned += dt;
+            // no barrier is raised for one with a rider on the roof
+            if (c == under) for (int k = 0; k < 2; k++) {
+                float d = ((gate[i / EACH * 2 + k] - c.s) % r.n + r.n) % r.n;
+                if (d < 60f) stop = Math.min(stop, Math.max(0f, d - Carriage.DIMS[c.kind][0] - 2.5f));
+            }
+            if (c.wait > 2.2f && c.horned > 4.5f && far < 3600f) { c.horned = 0f; horns++; }
+            // waited long enough: round it, on the other side, if no one comes there
+            if (c.wait > 5f && c.wantAside == 0f) {
+                if (room(c, -0.75f, px, py, pz)) c.wantAside = -0.75f;
+                else if (free(c, c.wait > 9f)) c.wantAside = side(c);
+                if (c.wantAside != 0f) blocked = false;
+            }
+            if (c.wantAside != 0f && !blocked && !by(c, px, pz)) c.wantAside = 0f;
+            want = Math.min(want, (float) Math.sqrt(Math.max(0f, 2f * BRAKE * 0.7f * stop)));
+            if (c.wantAside != 0f || Math.abs(c.aside) > 0.3f) want = Math.min(want, Math.abs(c.wantAside - c.aside) > 0.5f ? 1.9f : 4.5f);
+            float a = want > c.v ? PICK : -BRAKE;
+            float v0 = c.v;
+            c.v = want > c.v ? Math.min(want, c.v + PICK * dt) : Math.max(want, c.v - BRAKE * dt);
+            c.aside += Math.max(-1.7f * dt, Math.min(1.7f * dt, c.wantAside - c.aside)) * Math.min(1f, c.v);
+            c.s = (c.s + c.v * dt) % r.n;
+            // what is on it presses it down on its springs; braking, it nods
+            float load = c == under ? 0.075f : 0f;
+            if (c == under && !c.trodden) { c.dipV -= 0.9f; c.trodden = true; if (c.horned > 2f) { c.horned = 0f; horns++; } }
+            if (c != under) c.trodden = false;
+            c.dipV += ((-load - c.dip) * 120f - c.dipV * 9f) * dt;
+            c.dip += c.dipV * dt;
+            float acc = (c.v - v0) / Math.max(dt, 1e-3f);
+            c.pitch += (0.0065f * acc - c.pitch) * Math.min(1f, dt * 5f);
+            c.spin += c.v * dt / Carriage.DIMS[c.kind][5];
+            place(c, dt);
+            if (far < 60f * 60f) {
+                float n = (0.25f + c.v / CRUISE) / (1f + (float) Math.sqrt(far) / 9f);
+                if (n > loud) {
+                    loud += (n - loud) * Math.min(1f, dt * 8f);
+                    float d = (float) Math.sqrt(far) + 0.1f;
+                    pan = (dx * M4.cos(w.eyeYaw) + dz * M4.sin(w.eyeYaw)) / d;
+                }
+            }
+        }
+        if (under != null) {
+            float turn = (float) Math.IEEEremainder(under.yaw - was, 2 * Math.PI);
+            w.x = under.x + lu * M4.cos(under.yaw) - lv * M4.sin(under.yaw);
+            w.z = under.z + lu * M4.sin(under.yaw) + lv * M4.cos(under.yaw);
+            w.yaw += turn;
+            w.y = Solid.floor(w.x, w.z, w.y + 0.4f);
+            if (under.v > 3f) w.hearts.drift(0.25f);
+        }
+        riding = under;
+        for (int k = 0; k < 2; k++) {
+            boolean one = false;
+            for (int i = 0; i < all.length && !one; i++) one = all[i] != under && Math.abs(all[i].x - BARS[k][0]) + Math.abs(all[i].z - BARS[k][2]) < 17f;
+            up[k] += Math.max(-0.7f * dt, Math.min(1.1f * dt, (one ? 1f : 0f) - up[k]));
+        }
+        movers();
+    }
+
+    /** The one whose roof is stood on; null, none. */
+    Car riding;
+
+    private int near;
+
+    /** What of it is solid now, for those close by. */
+    private void movers() {
+        int n = 0;
+        for (int i = 0; i < all.length; i++) if (Math.abs(all[i].x - w.x) + Math.abs(all[i].z - w.z) < 30f) n += 2;
+        float[][] l = Solid.MOVERS.length == n ? Solid.MOVERS : new float[n][];
+        n = 0;
+        for (int i = 0; i < all.length; i++) {
+            Car c = all[i];
+            if (Math.abs(c.x - w.x) + Math.abs(c.z - w.z) >= 30f) continue;
+            l[n++] = c.solid[0];
+            l[n++] = c.solid[1];
+        }
+        Solid.MOVERS = l;
+    }
+
+    private void place(Car c, float dt) {
+        Ring r = c.ring;
+        float a = Carriage.DIMS[c.kind][4];
+        r.at(c.s + a, c.aside, o);
+        float fx = o[0], fy = o[1], fz = o[2], fw = o[3];
+        r.at(c.s - a, c.aside, o);
+        float yaw = (float) Math.atan2(fx - o[0], -(fz - o[2]));
+        c.x = (fx + o[0]) * 0.5f;
+        c.z = (fz + o[2]) * 0.5f;
+        c.y = (fy + o[1]) * 0.5f;
+        c.steer = (float) Math.IEEEremainder(fw - yaw, 2 * Math.PI) * 1.2f;
+        c.roll += (-0.02f * (float) Math.IEEEremainder(yaw - c.yaw, 2 * Math.PI) / Math.max(dt, 1e-3f) * Math.min(1f, c.v / 6f) - c.roll) * Math.min(1f, dt * 5f);
+        c.yaw = yaw;
+        c.was = (float) Math.atan2(fy - o[1], 2f * a);
+        float[] d = Carriage.DIMS[c.kind];
+        for (int k = 0; k < 2; k++) {
+            float[] b = c.solid[k];
+            // the body, as high as its belt; the cabin on it
+            b[0] = -(b[2] = d[1] * (k == 0 ? 0.98f : 0.80f));
+            b[1] = k == 0 ? -d[0] : c.kind == Carriage.VAN ? -1.2f : -0.5f;
+            b[3] = k == 0 ? d[0] : c.kind == Carriage.VAN ? d[0] : 1.25f;
+            b[4] = c.y;
+            b[5] = c.y + (k == 0 ? d[2] : d[3]) + c.dip;
+            b[7] = M4.cos(yaw);
+            b[8] = M4.sin(yaw);
+            b[9] = c.x;
+            b[10] = c.z;
+        }
+    }
+
+    /** How the ground lies under it, along it. */
+    static float slope(Car c) { return c.was; }
+
+    /** How far it may go before it touches one so wide, there; far, if it would not. */
+    private float clear(Car c, float px, float py, float pz, float r) {
+        if (Math.abs(c.x - px) + Math.abs(c.z - pz) > SEE + 14f || py > c.y + 2.3f || py < c.y - 1.5f) return 99f;
+        float half = Carriage.DIMS[c.kind][0], wide = Carriage.DIMS[c.kind][1] + r + 0.12f;
+        for (float a = half * 0.4f; a < SEE; a += 1f) {
+            c.ring.at(c.s + a, c.wantAside, o);
+            float dx = px - o[0], dz = pz - o[2];
+            if (dx * dx + dz * dz < wide * wide) return Math.max(0f, a - half - r);
+        }
+        return 99f;
+    }
+
+    /** Whether it would pass so far aside in its own lane. */
+    private boolean room(Car c, float aside, float px, float py, float pz) {
+        float keep = c.wantAside;
+        c.wantAside = aside;
+        boolean open = clear(c, px, py, pz, 0.7f) > 90f;
+        c.wantAside = keep;
+        return open;
+    }
+
+    /** Whether it is still beside one it goes round. */
+    private boolean by(Car c, float px, float pz) {
+        c.ring.at(c.s - 1.5f, 0f, o);
+        for (float a = -5f; a < 7f; a += 1f) {
+            c.ring.at(c.s + a, 0f, o);
+            float dx = px - o[0], dz = pz - o[2];
+            if (dx * dx + dz * dz < 2.4f * 2.4f) return true;
+        }
+        return false;
+    }
+
+    /** How far over the other lane is. */
+    private float side(Car c) { return c.z < 6f ? 4.4f : 2.8f; }
+
+    /** Whether no one comes on the other side for a while. */
+    private boolean free(Car c, boolean bold) {
+        Ring other = rings[c.ring == rings[0] ? 1 : 0];
+        for (int i = 0; i < all.length; i++) {
+            Car e = all[i];
+            if (e.ring != other) continue;
+            float dx = e.x - c.x, dz = e.z - c.z, on = dx * M4.sin(c.yaw) - dz * M4.cos(c.yaw);
+            // one that itself stands and waits is no hindrance to who has waited longer
+            if (dx * dx + dz * dz < 42f * 42f && on > -7f && !(bold && e.v < 0.3f && on > 13f)) return false;
+        }
+        return true;
+    }
+}

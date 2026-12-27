@@ -6,7 +6,9 @@ is one, and does the jobs nobody else can. The town and the game share a name.
 
 What there is so far: the shore, with its beach, street, pier and headland; the first quarter up the
 hill, an avenue, two streets and a lane of steps, every roof of it to be run on, ways through the
-houses and lifts in them up to the ridge; people who come out of doors and go in at doors; Freedie on foot; a
+houses and lifts in them up to the ridge; a river with its weirs, a stone bridge over it, and the road up to
+the terrace; people who come out of doors and go in at doors; cars that give way, and carry whoever
+lands on the roof; Freedie on foot; a
 water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
 brought ashore and up to the vets' white house.
 
@@ -14,6 +16,8 @@ brought ashore and up to the vets' white house.
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
 - The ground, and what is solid of every house, is there from the start; a house is put up whole as one
   comes near, away from the drawing, and until then stands as a few plain faces, each window where it will be.
+- The town grows by pieces: a piece is a few lines, how far from them one may go, and a seed (`Ways.java`); houses,
+  halls, lamps, walls and people follow from that, and the pieces before it stay as they were.
 - One finger does it. On foot: held, a run; moved aside, a turn by just as much; let go, a stop;
   flicked up, or a second finger's tap, a jump, and again in the air for higher, and again to beat
   the arms; flicked down, a slide. Ladders are taken by running at
@@ -40,7 +44,7 @@ brought ashore and up to the vets' white house.
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
 prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Halls.java` runs through every house that has a way
-through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.

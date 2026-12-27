@@ -9,6 +9,9 @@ final class Synth {
     volatile int yaps, whines, thunders, bells, clangs;
     /** Heard from inside: all of it far and dull. */
     volatile float inside, hum;
+    /** A car going by: how near, on which side; how many times a horn was sounded. */
+    volatile float road, roadPan;
+    volatile int horns;
     volatile float pan, near;
     private float r = 0.15f, v, a, s = 0.5f, p, st, l;
     private double turn, half, slow1, slow2;
@@ -60,6 +63,35 @@ final class Synth {
         ct += 1f / RATE;
         float a = (float) Math.exp(-ct * 13f), b = (float) Math.exp(-ct * 28f), t = ct * 6.2831853f;
         return Math.min(1f, ct / 0.0015f) * (0.060f * a * M4.sin(t * 713f) + 0.045f * a * M4.sin(t * 1874f) + 0.035f * b * M4.sin(t * 3190f) + 0.05f * w * (float) Math.exp(-ct * 90f));
+    }
+
+    private float rm, rl, rn1, rn2, ht = 9f;
+    private double ra;
+    private int honked;
+
+    /** A car: its motor's beat, the tyres on the road, wet or dry. */
+    private float car(float w) {
+        rm += (road - rm) * 0.0006f;
+        if (rm < 0.003f) return 0f;
+        rl += (rm - rl) * 0.0002f;
+        ra += (31.0 + 24.0 * rm) / RATE;
+        float t = (float) (ra - Math.floor(ra)) * 6.2831853f, beat = M4.sin(t) * 0.5f + M4.sin(2f * t + 0.8f) * 0.32f + M4.sin(4f * t + 0.3f) * 0.14f;
+        rn1 += (w - rn1) * 0.09f;
+        rn2 += (rn1 - rn2) * 0.02f;
+        return rm * (0.085f * beat + (rn1 - rn2) * (0.10f + 0.22f * st));
+    }
+
+    /** Its horn: two notes at once, short. */
+    private float horn() {
+        if (horns != honked) {
+            honked = horns;
+            ht = 0f;
+        }
+        if (ht > 0.42f) return 0f;
+        ht += 1f / RATE;
+        float e = Math.min(1f, ht / 0.012f) * Math.min(1f, (0.42f - ht) / 0.05f), a = 0f;
+        for (int k = 1; k < 6; k += 2) a += (M4.sin(6.2831853f * ((370f * k * ht) % 1f)) + M4.sin(6.2831853f * ((466f * k * ht) % 1f))) / k;
+        return 0.05f * e * a * (0.35f + 0.65f * Math.min(1f, rl * 1.6f));
     }
 
     private float hm;
@@ -177,7 +209,8 @@ final class Synth {
             // rain on everything near: a hiss, single drops in it
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
             float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w) + motor(w);
-            float a1 = (mid + surfL + dog * vl) * l, a2 = (mid + surfR + dog * vr) * l;
+            float road = car(w) + horn(), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
+            float a1 = (mid + surfL + dog * vl + road * (1f - 0.6f * side)) * l, a2 = (mid + surfR + dog * vr + road * (1f + 0.6f * side)) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;
             in2 += (a2 - in2) * 0.045f;

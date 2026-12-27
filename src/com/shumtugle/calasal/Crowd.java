@@ -41,12 +41,16 @@ final class Crowd {
 
         One(int kind, int look, Moves moves) {
             this.kind = kind;
-            f = new Folk(moves, Folk.TOWN, LOOKS[look % LOOKS.length]);
+            int l = look % LOOKS.length;
+            if (first[l] == null) first[l] = new Folk(moves, Folk.TOWN, LOOKS[l]);
+            f = new Folk(first[l]);
             sway = look * 2.1f;
             hood = LOOKS[look % LOOKS.length].head == Folk.HOOD;
         }
     }
 
+    // the first of each look, whom the others who look so are like
+    private final Folk[] first = new Folk[LOOKS.length];
     final ArrayList<One> all = new ArrayList<One>();
     World w;
     private int count;
@@ -64,7 +68,7 @@ final class Crowd {
         float[] bays = new float[8];
         for (int i = 0; i < Town.lots.length; i++) {
             Lot a = Town.lots[i];
-            if (a.kind != Lot.SHORE && (a.kind != Lot.STREET || a.line != Ways.AVENUE && a.line != Ways.SECOND) || a.hall != null && a.hall.lot == a && (a.seed & 1) == 0) continue;
+            if (a.kind != Lot.SHORE && (a.kind != Lot.STREET || a.line != Ways.AVENUE && a.line != Ways.SECOND && a.line != Ways.BRIDGE) || a.hall != null && a.hall.lot == a && (a.seed & 1) == 0) continue;
             int n = Town.awnings(a, bays);
             if (n == 0 || (a.seed * 3 + a.kind) % 4 > 1) continue;
             stand(moves, look++, a, bays[a.seed % n] + 0.45f, -0.72f);
@@ -95,7 +99,7 @@ final class Crowd {
 
     private void stand(Moves moves, int look, Lot a, float u, float v) {
         float x = a.wx(u, v), z = a.wz(u, v);
-        if (a.kind == Lot.STREET && (x < Ways.EAST + 2f || x > Ways.WEST - 2f || z > Ways.NORTH - 2f) || Math.abs(x + 58f) > 120f) return;
+        if (a.kind == Lot.STREET ? Ways.open(x, z) < 2f : Math.abs(x + 58f) > 120f) return;
         One o = new One(STANDS, look, moves);
         o.x = a.wx(u, v);
         o.z = a.wz(u, v);

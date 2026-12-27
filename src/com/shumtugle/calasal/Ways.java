@@ -4,33 +4,57 @@ package com.shumtugle.calasal;
  * The streets of the town as lines, and the hill it stands on. An avenue goes up from the sea, two
  * streets cross it, a lane of long steps joins them, another runs behind the shore's row; none of them straight. How near a street's
  * middle a place is decides what is laid there: asphalt, a kerb, a pavement, a yard.
+ * The town grows piece by piece: a piece is a few lines, how far round them it is done, and a river
+ * or a bridge if it has one. The first is the quarter by the sea; the second the road home, east over
+ * the river and up onto the terrace.
  */
 final class Ways {
     static final int AVENUE = 0, SECOND = 1, THIRD = 2, LANE = 3, BACK = 4;
+    /** The road home: over the bridge to the terrace, and up to the house. One that goes on out of the town; one down from the terrace to the shore, for cars alone. The river, between its quays. */
+    static final int BRIDGE = 5, HOME = 6, OUT = 7, DOWN = 8, RIVER = 9;
     /** Half the roadway of each; from its middle to the houses' fronts. */
-    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f};
+    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f, 2.9f, 2.7f, 3.2f, 2.9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f, 5.4f, 4.6f, 5.6f, 5.4f, 12f};
+    /** Half the river's channel; how deep it is; how wide the bridge is, half; how much the river falls at a weir. */
+    static final float CHANNEL = 8f, DEEP = 1.0f, DECK = 5.05f, WEIR = 2.2f;
     private static final float[][] MARKS = {
             {-1.0f, -8f, -1.0f, 14f, -4f, 34f, -14f, 70f, -26f, 108f, -36f, 142f, -46f, 172f, -60f, 208f},
             {-172f, 84f, -142f, 87f, -112f, 87f, -80f, 83f, -46f, 76f, -14f, 70f, 16f, 62f, 40f, 59f, 66f, 60f},
             {-176f, 158f, -148f, 163f, -120f, 162f, -92f, 156f, -64f, 149f, -36f, 142f, -8f, 134f, 18f, 130f, 44f, 131f, 68f, 134f},
             {-60f, 79f, -64f, 96f, -72f, 116f, -76f, 134f, -80f, 153f},
             // behind the shore's row, paved from wall to wall
-            {-237f, 29.7f, -180f, 29.9f, -120f, 30.6f, -60f, 30.2f, 0f, 30f, 60f, 30.5f, 100f, 30.1f, 127.6f, 29.8f}};
+            {-237f, 29.7f, -180f, 29.9f, -120f, 30.6f, -60f, 30.2f, 0f, 30f, 60f, 30.5f, 100f, 30.1f, 127.6f, 29.8f},
+            {-176f, 158f, -206f, 151f, -232f, 152f, -258f, 157.5f, -288f, 163f, -318f, 168f, -338f, 174f},
+            {-338f, 174f, -349f, 190f, -367f, 208f, -390f, 222f, -403f, 228f},
+            {-60f, 208f, -63f, 238f, -58f, 270f, -42f, 306f, -34f, 342f},
+            {-338f, 174f, -334f, 152f, -327f, 126f, -318f, 100f, -311f, 74f, -304f, 46f, -299f, 22f, -297f, 3f},
+            {-176f, 352f, -216f, 296f, -238f, 240f, -248f, 200f, -257f, 158f, -266f, 122f, -272f, 92f, -274f, 64f}};
+    /** What is done of the second piece: so far round its lines; and only laid, for the eye, so much farther. */
+    private static final float ROUND_BRIDGE = 33f, ROUND_HOME = 28f, LAID = 9f, SEAM = 22f;
     /** Each line, close-set: x, z, the way along it, how far along; five numbers a point, a meter and a half or so apart. */
     static final float[][] LINE = new float[MARKS.length][];
     private static final int RUN = 8;
-    private static final float[][] ROUND = new float[MARKS.length][];
+    private static final float[][] ROUND = new float[MARKS.length][], BOX = new float[MARKS.length][];
     /** How far one may go: as far as the streets are done. */
     static final float EAST = -142f, WEST = 40f, NORTH = 186f;
 
     // how near the roadway each half meter is; under 0, on it
-    private static final float X0 = -200f, Z0 = 4f, STEP = 0.5f;
-    private static final int NX = 672, NZ = 424;
+    private static final float X0 = -440f, Z0 = 4f, STEP = 0.5f;
+    private static final int NX = 1152, NZ = 560;
     private static final float[] ROADWAY = new float[NX * NZ];
 
     static {
         for (int i = 0; i < MARKS.length; i++) LINE[i] = through(MARKS[i]);
-        for (int i = 0; i < MARKS.length; i++) ROUND[i] = rounds(LINE[i]);
+        for (int i = 0; i < MARKS.length; i++) {
+            ROUND[i] = rounds(LINE[i]);
+            float[] b = BOX[i] = new float[]{1e9f, 1e9f, -1e9f, -1e9f};
+            for (int k = 0; k < LINE[i].length; k += 5) {
+                b[0] = Math.min(b[0], LINE[i][k]);
+                b[1] = Math.min(b[1], LINE[i][k + 1]);
+                b[2] = Math.max(b[2], LINE[i][k]);
+                b[3] = Math.max(b[3], LINE[i][k + 1]);
+            }
+        }
+        pools();
         // only on which side of the roadway's edge a place is matters there: a piece that lies clear of any edge is settled by its middle
         int n = 8;
         for (int j = 0; j < NZ; j += n) for (int i = 0; i < NX; i += n) {
@@ -132,6 +156,13 @@ final class Ways {
         return (float) Math.sqrt(best);
     }
 
+    /** No nearer to a line than this: how far from the box round it. */
+    private static float off(int line, float x, float z) {
+        float[] b = BOX[line];
+        float dx = Math.max(0f, Math.max(b[0] - x, x - b[2])), dz = Math.max(0f, Math.max(b[1] - z, z - b[3]));
+        return dx == 0f ? dz : dz == 0f ? dx : (float) Math.sqrt(dx * dx + dz * dz);
+    }
+
     private static float less(float a, float b, float k) {
         float h = Math.max(k - Math.abs(a - b), 0f) / k;
         return Math.min(a, b) - h * h * k * 0.25f;
@@ -140,21 +171,21 @@ final class Ways {
     /** How far a place is from the nearest roadway's edge, the corners where two meet rounded; under 0, on it. */
     static float road(float x, float z) {
         float d = Math.abs(z) - Land.ROAD;
-        for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f) d = less(d, from(i, x, z, null) - HALF[i], 7f);
+        for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f && off(i, x, z) - HALF[i] < d + 7f) d = less(d, from(i, x, z, null) - HALF[i], 7f);
         return d;
     }
 
     /** How far from the houses' line of the nearest street; under 0, on the street. */
     static float front(float x, float z) {
         float d = 1e9f;
-        for (int i = 0; i < LINE.length; i++) d = Math.min(d, from(i, x, z, null) - WIDE[i]);
+        for (int i = 0; i < LINE.length; i++) if (off(i, x, z) - WIDE[i] < d) d = Math.min(d, from(i, x, z, null) - WIDE[i]);
         return d;
     }
 
     /** How far aside of the nearest roadway's middle, as on the wide shore road. */
     static float aside(float x, float z) {
         float d = Math.abs(z);
-        for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f) d = Math.min(d, from(i, x, z, null) / HALF[i] * Land.ROAD);
+        for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f && off(i, x, z) / HALF[i] * Land.ROAD < d) d = Math.min(d, from(i, x, z, null) / HALF[i] * Land.ROAD);
         return d;
     }
 
@@ -162,11 +193,13 @@ final class Ways {
     static float hill(float x, float z) {
         if (z < 18f) return Land.WALK;
         float d = z - 38f;
-        return Land.WALK + 0.046f * (d + (float) Math.sqrt(d * d + 144f)) * Noise.step(18f, 38f, z) + 1.1f * M4.sin(x / 52f + 0.5f) * Noise.step(44f, 96f, z);
+        float up = x > -272f ? 0f : 11f * Noise.step(-272f, -398f, x) * Noise.step(96f, 176f, z);
+        return Land.WALK + up + 0.046f * (d + (float) Math.sqrt(d * d + 144f)) * Noise.step(18f, 38f, z) + 1.1f * M4.sin(x / 52f + 0.5f) * Noise.step(44f, 96f, z);
     }
 
     /** What one walks on north of the shore road's middle. */
     static float top(float x, float z) {
+        if (wet(x, z) && from(RIVER, x, z, along) < CHANNEL) return level(along[0]) - DEEP;
         float u = (x - X0) / STEP, v = (z - Z0) / STEP;
         boolean on = z < Land.ROAD;
         if (u >= 0f && v >= 0f && u < NX - 1 && v < NZ - 1) {
@@ -177,4 +210,85 @@ final class Ways {
         }
         return hill(x, z) - (on ? Land.WALK - Land.STREET : 0f);
     }
+
+    // ---- the river ----
+
+    // one thread asks for this while the place is built, one while it is played
+    private static final float[] along = new float[1];
+    /** The river's surface at each point of its line; where its weirs are, along it. */
+    private static float[] POOL;
+    static float[] WEIRS;
+
+    /** Level pools, each a weir's height under the last, so far under the streets by them. */
+    private static void pools() {
+        float[] l = LINE[RIVER];
+        int n = l.length / 5, k = 0;
+        POOL = new float[n];
+        float[] w = new float[n];
+        float y = hill(l[(n - 1) * 5], l[(n - 1) * 5 + 1]) - 5.5f;
+        for (int i = n - 1; i >= 0; i--) {
+            if (hill(l[i * 5], l[i * 5 + 1]) - 4.6f > y + WEIR) {
+                y += WEIR;
+                // the pool above it reaches as far as the place below
+                w[k++] = l[Math.min(i + 1, n - 1) * 5 + 4];
+            }
+            POOL[i] = y;
+        }
+        WEIRS = java.util.Arrays.copyOf(w, k);
+    }
+
+    /** The river's surface so far along it. */
+    static float level(float s) {
+        float[] l = LINE[RIVER];
+        int lo = 0, hi = POOL.length - 1;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) / 2;
+            if (l[mid * 5 + 4] <= s) lo = mid; else hi = mid - 1;
+        }
+        return POOL[lo];
+    }
+
+    /** Whether a place may be in the river at all. */
+    private static boolean wet(float x, float z) { return x < -160f && x > -290f && z > 63f && z < 352f; }
+
+    /** How far from the river's middle; far, where there is none. */
+    static float river(float x, float z) { return x < -130f && x > -320f && z > 40f && z < 380f ? from(RIVER, x, z, null) : 99f; }
+
+    /** The river's surface at a place in its channel; under -90, none there. */
+    static float water(float x, float z) { return wet(x, z) && from(RIVER, x, z, along) < CHANNEL ? level(along[0]) : -99f; }
+
+    /** Whether the bridge is over (or under) a place. */
+    static boolean onBridge(float x, float z) { return x < -244f && x > -272f && z > 140f && z < 176f && from(BRIDGE, x, z, null) < DECK && from(RIVER, x, z, null) < CHANNEL + 0.6f; }
+
+    /** The bridge's deck: as the street would be. */
+    static float deck(float x, float z) { return hill(x, z) - (road(x, z) < 0f ? Land.WALK - Land.STREET : 0f); }
+
+    // ---- how far it is done ----
+
+    /** How far inside of what is done a place is; under 0, outside. Down by the shore it has walls of its own. */
+    static float open(float x, float z) {
+        if (z < 47f) return 9f;
+        // along the third street the two pieces lie over each other: no narrow place between them, on its roofs either
+        float a = Math.min(Math.min(x - EAST + SEAM * Noise.step(128f, 142f, z), WEST - x), NORTH - z);
+        if (a > 9f || x > EAST + 40f) return a;
+        return Math.max(a, east(x, z));
+    }
+
+    /** The same of the second piece alone. */
+    static float east(float x, float z) {
+        if (x > EAST + 45f || x < -450f || z < 90f || z > 280f) return -99f;
+        float a = ROUND_BRIDGE - off(BRIDGE, x, z), b = ROUND_HOME - off(HOME, x, z);
+        if (a < -20f && b < -20f) return Math.max(a, b);
+        return Math.max(ROUND_BRIDGE - from(BRIDGE, x, z, null), ROUND_HOME - from(HOME, x, z, null));
+    }
+
+    /** Whether the fine ground is laid there: the pieces, a strip along the streets that go on, the river's banks. */
+    static boolean laid(float x, float z) {
+        if (z > 344f || x < -442f) return false;
+        if (x > -196f && x < 100f && z < 214f || z < 52f) return true;
+        return east(x, z) > -LAID || x > -80f && x < -18f && z > 190f && from(OUT, x, z, null) < 13f || x < -278f && x > -360f && z < 194f && from(DOWN, x, z, null) < 15f || river(x, z) < 21f;
+    }
+
+    /** How near to any of the second piece's lines, of the streets that go on, of the river. */
+    static float beside(float x, float z) { return Math.min(Math.min(from(BRIDGE, x, z, null), from(HOME, x, z, null)), Math.min(Math.min(from(OUT, x, z, null), from(DOWN, x, z, null)), from(RIVER, x, z, null))); }
 }

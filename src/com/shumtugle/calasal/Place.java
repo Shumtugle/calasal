@@ -11,14 +11,14 @@ final class Place {
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f, STREETS = 60f;
-    Mesh tree, treeFar, treeLast, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, hands, ball, room, cage, gate, buoy, bush, bushFar, tuft;
+    Mesh tree, treeFar, treeLast, cypress, cypressFar, cypressLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, hands, ball, room, cage, gate, buoy, bush, bushFar, tuft;
     final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
     final float[][] palms = new float[3][];
-    float[] bushes, tufts, trees;
+    float[] bushes, tufts, trees, cypresses;
     /** The two street lamps nearest to each piece of the town, four numbers each: where its light is, how much there is of it. */
     float[] lamps;
-    static final float LX = -192f, LZ = 0f, LC = 4f;
-    static final int LW = 72, LH = 56;
+    static final float LX = -440f, LZ = 0f, LC = 4f;
+    static final int LW = 134, LH = 88;
     FloatBuffer ground, water;
     int waterRound = 256, waterOut, waterIn = 12;
     /** The skeleton's motions, given before the building; and the figure on it. */
@@ -31,6 +31,10 @@ final class Place {
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
+    /** The traffic: how it goes, the bodies from near and from afar, the wheels of each kind for either side, a barrier's arm. */
+    Cars cars;
+    final Mesh[] car = new Mesh[Cars.KINDS.length], carFar = new Mesh[Cars.KINDS.length], wheel = new Mesh[Carriage.DIMS.length * 2];
+    Mesh arm, post;
     private final float[] spot = new float[2];
     volatile boolean done;
     /** How much of it is ready, 0 to 1. */
@@ -93,6 +97,14 @@ final class Place {
                 ball = Pup.ball();
                 room = Room.build();
                 cage = Hall.cage();
+                for (int i = 0; i < car.length; i++) {
+                    car[i] = Carriage.build(Cars.KINDS[i][0], Cars.KINDS[i][1], true);
+                    carFar[i] = Carriage.build(Cars.KINDS[i][0], Cars.KINDS[i][1], false);
+                }
+                for (int i = 0; i < wheel.length; i++) wheel[i] = Carriage.wheel(Carriage.DIMS[i / 2][5], i % 2 == 0 ? 1 : -1);
+                arm = Carriage.arm();
+                post = Carriage.post();
+                cars = new Cars();
                 gate = Hall.gate();
                 ground();
                 water();
@@ -103,6 +115,7 @@ final class Place {
         town = t[0].cut(STREETS);
         townNear = t[1].cut(CELL);
         townFar = t[2].cut(CELL);
+        stream = t[3].cut(STREETS);
         // every house as it is from afar; the houses themselves are put up as one comes near
         walls = new Mesh();
         over = new Mesh();
@@ -129,6 +142,14 @@ final class Place {
         for (int i = 0; i < Quarter.TREES.size(); i++) {
             float[] a = Quarter.TREES.get(i);
             System.arraycopy(new float[]{a[0], a[1], a[2], i * 2.4f, a[3], 0.15f * Noise.hash(i, 5, 1), i * 1.7f, 0f}, 0, trees, i * 8, 8);
+        }
+        cypress = Plants.cypress(3, 0);
+        cypressFar = Plants.cypress(3, 1);
+        cypressLast = Plants.cypress(3, 2);
+        cypresses = new float[Quarter.CYPRESSES.size() * 8];
+        for (int i = 0; i < Quarter.CYPRESSES.size(); i++) {
+            float[] a = Quarter.CYPRESSES.get(i);
+            System.arraycopy(new float[]{a[0], a[1], a[2], i * 1.9f, a[3], 0.1f * Noise.hash(i, 5, 2), i * 2.3f, 0f}, 0, cypresses, i * 8, 8);
         }
         lamps();
         bush = Plants.bush(2, false);
@@ -163,7 +184,7 @@ final class Place {
 
     private Mesh land() {
         Mesh m = new Mesh();
-        sheet(m, -330f, 160f, 392, -78f, -17.4f, 62, false);
+        sheet(m, -500f, 160f, 528, -78f, -17.4f, 62, false);
         sheet(m, 128f, 346f, 109, -172f, 64f, 118, true);
         // the ground past the street's end, round the headland's back
         sheet(m, 126f, 420f, 98, -18f, 49f, 22, false);
@@ -177,12 +198,54 @@ final class Place {
         for (int j = 0; j <= h; j++) for (int i = 0; i <= n; i++) {
             float x = -1500f + 3000f * i / n, t = j / (float) h, z = 47.5f + 1500f * t * t, y = country(x, z);
             // under the town's own ground, out of its way
-            if (z < 53f && x < Land.STREET_END) y -= 0.6f;
+            if (x > MX0 + 1f && x < MX1 - 1f && z < MZ1 - 1f) y -= 2.5f;
+            else if (z < 53f && x < Land.STREET_END) y -= 0.6f;
             else if (x > -190f && x < 94f && z < 208f) y -= 1.6f;
             m.corner(x, y, z, country(x - 4f, z) - country(x + 4f, z), 8f, country(x, z - 4f) - country(x, z + 4f), x, z);
         }
         for (int j = 0; j < h; j++) for (int i = 0; i < n; i++) {
             int a = base + j * (n + 1) + i, d = a + n + 1;
+            // where a finer net is laid
+            float x = -1500f + 3000f * (i + 0.5f) / n, t = (j + 0.5f) / h;
+            if (x > MX0 && x < MX1 && 47.5f + 1500f * t * t < MZ1) continue;
+            m.tri(a, d, d + 1);
+            m.tri(a, d + 1, a + 1);
+        }
+        near(m);
+        // the shore farther east, where no one goes: from the water up to the hills
+        n = 20;
+        h = 12;
+        base = m.verts;
+        for (int j = 0; j <= h; j++) for (int i = 0; i <= n; i++) {
+            float x = -1500f + 1005f * i / n, z = -100f + 147.5f * j / h, y = shore(x, z);
+            m.corner(x, y, z, shore(x - 4f, z) - shore(x + 4f, z), 8f, shore(x, z - 4f) - shore(x, z + 4f), x, z);
+        }
+        for (int j = 0; j < h; j++) for (int i = 0; i < n; i++) {
+            int a = base + j * (n + 1) + i, d = a + n + 1;
+            m.tri(a, d, d + 1);
+            m.tri(a, d + 1, a + 1);
+        }
+    }
+
+    private static float shore(float x, float z) { return Noise.mix(Land.ground(x, Math.min(z, Land.PARAPET)), country(x, 47.5f), Noise.step(-30f, 47.5f, z)); }
+
+    // where the hills near the town are laid closer: from the coarse net's own lines to its own lines
+    private static final float MX0 = -475f, MX1 = 25f, MZ0 = 47.5f, MZ1 = 47.5f + 1500f * 21f * 21f / 44f / 44f;
+
+    /** The hills round the town: a net of six meters, none where the fine ground is laid, a hair under it at its edge. */
+    private void near(Mesh m) {
+        int n = 84, h = 54, base = m.verts;
+        boolean[] on = new boolean[(n + 1) * (h + 1)];
+        for (int j = 0; j <= h; j++) for (int i = 0; i <= n; i++) {
+            float x = MX0 + (MX1 - MX0) * i / n, z = MZ0 + (MZ1 - MZ0) * j / h, y = country(x, z);
+            on[j * (n + 1) + i] = Ways.laid(x, z) && Ways.laid(x - 2f, z) && Ways.laid(x + 2f, z) && Ways.laid(x, z - 2f) && Ways.laid(x, z + 2f);
+            float by = Ways.beside(x, z);
+            if (by < 60f || x > -204f && z < 222f) y -= 0.12f;
+            m.corner(x, y, z, country(x - 3f, z) - country(x + 3f, z), 6f, country(x, z - 3f) - country(x, z + 3f), x, z);
+        }
+        for (int j = 0; j < h; j++) for (int i = 0; i < n; i++) {
+            int o = j * (n + 1) + i, a = base + o, d = a + n + 1;
+            if (on[o] && on[o + 1] && on[o + n + 1] && on[o + n + 2]) continue;
             m.tri(a, d, d + 1);
             m.tri(a, d + 1, a + 1);
         }
@@ -192,7 +255,9 @@ final class Place {
     static float country(float x, float z) {
         float up = Noise.step(190f, 980f, z), side = Noise.step(200f, 520f, Math.abs(x + 50f));
         float r = Noise.ridge(x / 330f, 4.4f, z / 330f, 4), f = Noise.fbm(x / 90f, 7.1f, z / 90f, 4), out = Math.max(Noise.step(215f, 330f, z), side * Noise.step(47f, 150f, z));
-        float h = Ways.hill(x, Math.min(z, 420f)) + (200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r);
+        // by the town's own streets it is as they are
+        float wild = x > -520f && x < 80f && z < 420f ? Noise.step(26f, 95f, Ways.beside(x, z)) : 1f;
+        float h = Ways.hill(x, Math.min(z, 420f)) + wild * ((200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r));
         // down to the bare ground behind the headland
         return Noise.mix(h, Land.WALK - 0.4f, Noise.step(100f, 140f, x) * (1f - Noise.step(48f, 100f, z)));
     }

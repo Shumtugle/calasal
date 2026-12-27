@@ -58,6 +58,25 @@ public final class Stand {
                 world.x = f(c[1]); world.z = f(c[2]); world.yaw = (float) Math.toRadians(f(c[3]));
                 world.vx = world.vy = world.vz = 0f;
                 world.put(world.x, world.z, world.yaw);
+            } else if (c[0].equals("roof")) {
+                // roof X Z: onto the car nearest to there that is well inside
+                Cars.Car on = null;
+                float best = 1e9f;
+                for (Cars.Car e : world.cars.all) {
+                    float d = (float) Math.hypot(e.x - f(c[1]), e.z - f(c[2]));
+                    if (d < best) { best = d; on = e; }
+                }
+                world.foot = true;
+                world.put(on.x, on.z, on.yaw);
+                world.x = on.x;
+                world.z = on.z;
+                world.y = on.y + Carriage.DIMS[on.kind][3];
+                world.feet.place();
+                world.y = on.y + Carriage.DIMS[on.kind][3];
+                world.tale.pup.x = on.x + 2f;
+                world.tale.pup.z = on.z;
+                world.tale.pup.y = on.y;
+                world.eye.cut();
             } else if (c[0].equals("up")) {
                 // up Y: lifted there, on foot, to come down on what is under
                 world.y = f(c[1]);

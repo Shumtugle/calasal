@@ -154,6 +154,33 @@ final class Plants {
         return m;
     }
 
+    /** A cypress: a dark flame seven meters high; plain 1, plainer 2 from afar. */
+    static Mesh cypress(int seed, int plain) {
+        Random r = new Random(seed);
+        Mesh m = new Mesh();
+        m.of(Mesh.BARK, 0x6E5C48, 0.95f, Mesh.DULL);
+        m.pipe(new float[]{0f, -0.4f, 0f, 0.14f, 0f, 0.9f, 0f, 0.11f}, plain > 1 ? 4 : 7);
+        // a core that lets no light through, leaves standing up along it
+        m.of(Mesh.GRASS, 0x4A6636, 0.9f, Mesh.DULL);
+        m.open = 0.35f;
+        m.lathe(0f, 0f, new float[]{0.10f, 0.45f, 0.46f, 1.1f, 0.62f, 2.4f, 0.55f, 4.0f, 0.34f, 5.6f, 0.05f, 6.9f}, plain > 1 ? 6 : 10);
+        m.open = 1f;
+        int n = plain > 1 ? 40 : plain > 0 ? 150 : 620;
+        for (int i = 0; i < n; i++) {
+            float t = r.nextFloat(), y = 0.5f + 6.3f * t, a = r.nextFloat() * 6.283f, q = (y < 2.4f ? 0.25f + 0.42f * (y - 0.5f) / 1.9f : 0.67f * (float) Math.sqrt(Math.max(0f, 1f - (y - 2.4f) / 4.6f))) * (0.9f + 0.2f * r.nextFloat());
+            float c = M4.cos(a), s = M4.sin(a), x = q * c, z = q * s, h = (plain > 1 ? 0.95f : plain > 0 ? 0.55f : 0.30f) * (0.7f + 0.6f * r.nextFloat()), w = h * 0.22f;
+            m.of(Mesh.GRASS, i % 3 == 0 ? 0x46602F : 0x385228, 0.6f, Mesh.LEAF).shade(0.8f + 0.4f * r.nextFloat());
+            m.open = 0.45f + 0.5f * t;
+            float up = 0.03f * y;
+            int k0 = m.corner(x, y, z, c, 0.4f, s, a, up * 0.1f), k1 = m.corner(x + 0.10f * c * h + s * w, y + h * 0.5f, z + 0.10f * s * h - c * w, c, 0.4f, s, a, up * 0.12f);
+            int k2 = m.corner(x + 0.10f * c * h - s * w, y + h * 0.5f, z + 0.10f * s * h + c * w, c, 0.4f, s, a, up * 0.12f), k3 = m.corner(x + 0.02f * c, y + h, z + 0.02f * s, c, 0.4f, s, a, up * 0.14f);
+            m.tri(k0, k1, k2);
+            m.tri(k1, k3, k2);
+        }
+        m.open = 1f;
+        return m;
+    }
+
     /** A bush about a meter and a half across. */
     static Mesh bush(int seed, boolean coarse) {
         Mesh m = new Mesh();
@@ -230,6 +257,12 @@ final class Plants {
             float dx = x - Quarter.vetsX, dz = z - Quarter.vetsZ;
             if (dx * dx + dz * dz < 110f) continue;
             l.add(new float[]{x, Ways.hill(x, z) - 0.08f, z, r.nextFloat() * 6.28f, 0.5f + 0.8f * r.nextFloat(), r.nextFloat() * 0.5f, r.nextFloat() * 6f, 0f});
+        }
+        // in the gardens past the river, at the foot of their walls
+        for (int i = 0; i < 1400 && l.size() < 700; i++) {
+            float x = -442f + 262f * r.nextFloat(), z = 94f + 184f * r.nextFloat();
+            if (Ways.east(x, z) < -6f || Ways.front(x, z) < 0.8f || Ways.river(x, z) < 13f || Solid.inside(x, z, Land.WALK, 60f) || Noise.fbm(x / 9f, 2f, z / 9f, 2) < 0.02f) continue;
+            l.add(new float[]{x, Ways.hill(x, z) - 0.08f, z, r.nextFloat() * 6.28f, 0.5f + 0.9f * r.nextFloat(), r.nextFloat() * 0.5f, r.nextFloat() * 6f, 0f});
         }
         // where the street ends and the headland has not begun
         for (int i = 0; i < 90; i++) {

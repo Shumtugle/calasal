@@ -188,6 +188,37 @@ void main() {
             // a lamp in a house: it always burns
             o = vec4(airTo(lin(vTint.rgb) * uRoom * 5.5, vPos), off(far));
             return;
+        } else if (flag == 12) {
+            // the river: ripples going down it, the sky in them, the bed through them; over a weir and under it, white
+            float s = vUv.y - uTime * 1.5, fall = vDay;
+            vec2 q = vec2(vUv.x, s);
+            float e = 0.12, h0 = vnoise(vec3(q * vec2(1.6, 0.8), uTime * 0.5)) + 0.5 * vnoise(vec3(q * vec2(4.1, 2.3), uTime * 0.9 + 5.0));
+            float hx = vnoise(vec3((q + vec2(e, 0.0)) * vec2(1.6, 0.8), uTime * 0.5)) + 0.5 * vnoise(vec3((q + vec2(e, 0.0)) * vec2(4.1, 2.3), uTime * 0.9 + 5.0));
+            float hy = vnoise(vec3((q + vec2(0.0, e)) * vec2(1.6, 0.8), uTime * 0.5)) + 0.5 * vnoise(vec3((q + vec2(0.0, e)) * vec2(4.1, 2.3), uTime * 0.9 + 5.0));
+            float still = 1.0 - smoothstep(30.0, 140.0, far) * 0.7;
+            vec3 w = normalize(vec3((h0 - hx) * 0.8 * still, 1.0, (h0 - hy) * 0.8 * still));
+            float nv = max(dot(w, v), 0.03), f = 0.03 + 0.97 * pow(1.0 - nv, 5.0);
+            vec3 rd = reflect(-v, w);
+            rd.y = abs(rd.y) + 0.04;
+            // its walls stand high: near them no sky but stone
+            float wall = smoothstep(1.0, 5.5, 8.0 - abs(vUv.x));
+            vec3 env = skyAt(normalize(rd), 1.5) * mix(0.35, 1.0, wall);
+            vec3 deep = vec3(0.020, 0.052, 0.048) * (skyAt(vec3(0.0, 1.0, 0.0), uSkyLod - 2.0) * 1.6 + uSunCol * max(uSun.y, 0.0) * 0.35);
+            float bed = vnoise(vec3(vUv * vec2(1.1, 1.1), 3.0));
+            deep *= 0.7 + 0.8 * bed;
+            c = mix(deep, env, f);
+            float sun = sunAt(vPos, vec3(0.0, 1.0, 0.0));
+            vec3 h = normalize(uSun + v);
+            c += uSunCol * sun * min(pow(max(dot(w, h), 0.0), 260.0) * 6.0, 6.0);
+            // foam: on the fall, dying out below it, a little along the walls
+            float lace = vnoise(vec3(q * vec2(2.6, 1.3), uTime * 0.7)) * 0.6 + vnoise(vec3(q * vec2(7.0, 3.4), uTime * 1.1)) * 0.4;
+            float streaks = vnoise(vec3(vUv.x * 5.0, vPos.y * 1.2 + uTime * 5.0, 2.0)) * 0.6 + vnoise(vec3(vUv.x * 14.0, vPos.y * 2.5 + uTime * 7.0, 4.0)) * 0.4;
+            float foam = mix(smoothstep(0.62, 0.82, lace) * smoothstep(1.6, 0.2, 8.0 - abs(vUv.x)) * 0.6, smoothstep(0.25, 0.70, streaks), fall);
+            vec3 white = vec3(0.80, 0.86, 0.88) * (uSunCol * sun * max(uSun.y, 0.1) * 0.8 + skyAt(vec3(0.0, 1.0, 0.0), uSkyLod - 2.0));
+            c = mix(c, white, foam * 0.85);
+            c += lampsOn(vPos, w, v, vec3(0.02), 0.25, 0.04);
+            o = vec4(airTo(c, vPos), off(far));
+            return;
         } else if (flag == 10) {
             // indoors: lit by its lamps, worked out when it was built; by the door, by the day
             float worn = layer == 3 ? 0.32 : 1.0;

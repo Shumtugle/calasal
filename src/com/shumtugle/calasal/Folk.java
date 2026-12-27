@@ -60,6 +60,15 @@ final class Folk extends Figure {
         for (Mesh x : on) if (x != null) x.trim();
     }
 
+    /** Another who looks the same: made once, worn by many. */
+    Folk(Folk like) {
+        super(like.moves, like.look.tall);
+        who = like.who;
+        look = like.look;
+        every = true;
+        cloth = new Cloth(like.cloth);
+    }
+
     private void bone(String name) {
         int b = moves.bone(name);
         if (look != null) {

@@ -132,6 +132,16 @@ final class Solid {
             float d = Land.pier(z);
             if (d <= from) h = Math.max(h, d);
         }
+        if (Ways.onBridge(x, z)) {
+            float d = Ways.deck(x, z);
+            if (d <= from) h = Math.max(h, d);
+        }
+        for (int i = 0; i < MOVERS.length; i++) {
+            float[] b = MOVERS[i];
+            if (b[5] > from || b[5] <= h) continue;
+            float px = inX(b, x, z), pz = inZ(b, x, z);
+            if (px >= b[0] - 0.1f && px <= b[2] + 0.1f && pz >= b[1] - 0.1f && pz <= b[3] + 0.1f) h = b[5];
+        }
         int[] l = by(BLOCKS_BY, x, z);
         for (int i = 1; i <= l[0]; i++) {
             float[] b = BLOCKS.get(l[i]);
@@ -183,6 +193,15 @@ final class Solid {
                 if (q[4] <= y0 || q[3] >= y1) continue;
                 round(p, q[0], q[1], q[2] + r * 0.8f);
             }
+            for (int i = 0; i < MOVERS.length; i++) {
+                float[] b = MOVERS[i];
+                if (b[5] <= y0 || b[4] >= y1) continue;
+                float px = inX(b, p[0], p[1]), pz = inZ(b, p[0], p[1]), qx = Math.max(b[0], Math.min(b[2], px)), qz = Math.max(b[1], Math.min(b[3], pz)), dx = px - qx, dz = pz - qz, d = (float) Math.sqrt(dx * dx + dz * dz);
+                if (d >= r) continue;
+                if (d < 1e-3f) push(b, p, px < 0f ? -1f : 1f, 0f, (px < 0f ? px - b[0] : b[2] - px) + r);
+                else push(b, p, dx / d, dz / d, r - d);
+            }
+            bank(p, r, y0);
             for (int i = 0; i < Land.STACKS.length; i++) {
                 float[] q = Land.STACKS[i];
                 round(p, q[0], q[1], q[2] * 1.12f + 2f);
@@ -196,12 +215,26 @@ final class Solid {
         }
     }
 
+    /** Down in the river's channel its walls are not to be gone through. */
+    private static void bank(float[] p, float r, float y0) {
+        float d = Ways.river(p[0], p[1]);
+        if (d < Ways.CHANNEL - r || d > Ways.CHANNEL + 2.5f || y0 > Ways.hill(p[0], p[1]) - 0.05f) return;
+        float e = 0.3f, gx = Ways.river(p[0] + e, p[1]) - Ways.river(p[0] - e, p[1]), gz = Ways.river(p[0], p[1] + e) - Ways.river(p[0], p[1] - e), l = (float) Math.sqrt(gx * gx + gz * gz) + 1e-5f;
+        push(p, -gx / l, -gz / l, d - Ways.CHANNEL + r);
+    }
+
+    /** What is solid and moves: boxes as the others, their frames where they are now; set anew every step by whoever moves them. */
+    static float[][] MOVERS = {};
+
     /** Whether the middle of a body, from y0 to y1, is inside a box. */
-    static boolean inside(float x, float z, float y0, float y1) {
+    static boolean inside(float x, float z, float y0, float y1) { return inside(x, z, y0, y1, true); }
+
+    /** The same; whether the world's ends count too. */
+    static boolean inside(float x, float z, float y0, float y1, boolean ends) {
         int[] l = by(BLOCKS_BY, x, z);
         for (int i = 1; i <= l[0]; i++) {
             float[] b = BLOCKS.get(l[i]);
-            if (b[5] <= y0 || b[4] >= y1) continue;
+            if (b[5] <= y0 || b[4] >= y1 || !ends && b[6] == 2f) continue;
             float px = inX(b, x, z), pz = inZ(b, x, z);
             if (px > b[0] && px < b[2] && pz > b[1] && pz < b[3]) return true;
         }

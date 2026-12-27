@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.9";
+    static final String VERSION = "0.10";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
@@ -46,6 +46,8 @@ final class World {
     Folk[] folk;
     /** Those in the streets; null, none yet. */
     Crowd crowd;
+    /** The traffic; null, none yet. */
+    Cars cars;
     final Foot feet = new Foot(this);
     final Operator eye = new Operator(this);
     final Lift lift = new Lift(this);
@@ -153,6 +155,8 @@ final class World {
 
     /** The water's top at a place now. */
     float water(float px, float pz) {
+        float river = Ways.water(px, pz);
+        if (river > -90f) return river;
         float depth = -Land.ground(px, pz);
         if (depth < -0.6f) return -1f;
         float h = waves.height(px, pz, time, Land.swell(depth));
@@ -184,6 +188,10 @@ final class World {
             alone = feet.state != Foot.SWIM && dx * dx + dz * dz > 45f * 45f ? alone + dt : 0f;
             if (alone > 4f) moor();
         } else aground = Math.max(0f, aground - dt);
+        if (cars != null) {
+            cars.update(dt);
+            tale.carry();
+        }
         for (int o = 0; o < buoys.length; o += 8) {
             float bx = buoys[o], bz = buoys[o + 2];
             if (Math.abs(bx - x) + Math.abs(bz - z) > 150f && (o / 8 + turnOf) % 4 != 0) continue;

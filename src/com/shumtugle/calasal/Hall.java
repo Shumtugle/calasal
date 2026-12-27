@@ -53,7 +53,7 @@ final class Hall {
         float out = h.steps() * 0.3f + 1.6f;
         for (float z = 0.5f; z < out && h.through; z += 0.4f) for (int s = -1; s <= 1; s++) {
             float x = a.wx(h.cx + s * 1.1f, a.deep + z), w = a.wz(h.cx + s * 1.1f, a.deep + z);
-            if (!q.open(x, w, 0.35f) || w > Ways.NORTH - 2f || x < Ways.EAST + 1f && w > 36f || x > Ways.WEST - 1f && w > 36f || a.kind != Lot.SHORE && w < Land.FRONT + Town.DEEP + 1.2f) h.through = false;
+            if (!q.open(x, w, 0.35f) || w > 36f && Ways.open(x, w) < 1.5f || Ways.river(x, w) < 9.5f || a.kind != Lot.SHORE && w < Land.FRONT + Town.DEEP + 1.2f) h.through = false;
         }
         for (int i = 0; i < Quarter.TREES.size() && h.through; i++) {
             float[] t = Quarter.TREES.get(i);
@@ -88,9 +88,9 @@ final class Hall {
             Lot a = lots.get(i);
             // in an order of their own, not the street's
             if (a.kind != Lot.STREET && a.kind != Lot.SHORE || a.hall != null || a.mirror || (int) (chance(a, 1) * 63.99f) != o) continue;
-            if (a.wx(a.wide * 0.5f, 0f) < Ways.EAST - 40f || a.wx(a.wide * 0.5f, 0f) > Ways.WEST + 45f) continue;
+            if (a.kind == Lot.SHORE && (a.mx < Ways.EAST - 40f || a.mx > Ways.WEST + 45f)) continue;
             // no use in one behind the planks a street is shut with
-            if (a.kind == Lot.STREET && (a.mx < Ways.EAST + 9f || a.mx > Ways.WEST - 9f || a.mz > Ways.NORTH - 12f)) continue;
+            if (a.kind == Lot.STREET && (a.line >= Ways.BRIDGE ? Ways.east(a.mx, a.mz) < 7f || a.line == Ways.HOME : Ways.open(a.mx, a.mz) < 9f)) continue;
             float mine = turn == 0 ? 46f : 15f;
             boolean near = false;
             for (int k = 0; k < ALL.size() && !near; k++) {

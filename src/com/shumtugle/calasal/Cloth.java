@@ -54,6 +54,18 @@ final class Cloth {
         now.clear();
     }
 
+    /** The same cloth on another: all that does not move is one for both. */
+    Cloth(Cloth like) {
+        mesh = like.mesh;
+        at = like.at;
+        way = like.way;
+        much = like.much;
+        bone = like.bone;
+        now = ByteBuffer.allocateDirect(mesh.verts * Mesh.BYTES).order(ByteOrder.nativeOrder());
+        now.put(mesh.v.array(), 0, mesh.verts * Mesh.BYTES);
+        now.clear();
+    }
+
     /** Laid over the bones as they are put. */
     void lay(float[][] put) {
         int n = mesh.verts;

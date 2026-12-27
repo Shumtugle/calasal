@@ -545,7 +545,7 @@ final class Prologue {
     private float lost;
 
     private void drop() {
-        if (!w.foot || w.feet.state != Foot.GROUND || w.y > Math.max(Land.drive(w.x, w.z), 0f) + 1.5f && !Land.onPier(w.x, w.z) || w.y < 0.3f) return;
+        if (!w.foot || w.feet.state != Foot.GROUND || w.y > Math.max(Land.drive(w.x, w.z), 0f) + 1.5f && !Land.onPier(w.x, w.z) || w.y < 0.3f || w.water(w.x, w.z) > w.y + 0.3f) return;
         int o = (crumbs - 1) * 3;
         if (crumbs > 0) {
             float dx = w.x - crumb[o], dz = w.z - crumb[o + 2];
@@ -565,6 +565,79 @@ final class Prologue {
 
     private boolean rides;
     private final float[] body = new float[5], cage = new float[3];
+
+    /** The car on whose roof it is; how long it has been leaping up there or down, from where. */
+    private Cars.Car on;
+    private float hop = 9f, hopX, hopY, hopZ;
+    private boolean downward;
+
+    /** Up on a car's roof behind the brum, if it was near; off it again when the brum is off. */
+    private boolean roofed(float dt) {
+        if (w.cars == null) return false;
+        Pup p = pup;
+        Cars.Car c = w.cars.riding;
+        float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+        if (on == null) {
+            if (c == null || d > 10f) return false;
+            on = c;
+            leap(false);
+        } else if (!downward && c != on && (w.feet.state != Foot.AIR && d > 0.5f || d > 14f || !w.foot)) leap(true);
+        hop += dt;
+        p.sit += ((hop < 0.6f ? 0f : 1f) - p.sit) * Math.min(1f, dt * 6f);
+        p.leap = hop < HOP ? 1f : 0f;
+        p.nod = hop < 0.6f ? 0f : 0.2f;
+        p.wag = 0.7f;
+        p.blown = Math.min(1f, on.v / 9f);
+        p.look = p.swim = p.pitch = p.roll = p.run = 0f;
+        pace = 0f;
+        crumbs = 0;
+        if (downward && hop >= HOP) {
+            on = null;
+            p.leap = 0f;
+        }
+        p.pose();
+        return true;
+    }
+
+    private static final float HOP = 0.42f;
+
+    private void leap(boolean down) {
+        downward = down;
+        hop = 0f;
+        hopX = pup.x;
+        hopY = pup.y;
+        hopZ = pup.z;
+    }
+
+    /** The cars have gone on by a frame: it with its own. */
+    void carry() {
+        if (on == null || carried) return;
+        Pup p = pup;
+        // behind the brum or before it, where the roof has more room
+        float s = M4.sin(on.yaw), c = M4.cos(on.yaw), v = (w.z - on.z) * c - (w.x - on.x) * s, k = Math.min(1f, hop / HOP);
+        if (!downward) {
+            // and to the side of its legs, to be seen
+            float u = (w.x - on.x) * c + (w.z - on.z) * s;
+            if (w.cars.riding == on) {
+                seat = v > 0.75f ? v - 0.85f : Math.min(1.2f, Math.max(v, -0.2f) + 0.62f);
+                if (Math.abs(u) > 0.12f || aside == 0f) aside = u > 0f ? -0.42f : 0.42f;
+            }
+            float x = on.x - seat * s + aside * c, z = on.z + seat * c + aside * s, y = on.y + Carriage.DIMS[on.kind][3] + on.dip;
+            p.x = hopX + (x - hopX) * k;
+            p.z = hopZ + (z - hopZ) * k;
+            p.y = hopY + (y - hopY) * k + 1.9f * k * (1f - k);
+            p.yaw += (float) Math.IEEEremainder(on.yaw - p.yaw, 2 * Math.PI) * 0.2f;
+        } else {
+            // down to its own right, onto the pavement's side
+            float side = Carriage.DIMS[on.kind][1] + 0.7f;
+            if (hop < 0.03f) { hopToX = hopX + side * c; hopToZ = hopZ + side * s; }
+            p.x = hopX + (hopToX - hopX) * k;
+            p.z = hopZ + (hopToZ - hopZ) * k;
+            p.y = hopY + (Solid.floor(hopToX, hopToZ, hopY - 0.6f) - hopY) * k + 1.2f * k * (1f - k);
+        }
+    }
+
+    private float seat, aside, hopToX, hopToZ;
 
     /** Its own way after the brum: runs up, sits, looks up; does not climb, does not swim out again. */
     private void follow(float dt) {
@@ -598,6 +671,7 @@ final class Prologue {
             }
         }
         rides = false;
+        if (roofed(dt)) return;
         drop();
         float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = 2.4f;
         boolean go = shook > 1.3f && crumbs > 0 && (p.run > 0.05f ? d > near : d > near + 1.4f);

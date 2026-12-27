@@ -233,7 +233,8 @@ final class Foot {
         float stood = state == GROUND ? Math.max(w.y, Solid.floor(px, pz, w.y + STEP)) : w.y;
         Solid.keepOut(at, 0.6f, stood + STEP, w.y + TALL);
         // no farther than the machine may go; and what rises too high to step up onto is a wall
-        at[0] = Math.max(Land.EAST - 34f, Math.min(Land.WEST, at[0]));
+        at[0] = Math.max(at[1] > 47f ? -440f : Land.EAST - 34f, Math.min(Land.WEST, at[0]));
+        edge(at);
         at[1] = Math.max(World.LINE_Z, at[1]);
         float g = Solid.floor(at[0], at[1], stood + STEP);
         if (Land.drive(at[0], at[1]) > w.y + STEP + 0.5f) {
@@ -269,6 +270,16 @@ final class Foot {
         }
         float made = (float) Math.sqrt((w.x - px) * (w.x - px) + (w.z - pz) * (w.z - pz)) / Math.max(dt, 1e-4f);
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
+
+        // in a cleft too narrow to walk in: up it, hands and feet against its two sides
+        cleft = w.down && state != SWIM && at[4] > 0f && made < 1.2f && tight() ? cleft + dt : 0f;
+        if (cleft > 0.5f) {
+            if (state == GROUND) to(AIR);
+            vy = 5f;
+            boosted = true;
+            gliding = false;
+            jumpFrom = w.y;
+        }
 
         float sea = w.water(w.x, w.z);
         if (state == SWIM) {
@@ -327,6 +338,33 @@ final class Foot {
         // the feet keep to the ground: the step's pace goes with the way made; the last one is finished, not left in the air
         float step = 1.7f + 2.6f * ease(1.9f, 3.4f, w.speed) + 2.3f * ease(4.8f, 7.6f, w.speed);
         stepT += dt * Math.max(w.speed / step, 1.15f * gait * (1f - ease(0.8f, 2f, w.speed)));
+    }
+
+    private float cleft;
+    private final float[] probe = new float[5];
+
+    /** Whether there is nowhere near to stand with room on every side. */
+    private boolean tight() {
+        int walls = 0;
+        for (int k = 0; k < 8; k++) if (Solid.inside(w.x + M4.sin(k * 0.7854f) * 0.95f, w.z + M4.cos(k * 0.7854f) * 0.95f, w.y + STEP, w.y + TALL, false)) walls++;
+        if (walls < 3) return false;
+        for (int k = 0; k < 16; k++) {
+            float a = k * 0.7854f, d = k < 8 ? 0.45f : 1.1f;
+            probe[0] = w.x + M4.sin(a) * d;
+            probe[1] = w.z + M4.cos(a) * d;
+            Solid.keepOut(probe, 0.6f, w.y + STEP, w.y + TALL);
+            if (probe[4] == 0f) return false;
+        }
+        return true;
+    }
+
+    /** Where the town is done no farther, one goes along the edge of it. */
+    private static void edge(float[] p) {
+        float in = Ways.open(p[0], p[1]);
+        if (in >= 0f) return;
+        float e = 0.4f, gx = Ways.open(p[0] + e, p[1]) - Ways.open(p[0] - e, p[1]), gz = Ways.open(p[0], p[1] + e) - Ways.open(p[0], p[1] - e), l = (float) Math.sqrt(gx * gx + gz * gz) + 1e-5f;
+        p[0] += gx / l * Math.min(-in, 1.5f);
+        p[1] += gz / l * Math.min(-in, 1.5f);
     }
 
     private void down(int s) {
