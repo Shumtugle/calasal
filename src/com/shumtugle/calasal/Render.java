@@ -39,7 +39,7 @@ final class Render {
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land;
-    private Kind bush, bushFar, tuft;
+    private Kind bush, bushFar, tuft, tree, treeFar;
     private final Kind[] palm = new Kind[3], palmFar = new Kind[3];
     private FloatBuffer fMany;
     // the sides of what is seen, facing in: four numbers each
@@ -53,7 +53,7 @@ final class Render {
     private int bBuoy, bSpray;
     private FloatBuffer fBuoy, fSpray;
     // pictures
-    private int tStuff, tRelief, tSky, tShadow, tClose, tGround, tRipple, tScene, tMirror, tRays;
+    private int tLamps, tStuff, tRelief, tSky, tShadow, tClose, tGround, tRipple, tScene, tMirror, tRays;
     private final int[] tTrail = new int[2], tGlow = new int[7], fGlow = new int[7], gw = new int[7], gh = new int[7], fTrail = new int[2];
     private int fSky, fShadow, fClose, fRipple, fDraw, fScene, fMirror, fRays, rColor, rDepth, rMirror;
     private int mw, mh, trail;
@@ -257,13 +257,28 @@ final class Render {
         glDeleteFramebuffers(2, new int[]{f, g}, 0);
     }
 
+    private static final int PIECE = 1 << 20;
+    private ByteBuffer bPiece;
+
     private int put(Mesh m, float[] many) {
         int v = array();
         glBindVertexArray(v);
         glBindBuffer(GL_ARRAY_BUFFER, one(3));
-        glBufferData(GL_ARRAY_BUFFER, m.verts * Mesh.BYTES, m.corners(), GL_STATIC_DRAW);
+        // handed over a piece at a time: there is no room for the whole of the town twice
+        glBufferData(GL_ARRAY_BUFFER, m.verts * Mesh.BYTES, null, GL_STATIC_DRAW);
+        if (bPiece == null) bPiece = ByteBuffer.allocateDirect(PIECE).order(ByteOrder.nativeOrder());
+        for (int o = 0; o < m.verts * Mesh.BYTES; o += PIECE) {
+            int n = Math.min(PIECE, m.verts * Mesh.BYTES - o);
+            m.corners(bPiece, o, n);
+            glBufferSubData(GL_ARRAY_BUFFER, o, n, bPiece);
+        }
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, one(3));
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, m.count * 4, m.order(), GL_STATIC_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, m.count * 4, null, GL_STATIC_DRAW);
+        for (int o = 0; o < m.count; o += PIECE / 4) {
+            int n = Math.min(PIECE / 4, m.count - o);
+            m.order(bPiece, o, n);
+            glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, o * 4, n * 4, bPiece);
+        }
         glVertexAttribPointer(0, 3, GL_FLOAT, false, Mesh.BYTES, 0);
         glVertexAttribPointer(1, 3, GL_BYTE, true, Mesh.BYTES, 12);
         glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, true, Mesh.BYTES, 16);
@@ -291,6 +306,8 @@ final class Render {
     }
 
     /** A piece of scenery, cut into cells. */
+    private float north = ALL;
+
     private final class Part {
         final Mesh m;
         final int v;
@@ -300,19 +317,30 @@ final class Render {
             v = put(m, null);
         }
 
-        /** Draws its cells that are in view and whose middles are from so near to so far off. */
+        private int[] order;
+        private float[] off;
+
+        /** Draws its cells that are in view and whose middles are from so near to so far off; the nearer first, so that what they hide is not painted. */
         void show(float from, float to) {
             glBindVertexArray(v);
-            int start = -1, n = 0;
+            if (order == null) {
+                order = new int[m.first.length];
+                off = new float[m.first.length];
+            }
+            int n = 0;
             for (int i = 0; i < m.first.length; i++) {
                 float dx = m.cells[i * 2] - w.eyeX, dz = m.cells[i * 2 + 1] - w.eyeZ, d = (float) Math.sqrt(dx * dx + dz * dz);
-                boolean on = d >= from && d < to && seen(m.boxes, i * 6);
-                if (on && start >= 0 && start + n == m.first[i]) { n += m.many[i]; continue; }
-                if (n > 0) run(start, n);
-                start = on ? m.first[i] : -1;
-                n = on ? m.many[i] : 0;
+                if (d < from || d >= to || m.cells[i * 2 + 1] > north || !seen(m.boxes, i * 6)) continue;
+                int k = n++;
+                while (k > 0 && off[k - 1] > d) {
+                    off[k] = off[k - 1];
+                    order[k] = order[k - 1];
+                    k--;
+                }
+                off[k] = d;
+                order[k] = i;
             }
-            if (n > 0) run(start, n);
+            for (int k = 0; k < n; k++) run(m.first[order[k]], m.many[order[k]]);
         }
 
         private void run(int start, int n) {
@@ -415,10 +443,17 @@ final class Render {
             vBrum = new int[place.brum.on.length];
             for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
             w.brum = place.brum;
+            for (int k = 0; k < 2; k++) {
+                vFolk[k] = new int[place.folk[k].on.length];
+                for (int i = 0; i < vFolk[k].length; i++) if (place.folk[k].on[i] != null) vFolk[k][i] = put(place.folk[k].on[i], null);
+            }
+            w.folk = place.folk;
         }
         bush = new Kind(place.bush, place.bushes);
         bushFar = new Kind(place.bushFar, place.bushes);
         tuft = new Kind(place.tuft, place.tufts);
+        tree = new Kind(place.tree, place.trees);
+        treeFar = new Kind(place.treeFar, place.trees);
         for (int k = 0; k < 3; k++) {
             palm[k] = new Kind(place.palm[k], place.palms[k]);
             palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
@@ -444,6 +479,10 @@ final class Render {
         glBindVertexArray(0);
         tGround = texture(GL_TEXTURE_2D, GL_RG16F, Place.GW, Place.GH, 0, 1, true, false);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.GW, Place.GH, GL_RG, GL_FLOAT, place.ground);
+        tLamps = texture(GL_TEXTURE_2D, GL_RGBA32F, Place.LW * 2, Place.LH, 0, 1, false, false);
+        FloatBuffer l = floats(place.lamps.length);
+        l.put(place.lamps).flip();
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.LW * 2, Place.LH, GL_RGBA, GL_FLOAT, l);
     }
 
     /** The pictures whose size does not hang on the screen's. */
@@ -621,7 +660,7 @@ final class Render {
         bind(15, GL_TEXTURE_2D, tSky);
         glGenerateMipmap(GL_TEXTURE_2D);
         // the shadows of all that stands still
-        light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 62f});
+        light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 212f});
         glBindFramebuffer(GL_FRAMEBUFFER, fShadow);
         glViewport(0, 0, SHADOW, SHADOW);
         glEnable(GL_DEPTH_TEST);
@@ -638,6 +677,7 @@ final class Render {
         pDepths.use().matrix("uVP", shadowMat);
         for (int k = 0; k < 3; k++) palm[k].all();
         bush.all();
+        tree.all();
         glDisable(GL_POLYGON_OFFSET_FILL);
         first = true;
         settle = 1f;
@@ -708,6 +748,24 @@ final class Render {
         draw(vBall, place.ball.count);
     }
 
+    private final int[][] vFolk = new int[2][];
+    private boolean bySide;
+
+    /** Those who stand by the vets' door. */
+    private void folk(Program p) {
+        if (vFolk[0] == null) return;
+        for (int k = 0; k < 2; k++) {
+            Folk f = place.folk[k];
+            float dx = f.x - w.eyeX, dz = f.z - w.eyeZ;
+            if (dx * dx + dz * dz > 90f * 90f || !seen(f.x, f.y + 0.9f, f.z, 1.2f)) continue;
+            for (int i = 0; i < vFolk[k].length; i++) if (f.on[i] != null) {
+                p.matrix("uPut", f.put[i]);
+                draw(vFolk[k][i], f.on[i].count);
+            }
+        }
+        p.matrix("uPut", ONE);
+    }
+
     private int vBall, vRoom;
     private final float[] roomPut = new float[16];
     private final int[] vPup = new int[Pup.PARTS], vPupBare = new int[Pup.PARTS];
@@ -739,13 +797,14 @@ final class Render {
             p.set("uHeadWay", 0.11f * o[0] - 0.42f * o[4] - 0.90f * o[8], 0.11f * o[1] - 0.42f * o[5] - 0.90f * o[9], 0.11f * o[2] - 0.42f * o[6] - 0.90f * o[10]);
         } else p.set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
         p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
-        p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8);
+        p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8).set("uLamps", 10);
+        p.set("uLampsAt", Place.LX, Place.LZ, Place.LC, (float) Place.LW);
         p.set("uGroundAt", Place.GX, Place.GZ, (float) Place.GW, (float) Place.GH).set("uTrailAt", trailX, trailZ, TRAIL_WIDE, 0f);
         return p;
     }
 
     // from how far off the plain kinds of things do
-    private static final float TOWN_NEAR = 85f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
+    private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, TREE_NEAR = 26f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
 
     private void still(float[] eyeVP, float clip) {
         boolean mirror = clip == 1f;
@@ -761,9 +820,12 @@ final class Render {
         }
         if ((without & Trial.TOWN) == 0) {
             scene(pSolid, eyeVP, clip);
+            // in the water, only what stands by it
+            north = mirror ? 46f : ALL;
             town.show(0f, ALL);
             if (!mirror) townNear.show(0f, TOWN_NEAR);
             townFar.show(mirror ? 0f : TOWN_NEAR, 260f);
+            north = ALL;
         }
         glDisable(GL_CULL_FACE);
         if ((without & Trial.PLANTS) == 0) {
@@ -773,6 +835,8 @@ final class Render {
                 palmFar[k].show(mirror ? 0f : PALM_NEAR, ALL, 6f, 5f, false);
             }
             if (!mirror) {
+                tree.show(0f, TREE_NEAR, 1.9f, 2f, false);
+                treeFar.show(TREE_NEAR, ALL, 1.9f, 2f, false);
                 bush.show(0f, BUSH_NEAR, 1.3f, 0.5f, false);
                 bushFar.show(BUSH_NEAR, ALL, 1.3f, 0.5f, false);
                 tuft.show(0f, TUFT_FAR, 0.9f, 0.3f, true);
@@ -781,6 +845,7 @@ final class Render {
         scene(pBuoy, eyeVP, clip);
         draw(vBuoy, place.buoy.count, w.buoys.length / 8);
         pup(scene(pSolid, eyeVP, clip).set("uNear", 0f), clip != 0f);
+        if (clip == 0f) folk(pSolid);
     }
 
     /** The sea ahead: the rings close by, then the wedges between the view's sides. */
@@ -971,6 +1036,15 @@ final class Render {
                 hi[k] = Math.max(hi[k], c[12 + k] + 0.7f);
             }
         }
+        bySide = false;
+        if (place.folk[0] != null && !w.room.open && !w.tale.filmed()) for (int n = 0; n < 2; n++) {
+            Folk f = place.folk[n];
+            if (Math.abs(f.x - w.x) > 8f || Math.abs(f.z - w.z) > 8f) continue;
+            bySide = true;
+            lo[0] = Math.min(lo[0], f.x - 0.9f); hi[0] = Math.max(hi[0], f.x + 0.9f);
+            lo[2] = Math.min(lo[2], f.z - 0.9f); hi[2] = Math.max(hi[2], f.z + 0.9f);
+            lo[1] = Math.min(lo[1], f.y - 0.3f); hi[1] = Math.max(hi[1], f.y + 2f);
+        }
         light(closeMat, lo, hi);
         glBindFramebuffer(GL_FRAMEBUFFER, fClose);
         glViewport(0, 0, CLOSE, CLOSE);
@@ -986,6 +1060,7 @@ final class Render {
         } else {
             if (!w.tale.filmed()) rider(pDepth);
             pup(pDepth, false);
+            if (bySide) folk(pDepth);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
 
@@ -995,6 +1070,7 @@ final class Render {
         bind(1, GL_TEXTURE_2D, tShadow);
         bind(2, GL_TEXTURE_2D, tClose);
         bind(3, GL_TEXTURE_2D_ARRAY, tStuff);
+        bind(10, GL_TEXTURE_2D, tLamps);
         bind(4, GL_TEXTURE_2D_ARRAY, tRelief);
         bind(6, GL_TEXTURE_2D, tTrail[trail]);
 
@@ -1298,7 +1374,7 @@ final class Render {
         lay(2, mx, y, wide * 1.1f, 2.5f);
         slateY0 = y + high * 0.020f;
         if (w.room.about) {
-            int[] b = page("call", size * 0.80f, Math.round(wide), Letters.HAND, false);
+            int[] b = page(w.tale.about(), size * 0.80f, Math.round(wide), Letters.HAND, false);
             chalk(b, left, slateY0 + high * 0.02f, 0.93f, 0.92f, 0.88f, a);
             int[] g = page("slate.back", size * 0.74f, Math.round(wide), Letters.HAND, false);
             chalk(g, left, foot - high * 0.045f - g[2], 0.72f, 0.80f, 0.84f, a);

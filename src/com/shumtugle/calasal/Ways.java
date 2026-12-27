@@ -1,0 +1,144 @@
+package com.shumtugle.calasal;
+
+/**
+ * The streets of the town as lines, and the hill it stands on. An avenue goes up from the sea, two
+ * streets cross it, a lane of long steps joins them; none of them straight. How near a street's
+ * middle a place is decides what is laid there: asphalt, a kerb, a pavement, a yard.
+ */
+final class Ways {
+    static final int AVENUE = 0, SECOND = 1, THIRD = 2, LANE = 3;
+    /** Half the roadway of each; from its middle to the houses' fronts. */
+    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f};
+    private static final float[][] MARKS = {
+            {-1.0f, -8f, -1.0f, 14f, -4f, 34f, -14f, 70f, -26f, 108f, -36f, 142f, -46f, 172f, -60f, 208f},
+            {-172f, 84f, -142f, 87f, -112f, 87f, -80f, 83f, -46f, 76f, -14f, 70f, 16f, 62f, 40f, 59f, 66f, 60f},
+            {-176f, 158f, -148f, 163f, -120f, 162f, -92f, 156f, -64f, 149f, -36f, 142f, -8f, 134f, 18f, 130f, 44f, 131f, 68f, 134f},
+            {-60f, 79f, -64f, 96f, -72f, 116f, -76f, 134f, -80f, 153f}};
+    /** Each line, close-set: x, z, the way along it, how far along; five numbers a point, a meter and a half or so apart. */
+    static final float[][] LINE = new float[MARKS.length][];
+    /** How far one may go: as far as the streets are done. */
+    static final float EAST = -142f, WEST = 40f, NORTH = 186f;
+
+    // how near the roadway each half meter is; under 0, on it
+    private static final float X0 = -200f, Z0 = 4f, STEP = 0.5f;
+    private static final int NX = 672, NZ = 424;
+    private static final float[] ROADWAY = new float[NX * NZ];
+
+    static {
+        for (int i = 0; i < MARKS.length; i++) LINE[i] = through(MARKS[i]);
+        for (int j = 0; j < NZ; j++) for (int i = 0; i < NX; i++) ROADWAY[j * NX + i] = road(X0 + i * STEP, Z0 + j * STEP);
+    }
+
+    private Ways() { }
+
+    /** A smooth line through the marks. */
+    private static float[] through(float[] p) {
+        int n = p.length / 2, k = 0;
+        float[] o = new float[n * 40 * 5];
+        for (int i = 0; i + 1 < n; i++) {
+            int a = Math.max(0, i - 1) * 2, b = i * 2, c = b + 2, d = Math.min(n - 1, i + 2) * 2;
+            float dx = p[c] - p[b], dz = p[c + 1] - p[b + 1];
+            int m = Math.max(2, Math.round((float) Math.sqrt(dx * dx + dz * dz) / 1.5f));
+            for (int s = 0; s < (i + 2 == n ? m + 1 : m); s++) {
+                float u = s / (float) m, u2 = u * u, u3 = u2 * u;
+                for (int q = 0; q < 2; q++) {
+                    float m0 = (p[c + q] - p[a + q]) * (a == b ? 1f : 0.5f), m1 = (p[d + q] - p[b + q]) * (d == c ? 1f : 0.5f);
+                    o[k * 5 + q] = (2 * u3 - 3 * u2 + 1) * p[b + q] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * p[c + q] + (u3 - u2) * m1;
+                }
+                k++;
+            }
+        }
+        o = java.util.Arrays.copyOf(o, k * 5);
+        for (int i = 0; i < k; i++) {
+            int a = Math.max(0, i - 1) * 5, b = Math.min(k - 1, i + 1) * 5;
+            float dx = o[b] - o[a], dz = o[b + 1] - o[a + 1], l = (float) Math.sqrt(dx * dx + dz * dz);
+            o[i * 5 + 2] = dx / l;
+            o[i * 5 + 3] = dz / l;
+            if (i > 0) {
+                dx = o[i * 5] - o[i * 5 - 5];
+                dz = o[i * 5 + 1] - o[i * 5 - 4];
+                o[i * 5 + 4] = o[i * 5 - 1] + (float) Math.sqrt(dx * dx + dz * dz);
+            }
+        }
+        return o;
+    }
+
+    static float length(int line) { return LINE[line][LINE[line].length - 1]; }
+
+    /** So far along a line: x, z, the way there, into o. */
+    static void at(int line, float s, float[] o) {
+        float[] l = LINE[line];
+        int n = l.length / 5, lo = 0, hi = n - 2;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) / 2;
+            if (l[mid * 5 + 4] <= s) lo = mid; else hi = mid - 1;
+        }
+        float a = l[lo * 5 + 4], b = l[lo * 5 + 9], k = (s - a) / (b - a);
+        for (int q = 0; q < 4; q++) o[q] = l[lo * 5 + q] + (l[lo * 5 + 5 + q] - l[lo * 5 + q]) * k;
+    }
+
+    /** How far a place is from a line's middle; how far along the nearest of it is, into o, if asked. */
+    static float from(int line, float x, float z, float[] o) {
+        float[] l = LINE[line];
+        float best = 1e9f, along = 0f;
+        for (int i = 0; i + 5 < l.length; i += 5) {
+            float ax = l[i], az = l[i + 1], dx = l[i + 5] - ax, dz = l[i + 6] - az, ex = x - ax, ez = z - az;
+            float t = Math.max(0f, Math.min(1f, (ex * dx + ez * dz) / (dx * dx + dz * dz)));
+            ex -= dx * t;
+            ez -= dz * t;
+            float d = ex * ex + ez * ez;
+            if (d < best) {
+                best = d;
+                along = l[i + 4] + (l[i + 9] - l[i + 4]) * t;
+            }
+        }
+        if (o != null) o[0] = along;
+        return (float) Math.sqrt(best);
+    }
+
+    private static float less(float a, float b, float k) {
+        float h = Math.max(k - Math.abs(a - b), 0f) / k;
+        return Math.min(a, b) - h * h * k * 0.25f;
+    }
+
+    /** How far a place is from the nearest roadway's edge, the corners where two meet rounded; under 0, on it. */
+    static float road(float x, float z) {
+        float d = Math.abs(z) - Land.ROAD;
+        for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f) d = less(d, from(i, x, z, null) - HALF[i], 7f);
+        return d;
+    }
+
+    /** How far from the houses' line of the nearest street; under 0, on the street. */
+    static float front(float x, float z) {
+        float d = 1e9f;
+        for (int i = 0; i < LINE.length; i++) d = Math.min(d, from(i, x, z, null) - WIDE[i]);
+        return d;
+    }
+
+    /** How far aside of the nearest roadway's middle, as on the wide shore road. */
+    static float aside(float x, float z) {
+        float d = Math.abs(z);
+        for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f) d = Math.min(d, from(i, x, z, null) / HALF[i] * Land.ROAD);
+        return d;
+    }
+
+    /** The hill the town goes up: level by the shore. */
+    static float hill(float x, float z) {
+        if (z < 18f) return Land.WALK;
+        float d = z - 38f;
+        return Land.WALK + 0.046f * (d + (float) Math.sqrt(d * d + 144f)) * Noise.step(18f, 38f, z) + 1.1f * M4.sin(x / 52f + 0.5f) * Noise.step(44f, 96f, z);
+    }
+
+    /** What one walks on north of the shore road's middle. */
+    static float top(float x, float z) {
+        float u = (x - X0) / STEP, v = (z - Z0) / STEP;
+        boolean on = z < Land.ROAD;
+        if (u >= 0f && v >= 0f && u < NX - 1 && v < NZ - 1) {
+            int i = (int) u, j = (int) v, o = j * NX + i;
+            u -= i;
+            v -= j;
+            on = (ROADWAY[o] * (1f - u) + ROADWAY[o + 1] * u) * (1f - v) + (ROADWAY[o + NX] * (1f - u) + ROADWAY[o + NX + 1] * u) * v < 0f;
+        }
+        return hill(x, z) - (on ? Land.WALK - Land.STREET : 0f);
+    }
+}

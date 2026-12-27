@@ -4,8 +4,10 @@ A game for Android: an old southern town by the sea, and those who live in it, p
 A brum is a giant of brick and stone, put together in a workshop, with a mind of its own. Freedie
 is one, and does the jobs nobody else can. The town and the game share a name.
 
-What there is so far: the shore, with its beach, street, pier and headland; Freedie on foot and on
-the roofs; a water scooter by the pier's landing; and the prologue, a puppy gone into the sea in a storm.
+What there is so far: the shore, with its beach, street, pier and headland; the first quarter up the
+hill, an avenue, two streets and a lane of steps, every roof of it to be run on; Freedie on foot; a
+water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
+brought ashore and up to the vets' white house.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.

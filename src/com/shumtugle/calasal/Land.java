@@ -1,7 +1,7 @@
 package com.shumtugle.calasal;
 
 /**
- * The lie of the land: a shore road with a row of houses behind it, a promenade with a stone
+ * The lie of the land: a shore road with a row of houses behind it, a town going up a hill from it (see Ways), a promenade with a stone
  * parapet, a slipway down through it onto the beach, the beach shelving into the sea, and a
  * headland at its end with a lighthouse on top. Meters; the sea's level is 0; the sea is toward -z.
  * The sea is to the south: north is +z, west +x.
@@ -89,7 +89,7 @@ final class Land {
     static float drive(float x, float z) {
         if (z > PARAPET && x < STREET_END) {
             if (Math.abs(x) < SLIP && z < SLIP_TOP) return slip(z);
-            return Math.abs(z) < ROAD ? STREET : WALK;
+            return z > 4f ? Ways.top(x, z) : z > -ROAD ? STREET : WALK;
         }
         float g = ground(x, z);
         if (Math.abs(x) < SLIP && z > SLIP_END) return Math.max(g, slip(z));

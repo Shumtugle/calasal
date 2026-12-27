@@ -66,7 +66,7 @@ public final class Stand {
                 world.tale.begin();
                 int to = Integer.parseInt(c[1]);
                 while (world.tale.step < to) {
-                    if (to > Prologue.CALL && world.tale.step >= Prologue.CALL || world.tale.step == Prologue.CALL) world.tale.touch();
+                    if (to > Prologue.CALL && world.tale.step >= Prologue.CALL || world.tale.step == Prologue.CALL) { if (world.tale.free()) break; world.tale.touch(); }
                     world.update(1f / 30f);
                 }
                 while (world.tale.step == to && world.tale.t < f(c[2])) world.update(1f / 60f);
@@ -88,6 +88,14 @@ public final class Stand {
                 world.onFoot(false);
                 world.put(world.tale.pup.x - 2f, world.tale.pup.z + 0.5f, 0f);
                 for (int i = 0; i < 300 && world.tale.step == Prologue.GO; i++) world.update(dt);
+                if (world.tale.step == Prologue.GO) {
+                    // or swum to
+                    world.onFoot(true);
+                    for (int i = 0; i < 300 && world.tale.step == Prologue.GO; i++) {
+                        if (i % 20 == 0) world.put(world.tale.pup.x + 0.6f, world.tale.pup.z, 0f);
+                        world.update(dt);
+                    }
+                }
                 System.out.println("taken: step " + world.tale.step);
             } else if (c[0].equals("room")) {
                 // room 1 in, room 2 in and about the job, room 0 out

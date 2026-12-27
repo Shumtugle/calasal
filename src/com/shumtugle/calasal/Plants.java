@@ -128,6 +128,31 @@ final class Plants {
         m.open = 1f;
     }
 
+    /** A small orange tree: a trunk as high as one can reach, a round crown, the fruit in it. */
+    static Mesh tree(int seed, boolean coarse) {
+        Random r = new Random(seed);
+        Mesh m = new Mesh();
+        int n = coarse ? 5 : 9;
+        m.of(Mesh.BARK, 0x7C6A55, 0.95f, Mesh.DULL);
+        m.pipe(new float[]{0f, -0.3f, 0f, 0.12f, 0.03f, 0.7f, 0.02f, 0.085f, -0.02f, 1.5f, 0.05f, 0.075f, 0.03f, 2.1f, 0.02f, 0.06f, 0.05f, 2.9f, 0f, 0.02f}, n);
+        for (int k = 0; k < 4; k++) {
+            float a = k * 1.7f + 0.4f, c = M4.cos(a), s = M4.sin(a), y = 1.45f + 0.15f * k;
+            m.pipe(new float[]{0f, y, 0.03f, 0.05f, 0.35f * c, y + 0.4f, 0.35f * s, 0.035f, 0.75f * c, y + 0.95f, 0.75f * s, 0.012f}, coarse ? 4 : 7);
+        }
+        for (int k = 0; k < 6; k++) {
+            float a = k * 1.2566f, d = k == 5 ? 0f : 0.55f, y = k == 5 ? 3.0f : 2.35f + 0.25f * r.nextFloat();
+            leaves(m, r, d * M4.cos(a), y, d * M4.sin(a), 0.72f, 0.66f, 0.72f, coarse ? 34 : 210, coarse ? 0.44f : 0.20f, k % 2 == 0 ? 0x4C7A2E : 0x5A8634);
+        }
+        for (int k = 0; k < 26; k++) {
+            float a = r.nextFloat() * 6.283f, h = r.nextFloat() * 1.5f - 0.8f, q = (float) Math.sqrt(Math.max(0f, 1f - h * h)), d = 1.12f;
+            m.of(Mesh.GRANITE, k % 3 == 0 ? 0xF0A030 : 0xF08A1E, 0.6f, Mesh.LEAF);
+            m.open = 0.9f;
+            m.stone(q * d * M4.cos(a), 2.5f + 0.78f * h, q * d * M4.sin(a), 0.055f, 0.055f, 0.055f, 2f, 0f, k, coarse ? 3 : 5);
+        }
+        m.open = 1f;
+        return m;
+    }
+
     /** A bush about a meter and a half across. */
     static Mesh bush(int seed, boolean coarse) {
         Mesh m = new Mesh();
@@ -196,6 +221,14 @@ final class Plants {
             float x = Land.TOWN_EAST + (Land.TOWN_WEST - Land.TOWN_EAST + 20f) * r.nextFloat(), z = Land.PARAPET - 0.9f - 1.2f * r.nextFloat();
             if (Math.abs(x) < 7f || Math.abs(x - Land.PIER_X) < 4f) continue;
             l.add(new float[]{x, Land.ground(x, z) - 0.05f, z, r.nextFloat() * 6.28f, 0.6f + 0.7f * r.nextFloat(), r.nextFloat() * 0.7f, r.nextFloat() * 6f, 0f});
+        }
+        // in the yards of the quarter up the hill
+        for (int i = 0; i < 700; i++) {
+            float x = Ways.EAST + (Ways.WEST - Ways.EAST) * r.nextFloat(), z = Land.YARD + 1.5f + (Ways.NORTH - Land.YARD) * r.nextFloat();
+            if (Ways.front(x, z) < 0.9f || Solid.inside(x, z, Land.WALK, 60f) || Noise.fbm(x / 9f, 2f, z / 9f, 2) < 0.02f) continue;
+            float dx = x - Quarter.vetsX, dz = z - Quarter.vetsZ;
+            if (dx * dx + dz * dz < 110f) continue;
+            l.add(new float[]{x, Ways.hill(x, z) - 0.08f, z, r.nextFloat() * 6.28f, 0.5f + 0.8f * r.nextFloat(), r.nextFloat() * 0.5f, r.nextFloat() * 6f, 0f});
         }
         // where the street ends and the headland has not begun
         for (int i = 0; i < 90; i++) {

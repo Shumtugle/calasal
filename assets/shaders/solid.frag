@@ -70,14 +70,15 @@ void main() {
                 float mixed = smoothstep(0.35, 0.65, vnoise(vec3(q * 0.9, 4.0)));
                 vec3 tar = lin(mix(a.rgb, a2.rgb, mixed));
                 float grain = dot(tar, vec3(0.33)) / 0.17, near = 1.0 - smoothstep(6.0, 26.0, far);
-                vec3 dust = lin(vTint.rgb);
                 bool paint = vTint.r > 0.9;
+                float aside = paint ? 0.0 : vTint.b * 8.0;
+                vec3 dust = lin(paint ? vTint.rgb : vec3(0.55, 0.541, 0.533));
                 float broad = vnoise(vec3(q * vec2(0.055, 0.21), 1.0)), mid2 = vnoise(vec3(q * vec2(0.45, 0.8), 6.0));
                 c = dust * 0.30 * mix(1.0, grain, 0.30 + 0.35 * near) * (0.72 + 0.42 * broad + 0.18 * mid2);
                 n = normalize(mix(vNormal, n, 0.35 * near));
                 rough = 0.82;
                 // the wheels' ways, rubbed smooth and dark; between them, what dripped
-                float lane = abs(abs(vPos.z) - 2.75), track = exp(-pow((lane - 0.82) / 0.30, 2.0));
+                float lane = abs(aside - 2.75), track = exp(-pow((lane - 0.82) / 0.30, 2.0));
                 c *= 1.0 - 0.20 * track * (0.6 + 0.8 * mid2);
                 rough -= 0.16 * track;
                 c *= 1.0 - 0.34 * exp(-pow(lane / 0.24, 2.0)) * smoothstep(0.55, 0.85, vnoise(vec3(q * vec2(0.6, 2.0), 12.0)));
@@ -98,7 +99,7 @@ void main() {
                 float line = smoothstep(0.012 + 0.0012 * far, 0.004, cr) * here;
                 c *= 1.0 - 0.72 * line;
                 // sand blown in along the kerb
-                c = mix(c, vec3(0.30, 0.24, 0.17), smoothstep(4.6, 5.5, abs(vPos.z)) * (0.25 + 0.55 * mid2));
+                c = mix(c, vec3(0.30, 0.24, 0.17), smoothstep(4.6, 5.5, aside) * (0.25 + 0.55 * mid2));
                 if (paint) c = mix(c, vec3(0.55, 0.52, 0.46), smoothstep(0.28, 0.50, 0.5 * mid2 + 0.5 * a.r + 0.15 - 0.3 * track));
                 base = c;
                 ao = vTint.a;

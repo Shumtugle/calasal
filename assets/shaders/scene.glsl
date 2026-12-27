@@ -17,6 +17,8 @@ uniform mediump sampler2DArray uStuff;
 uniform mediump sampler2DArray uRelief;
 
 uniform highp vec4 uLamp;              // the street's lamps: how bright, where the first stands, the rows by the houses and by the sea
+uniform highp sampler2D uLamps;          // the lamps up in the town: for each piece of it the two nearest, where, how bright
+uniform highp vec4 uLampsAt;            // where that picture begins, a piece's size, how many across
 uniform highp vec4 uHead;              // the machine's headlamp: where, how bright
 uniform vec3 uHeadWay;
 
@@ -71,6 +73,13 @@ vec3 lampsOn(highp vec3 p, vec3 n, vec3 v, vec3 base, float r, float f0) {
                 highp float x = x0 + (a + float(i)) * 24.0;
                 if (x < x0 - 1.0 || x > 128.0 || row == 1 && abs(x) < 5.0) continue;
                 c += lampOn(p, n, v, vec3(x, 8.72, z), base, r, f0) * vec3(1.0, 0.60, 0.27) * 25.0;
+            }
+        }
+        highp vec2 at = (p.xz - uLampsAt.xy) / uLampsAt.z;
+        if (at.y > 4.0 && at.y < 56.0 && at.x > 0.0 && at.x < uLampsAt.w) {
+            for (int i = 0; i < 2; i++) {
+                highp vec4 l = texelFetch(uLamps, ivec2(int(at.x) * 2 + i, int(at.y)), 0);
+                if (l.w > 0.0) c += lampOn(p, n, v, l.xyz, base, r, f0) * vec3(1.0, 0.62, 0.30) * 21.0;
             }
         }
         // what the shops' windows throw out over the pavement

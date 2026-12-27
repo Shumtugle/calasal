@@ -106,6 +106,7 @@ final class Foot {
             jumpFrom = w.y;
             boosted = false;
             w.x -= ladder[4] * 0.6f;
+            w.z -= ladder[5] * 0.6f;
             w.yaw += Math.PI;
             w.speed = 4f;
             ladder = null;
@@ -271,7 +272,8 @@ final class Foot {
     private void mount() {
         for (int i = 0; i < Solid.LADDERS.size(); i++) {
             float[] l = Solid.LADDERS.get(i);
-            if (Math.abs(w.z - l[1]) > 0.75f || Math.abs(w.x - l[0]) > 1.1f || w.y > l[3] - (state == SWIM ? 0.2f : 1f) || w.y < l[2] - 0.5f || M4.sin(w.yaw) * l[4] < 0.55f) continue;
+            float dx = w.x - l[0], dz = w.z - l[1];
+            if (Math.abs(dz * l[4] - dx * l[5]) > 0.75f || Math.abs(dx * l[4] + dz * l[5]) > 1.1f || w.y > l[3] - (state == SWIM ? 0.2f : 1f) || w.y < l[2] - 0.5f || M4.sin(w.yaw) * l[4] - M4.cos(w.yaw) * l[5] < 0.55f) continue;
             ladder = l;
             pulls = 0f;
             w.speed = 0f;
@@ -283,9 +285,9 @@ final class Foot {
     private void climb(float dt, float go) {
         float[] l = ladder;
         w.steer = 0f;
-        w.yaw = l[4] * 1.5708f;
+        w.yaw = (float) Math.atan2(l[4], -l[5]);
         w.x += (l[0] - l[4] * 0.34f - w.x) * Math.min(1f, dt * 9f);
-        w.z += (l[1] - w.z) * Math.min(1f, dt * 9f);
+        w.z += (l[1] - l[5] * 0.34f - w.z) * Math.min(1f, dt * 9f);
         float up = go * (go > 0f ? CLIMB_UP : 4.5f) * Math.min(1f, since * 3f);
         w.y += up * dt;
         pulls += up * dt / (Poses.PULL_RISE * Brum.SIZE);
@@ -293,7 +295,8 @@ final class Foot {
         above = w.y - l[2];
         if (w.y >= l[3]) {
             // over the edge, onto the roof
-            w.x = l[0] + l[4] * 1.0f;
+            w.x = l[0] + l[4];
+            w.z = l[1] + l[5];
             w.y = Solid.floor(w.x, w.z, l[3] + 2f);
             w.speed = 1.2f;
             ladder = null;
@@ -302,6 +305,7 @@ final class Foot {
             w.y = l[2];
             ladder = null;
             w.x = l[0] - l[4] * 1.2f;
+            w.z = l[1] - l[5] * 1.2f;
             down(GROUND);
         }
     }
@@ -339,6 +343,9 @@ final class Foot {
             reach += reachV * h;
         }
     }
+
+    /** A nod: with the whole of its weight. */
+    void nod() { bowV += 2.4f; }
 
     private float bent, roundV, beatSeen, spread;
 

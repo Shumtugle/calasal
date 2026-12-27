@@ -4,14 +4,15 @@ import java.util.Random;
 
 /** What people built along the shore: houses, the road, the promenade, the slipway, the pier, the lighthouse. */
 final class Town {
-    private static final int[] WALLS = {0xE08A6C, 0xEED9B2, 0xE2A746, 0xEFB48C, 0xC86A4A, 0xF0E4CC, 0xE9C25C, 0xD98C74, 0xB95A40, 0xE8CFA8};
-    private static final int[] SHUTTERS = {0x3E8C84, 0x5B86A0, 0x66743A, 0x7A5A44, 0x2F6B62};
-    private static final float STOREY = 3.3f, BAY = 2.9f, DEEP = 12f;
+    static final int[] WALLS = {0xE08A6C, 0xEED9B2, 0xE2A746, 0xEFB48C, 0xC86A4A, 0xF0E4CC, 0xE9C25C, 0xD98C74, 0xB95A40, 0xE8CFA8};
+    static final int[] SHUTTERS = {0x3E8C84, 0x5B86A0, 0x66743A, 0x7A5A44, 0x2F6B62};
+    static final float STOREY = 3.3f, BAY = 2.9f, DEEP = 12f;
 
-    private Mesh m = new Mesh();
+    Mesh m = new Mesh();
+    private final Mesh main = m;
     /** The small things as they are, for near by; and a few plain pieces that pass for them from afar. */
-    private final Mesh near = new Mesh(), far = new Mesh();
-    private final Random rnd = new Random(78);
+    final Mesh near = new Mesh(), far = new Mesh();
+    Random rnd = new Random(78);
     /** The mirror in a shop's front: its middle along the street and how high; its plane. */
     static float mirrorX, mirrorY;
     static final float MIRROR_Z = Land.FRONT + 0.10f;
@@ -36,23 +37,27 @@ final class Town {
             x += wide;
             // a street goes up between some of them
             if (k % 4 == 3) {
-                if (x < Land.TOWN_WEST - 10f) t.alley(x, x + 9f);
-                x += 9f;
+                float gap = Math.abs(x) < 12f ? 15f : 9f;
+                if (x < Land.TOWN_WEST - 10f) t.alley(x, x + gap);
+                x += gap;
             }
             k++;
         }
         t.ends();
-        t.behind();
+        t.hung = true;
+        new Quarter(t).build();
         return new Mesh[]{t.m, t.near, t.far};
     }
 
     // ---- the houses ----
 
-    private void house(float x0, float wide, int storeys, int wall, int seed) {
+    /** Along the shore; or, put down by a frame, along any street: then deep, bare-sided, on a slope, as the fields below say. */
+    void house(float x0, float wide, int storeys, int wall, int seed) {
         float z = Land.FRONT, y0 = Land.WALK, x1 = x0 + wide, top = y0 + storeys * STOREY + 0.5f;
+        float DEEP = deep;
         int bays = (int) ((wide - 0.3f) / BAY);
         float side = (wide - bays * BAY) * 0.5f;
-        int shutter = SHUTTERS[rnd.nextInt(SHUTTERS.length)];
+        int shutter = paint != 0 ? paint : SHUTTERS[rnd.nextInt(SHUTTERS.length)];
         int stone = mix(wall, 0xC7BDAD, 0.6f);
         for (int s = 0; s < storeys; s++) {
             float y = y0 + s * STOREY, yt = s == storeys - 1 ? top : y + STOREY;
@@ -63,8 +68,10 @@ final class Town {
             for (int b = 0; b < bays; b++) {
                 float bx = x0 + side + b * BAY;
                 plaster(s == 0 ? stone : wall);
-                if (s == 0) shop(bx, y, yt, z, seed * 31 + b, stone);
-                else window(bx, y, yt, z, wall, shutter, rnd.nextInt(8) == 0, rnd.nextInt(10) < 4 && s > 0, s == 1 && seed % 3 == 0);
+                if (s == 0 && b == doorBay) door(bx, y, yt, z, shutter);
+                else if (s == 0 && (shops >= 1f || rnd.nextFloat() < shops)) shop(bx, y, yt, z, seed * 31 + b, stone);
+                else if (s == 0) window(bx, y, yt, z, stone, shutter, rnd.nextInt(5) == 0, false, false);
+                else window(bx, y, yt, z, wall, shutter, rnd.nextInt(8) == 0, rnd.nextInt(10) < 4 && s > 0 && paint == 0, s == 1 && seed % 3 == 0);
             }
             // a band of moulding over every floor
             m.of(Mesh.PLASTER, mix(wall, 0xF2EBDC, s == 0 ? 0.75f : 0.5f), 0.85f, Mesh.DULL);
@@ -74,11 +81,14 @@ final class Town {
             m.box(x0, yt - 0.32f, z - d * 0.5f, x1, yt - 0.2f, z + 0.02f);
         }
         behind(x0, x1, y0, top, z + DEEP, wall, shutter);
-        Solid.block(x0, z, x1, z + DEEP, y0 - 1f, top + 0.1f);
-        Solid.ROOFS.add(new float[]{x0 - 0.15f, x1 + 0.15f, z - 0.62f, z + DEEP + 0.4f, top + 0.12f, top + 2.32f});
+        Solid.block(x0, z, x1, z + DEEP, y0 - 1f - drop, top + 0.1f);
+        Solid.roof(x0 - 0.15f, x1 + 0.15f, z - 0.62f, z + DEEP + 0.4f, top + 0.12f, top + 2.32f);
+        if (drop > 0f) foot(x0, x1, y0, z, wall);
+        if (leftBare) side(x0, x1, y0, top, z, wall, shutter, -1f);
+        if (rightBare) side(x0, x1, y0, top, z, wall, shutter, 1f);
         lastTop = top;
         // its sides, over its neighbours; the eaves; the roof
-        plaster(mix(wall, 0xBFA98C, 0.35f));
+        plaster(mix(wall, 0xBFA98C, 0.45f));
         m.quad(x0, y0, z, x0, y0, z + DEEP, x0, top, z + DEEP, x0, top, z);
         m.quad(x1, y0, z + DEEP, x1, y0, z, x1, top, z, x1, top, z + DEEP);
         m.of(Mesh.PLASTER, 0xEFE6D4, 0.85f, Mesh.DULL);
@@ -114,11 +124,250 @@ final class Town {
         }
     }
 
-    private float lastTop;
+    float lastTop;
+    // how a house put down by a frame differs: its depth, how far down to the lowest ground, which sides are bare, which bay has the door, how many shops
+    /** How close the bars of a rail are, the slats of a shutter. */
+    private static final float BAR = 0.15f, SLAT = 0.105f;
+    float deep = DEEP, drop, shops = 1f;
+    boolean leftBare, rightBare;
+    int doorBay = -1, paint;
+    private float yaw, atX, atZ, lift;
+
+    /** What is built next stands turned so, the row's (0, front) on a street's (x, z), its ground floor so high. */
+    void frame(float yaw, float x, float y, float z) {
+        this.yaw = yaw;
+        lift = y - Land.WALK;
+        atX = x + M4.sin(yaw) * Land.FRONT;
+        atZ = z - M4.cos(yaw) * Land.FRONT;
+        put();
+    }
+
+    private void put() {
+        float[] at = new float[16];
+        M4.place(at, atX, lift, atZ, yaw, 0f, 0f);
+        main.at = near.at = far.at = at;
+        Solid.frame(yaw, atX, lift, atZ);
+    }
+
+    void straight() {
+        main.at = near.at = far.at = null;
+        Solid.straight();
+    }
+
+    /** The ground there, as the frame has it. */
+    float ground(float x, float z) {
+        float c = M4.cos(yaw), s = M4.sin(yaw);
+        return Ways.hill(atX + x * c - z * s, atZ + x * s + z * c) - lift;
+    }
+
+    /** What a house on a slope stands on: walls of stone down to the lowest of the ground. */
+    private void foot(float x0, float x1, float y0, float z, int wall) {
+        float d = 0.06f, y = y0 - drop - 0.6f, e = z + deep;
+        m.of(Mesh.ROCK, mix(wall, 0xBDB2A0, 0.75f), 0.9f, Mesh.DULL);
+        m.quad(x1 + d, y, z - d, x0 - d, y, z - d, x0 - d, y0, z - d, x1 + d, y0, z - d);
+        m.quad(x0 - d, y, e + d, x1 + d, y, e + d, x1 + d, y0, e + d, x0 - d, y0, e + d);
+        m.quad(x0 - d, y, z - d, x0 - d, y, e + d, x0 - d, y0, e + d, x0 - d, y0, z - d);
+        m.quad(x1 + d, y, e + d, x1 + d, y, z - d, x1 + d, y0, z - d, x1 + d, y0, e + d);
+        m.of(Mesh.GRANITE, 0xCFC5B4, 0.8f, Mesh.DULL);
+        m.box(x0 - d - 0.03f, y0 - 0.12f, z - d - 0.03f, x1 + d + 0.03f, y0, z + 0.01f);
+    }
+
+    /** A side with no neighbour: windows in it too. Way 1 and -1, its two ends; 2, its front. */
+    private void side(float x0, float x1, float y0, float y1, float z, int wall, int shutter, float way) {
+        float c = M4.cos(yaw), s = M4.sin(yaw), keepX = atX, keepZ = atZ, keep = yaw, x = way > 0f ? x1 + (way > 1f ? 0f : 0.01f) : x0 - 0.01f, q = way > 1f ? z - 0.01f : way > 0f ? z + deep : z;
+        float wx = atX + x * c - q * s, wz = atZ + x * s + q * c;
+        yaw = keep - way * 1.5708f;
+        atX = wx;
+        atZ = wz;
+        put();
+        behind(0f, way > 1f ? x1 - x0 : deep, y0, y1, 0f, wall, shutter);
+        yaw = keep;
+        atX = keepX;
+        atZ = keepZ;
+        put();
+    }
+
+    /** A house of the yards: windows flush in all its walls, a roof, a chimney. */
+    void plainHouse(float wide, int storeys, int wall, int shutter, int seed) {
+        float z = Land.FRONT, y0 = Land.WALK, top = y0 + storeys * STOREY + 0.2f, e = z + deep;
+        side(0f, wide, y0, top, z, wall, shutter, 2f);
+        side(0f, wide, y0, top, z, wall, shutter, 1f);
+        side(0f, wide, y0, top, z, wall, shutter, -1f);
+        behind(0f, wide, y0, top, e, wall, shutter);
+        foot(0f, wide, y0, z, wall);
+        Solid.block(0f, z, wide, e, y0 - 1f - drop, top + 0.1f);
+        Solid.roof(-0.3f, wide + 0.3f, z - 0.5f, e + 0.5f, top + 0.12f, top + 2.12f);
+        m.of(Mesh.PLASTER, 0xE2D8C6, 0.85f, Mesh.DULL);
+        m.box(-0.2f, top - 0.06f, z - 0.35f, wide + 0.2f, top + 0.13f, e + 0.35f);
+        m.of(Mesh.TILES, seed % 2 == 0 ? 0xD8714A : 0xC96242, 0.8f, Mesh.DULL);
+        float ry = top + 0.12f, ridge = ry + 2f, rz = z + deep * 0.5f, a = -0.3f, b = wide + 0.3f;
+        m.quad(b, ry, z - 0.5f, a, ry, z - 0.5f, a, ridge, rz, b, ridge, rz);
+        m.quad(a, ry, e + 0.5f, b, ry, e + 0.5f, b, ridge, rz, a, ridge, rz);
+        m.shade(0.7f);
+        m.quad(a, ry, z - 0.5f, b, ry, z - 0.5f, b, ridge, rz, a, ridge, rz);
+        plaster(mix(wall, 0xBFA98C, 0.4f));
+        for (int k = 0; k < 2; k++) {
+            float x = k == 0 ? 0f : wide, n = k == 0 ? -1f : 1f;
+            int p = m.corner(x, ry, z, n, 0f, 0f, 0f, 0f), q = m.corner(x, ry, e, n, 0f, 0f, deep, 0f), t = m.corner(x, ridge - 0.1f, rz, n, 0f, 0f, deep / 2, 2f);
+            m.tri(p, q, t);
+            m.tri(p, t, q);
+        }
+        float cx = wide * (0.25f + 0.5f * rnd.nextFloat()), cz = rz + 1.2f;
+        plaster(0xCDB79A);
+        m.box(cx - 0.35f, ry, cz - 0.3f, cx + 0.35f, ridge + 0.8f, cz + 0.3f);
+        Solid.block(cx - 0.4f, cz - 0.35f, cx + 0.4f, cz + 0.35f, ry, ridge + 0.82f);
+    }
+
+    static final int TURQUOISE = 0x27A9A0;
+
+    /** The vets': a white house, a turquoise stripe round it, a paw over the door. */
+    void vets(float wide) {
+        float z = Land.FRONT, y0 = Land.WALK, mid = wide * 0.5f;
+        shops = 0f;
+        doorBay = 2;
+        leftBare = rightBare = true;
+        paint = TURQUOISE;
+        house(0f, wide, 2, 0xF7F4EC, 3);
+        paint = 0;
+        float top = lastTop;
+        // the stripe: round the foot of the walls, but not over the door; and a thin one under the eaves
+        m.of(Mesh.PLASTER, TURQUOISE, 0.8f, Mesh.DULL);
+        m.box(-0.05f, y0, z - 0.05f, mid - 0.9f, y0 + 0.62f, z + 0.01f);
+        m.box(mid + 0.9f, y0, z - 0.05f, wide + 0.05f, y0 + 0.62f, z + 0.01f);
+        m.box(-0.06f, y0, z - 0.05f, -0.005f, y0 + 0.62f, z + deep + 0.06f);
+        m.box(wide + 0.005f, y0, z - 0.05f, wide + 0.06f, y0 + 0.62f, z + deep + 0.06f);
+        m.box(-0.06f, y0 + 3.0f, z - 0.24f, wide + 0.06f, y0 + 3.2f, z + 0.01f);
+        m.box(-0.05f, top - 0.42f, z - 0.13f, wide + 0.05f, top - 0.2f, z + 0.01f);
+        // the paw: on a disc over the door, and on one that stands out from the corner, to be seen along the street
+        disc(mid, y0 + 3.32f, z - 0.27f, 0.62f, false);
+        float ax = 0.35f, az = z - 1.05f;
+        disc(ax, y0 + 4.0f, az, 0.62f, true);
+        m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
+        m.box(ax - 0.03f, y0 + 4.66f, az - 0.7f, ax + 0.03f, y0 + 4.72f, z + 0.02f);
+        m.box(ax - 0.02f, y0 + 4.55f, az - 0.02f, ax + 0.02f, y0 + 4.68f, az + 0.02f);
+        // a lantern on either side of the door
+        for (int s = -1; s <= 1; s += 2) {
+            float x = mid + s * 1.25f;
+            m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
+            m.box(x - 0.02f, y0 + 2.5f, z - 0.22f, x + 0.02f, y0 + 2.54f, z);
+            m.lathe(x, z - 0.2f, new float[]{0.13f, y0 + 2.46f, 0.03f, y0 + 2.56f, 0f, y0 + 2.57f}, 10);
+            m.of(Mesh.PLASTER, 0xFFE2B0, 0.3f, Mesh.LAMP);
+            m.lathe(x, z - 0.2f, new float[]{0.0f, y0 + 2.18f, 0.06f, y0 + 2.2f, 0.09f, y0 + 2.46f}, 10);
+        }
+        // boxes of flowers under the windows of the ground floor, a bench, a bowl of water by the steps
+        for (int b = 0; b < 5; b++) if (b != 2) {
+            float x = 0.4f + b * BAY + BAY * 0.5f;
+            m.of(Mesh.WOOD, 0xF0EADC, 0.7f, Mesh.DULL);
+            m.box(x - 0.6f, y0 + 0.42f, z - 0.34f, x + 0.6f, y0 + 0.64f, z - 0.06f);
+            for (int k = 0; k < 4; k++) bush(x - 0.45f + 0.3f * k, y0 + 0.76f, z - 0.2f, 0.17f, 46, k % 2 == 0 ? 0xD24B5A : 0x5F8A3A);
+        }
+        float bx = mid + 4.2f, bz = z - 1.3f, g = ground(bx, bz);
+        m.of(Mesh.WOOD, TURQUOISE, 0.65f, Mesh.DULL);
+        for (int k = 0; k < 4; k++) m.box(bx - 0.9f, g + 0.42f, bz - 0.24f + k * 0.125f, bx + 0.9f, g + 0.46f, bz - 0.14f + k * 0.125f);
+        for (int k = 0; k < 3; k++) m.box(bx - 0.9f, g + 0.58f + k * 0.13f, bz + 0.27f + k * 0.03f, bx + 0.9f, g + 0.68f + k * 0.13f, bz + 0.3f + k * 0.03f);
+        m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
+        for (int s = -1; s <= 1; s += 2) {
+            m.box(bx + s * 0.7f - 0.025f, g - 0.3f, bz - 0.22f, bx + s * 0.7f + 0.025f, g + 0.42f, bz - 0.17f);
+            m.box(bx + s * 0.7f - 0.025f, g - 0.3f, bz + 0.27f, bx + s * 0.7f + 0.025f, g + 0.95f, bz + 0.32f);
+        }
+        Solid.block(bx - 0.9f, bz - 0.25f, bx + 0.9f, bz + 0.35f, g - 0.3f, g + 0.55f);
+        float ox = mid + 1.75f, oz = z - 0.75f, h = ground(ox, oz);
+        m.of(Mesh.PLASTER, 0xC9D3D6, 0.35f, Mesh.PAINT);
+        m.lathe(ox, oz, new float[]{0.0f, h - 0.02f, 0.21f, h, 0.18f, h + 0.09f, 0.155f, h + 0.085f, 0.14f, h + 0.05f, 0.0f, h + 0.05f}, 20);
+        m.of(Mesh.PLASTER, 0x6FA9B8, 0.08f, Mesh.PAINT);
+        m.lathe(ox, oz, new float[]{0.15f, h + 0.068f, 0.0f, h + 0.0685f}, 20);
+    }
+
+    /** A turquoise disc with a white paw on it, its middle there; facing the street, or, across, both ways along it. */
+    private void disc(float x, float y, float z, float r, boolean across) {
+        int n = 40;
+        for (int side = 0; side < (across ? 2 : 1); side++) {
+            float way = side == 0 ? 1f : -1f;
+            for (int layer = 0; layer < 7; layer++) {
+                // the disc, its rim; then the pad and four toes
+                float cx = 0f, cy = 0f, rx = r, ry = r, out = 0.05f;
+                if (layer == 0) m.of(Mesh.PLASTER, 0xE9FFFB, 0.4f, Mesh.LAMP);
+                else if (layer == 1) { m.of(Mesh.PLASTER, 0x1E9188, 0.4f, Mesh.PAINT); rx = ry = r * 0.91f; out = 0.056f; }
+                else {
+                    m.of(Mesh.PLASTER, 0xFFFFFF, 0.6f, Mesh.PAINT);
+                    out = 0.075f;
+                    if (layer == 2) { cy = -0.24f * r; rx = 0.36f * r; ry = 0.30f * r; }
+                    else {
+                        float a = (layer - 4.5f) * 0.56f;
+                        cx = 0.55f * r * M4.sin(a);
+                        cy = -0.12f * r + 0.55f * r * M4.cos(a);
+                        rx = 0.125f * r;
+                        ry = 0.175f * r;
+                    }
+                }
+                int c = flat(x, y, z, cx, cy, out, across, way), last = -1;
+                for (int i = 0; i <= n; i++) {
+                    float a = (float) (2 * Math.PI * i / n), k = layer == 2 ? 1f - 0.22f * Math.max(0f, M4.cos(a * 3f + 1.5708f)) * (M4.sin(a) < 0f ? 1f : 0.4f) : 1f;
+                    int e = flat(x, y, z, cx + rx * k * M4.cos(a), cy + ry * k * M4.sin(a), out, across, way);
+                    if (i > 0) { m.tri(c, last, e); m.tri(c, e, last); }
+                    last = e;
+                }
+            }
+        }
+        // its thickness
+        m.of(Mesh.PLASTER, 0xDCD6C8, 0.5f, Mesh.PAINT);
+        for (int i = 0; i < n; i++) {
+            float a = (float) (2 * Math.PI * i / n), b = (float) (2 * Math.PI * (i + 1) / n), u = r * M4.cos(a), v = r * M4.sin(a), p = r * M4.cos(b), q = r * M4.sin(b), d = 0.05f, e = across ? -0.05f : -0.3f;
+            if (across) m.quad(x + e, y + v, z + u, x + d, y + v, z + u, x + d, y + q, z + p, x + e, y + q, z + p);
+            else m.quad(x + p, y + q, z - d, x + p, y + q, z - e, x + u, y + v, z - e, x + u, y + v, z - d);
+        }
+    }
+
+    private int flat(float x, float y, float z, float u, float v, float out, boolean across, float way) {
+        return across ? m.corner(x + way * out, y + v, z + u * way, way, 0f, 0f, u, v) : m.corner(x - u, y + v, z - out, 0f, 0f, -1f, u, v);
+    }
+
+    /** A door in the front: two leaves under a light, and as many steps down to the street as there must be. */
+    void door(float bx, float y, float yt, float z, int color) {
+        float x0 = bx + 0.75f, x1 = bx + 2.15f, y1 = y + 2.75f, l = y + 2.15f, deep = 0.3f, mid = (x0 + x1) * 0.5f;
+        front(bx, y, x0, yt, z);
+        front(x1, y, bx + BAY, yt, z);
+        front(x0, y1, x1, yt, z);
+        hole(x0, y, x1, y1, z, deep);
+        m.of(Mesh.GRANITE, 0xE2D8C6, 0.8f, Mesh.DULL);
+        m.box(x0 - 0.18f, y, z - 0.07f, x0, y1 + 0.18f, z + 0.02f);
+        m.box(x1, y, z - 0.07f, x1 + 0.18f, y1 + 0.18f, z + 0.02f);
+        m.box(x0 - 0.18f, y1, z - 0.09f, x1 + 0.18f, y1 + 0.2f, z + 0.02f);
+        glass(x0, l, x1, y1, z + deep);
+        m.of(Mesh.WOOD, mix(color, 0x3A2A1E, 0.35f), 0.55f, Mesh.DULL);
+        float a = z + deep - 0.06f, b = z + deep + 0.02f;
+        m.box(x0, l - 0.05f, a - 0.02f, x1, l + 0.05f, b);
+        for (int k = 0; k < 2; k++) {
+            float p = k == 0 ? x0 : mid + 0.008f, q = k == 0 ? mid - 0.008f : x1;
+            m.box(p, y, a, q, l, b);
+            m.shade(1.12f);
+            m.box(p + 0.1f, y + 0.16f, a - 0.025f, q - 0.1f, y + 0.92f, a);
+            m.box(p + 0.1f, y + 1.06f, a - 0.025f, q - 0.1f, l - 0.14f, a);
+            m.shade(1f / 1.12f);
+        }
+        m.of(Mesh.PLASTER, 0xB08A48, 0.35f, Mesh.METAL);
+        m.box(mid + 0.05f, y + 0.94f, a - 0.09f, mid + 0.08f, y + 1.16f, a - 0.02f);
+        steps(x0 - 0.3f, x1 + 0.3f, y, z);
+    }
+
+    /** Steps from a sill down to the ground before it. */
+    void steps(float x0, float x1, float y, float z) {
+        float low = Math.min(ground(x0, z - 0.6f), ground(x1, z - 0.6f));
+        int n = Math.min(9, (int) Math.ceil((y - low - 0.03f) / 0.17f));
+        if (n < 1) return;
+        float rise = (y - low) / n, tread = 0.3f;
+        m.of(Mesh.GRANITE, 0xCDC3B2, 0.8f, Mesh.DULL);
+        for (int k = 0; k < n; k++) {
+            float h = y - rise * k, a = z - 0.12f - tread * (k + 1), w = k == 0 ? 0f : 0f;
+            m.box(x0 - w, low - 0.5f, a, x1 + w, h, a + tread + (k == 0 ? 0.1f : 0f));
+            Solid.block(x0 - w, a, x1 + w, a + tread, low - 0.5f, h);
+        }
+    }
+
     private final Random other = new Random(41);
 
     /** A house from behind: windows flush in a plain wall, some of them shuttered. */
-    private void behind(float x0, float x1, float y0, float y1, float z, int wall, int shutter) {
+    void behind(float x0, float x1, float y0, float y1, float z, int wall, int shutter) {
         plaster(mix(wall, 0xBFA98C, 0.45f));
         m.quad(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z);
         int n = (int) ((x1 - x0 - 1f) / 3.4f);
@@ -126,7 +375,7 @@ final class Town {
         for (float y = y0; y < y1 - 2.6f; y += STOREY) for (int b = 0; b < n; b++) {
             if (other.nextInt(5) == 0) continue;
             float cx = x0 + gap * (b + 0.5f), a = cx - 0.5f, e = cx + 0.5f, l = y + 0.95f, h = y + 2.6f;
-            boolean door = y == y0 && other.nextInt(3) == 0;
+            boolean door = drop == 0f && y == y0 && other.nextInt(3) == 0;
             if (door) l = y + 0.02f;
             m.of(Mesh.PLASTER, mix(wall, 0xF6F0E2, 0.6f), 0.85f, Mesh.DULL);
             m.box(a - 0.12f, l - 0.1f, z - 0.02f, a, h + 0.12f, z + 0.07f);
@@ -149,43 +398,52 @@ final class Town {
 
     private float pending = Float.NaN;
 
-    private void ladder(float wall, float way, float top) {
+    void ladder(float wall, float way, float top) {
         // the way from it to its wall; its plane a hand's breadth off
-        float x = wall - way * 0.26f, z = Land.FRONT + 2.6f, y0 = Land.WALK, y1 = top + 0.12f + 2.2f * (2.6f + 0.62f) / 6.62f;
-        Solid.LADDERS.add(new float[]{x, z, y0, y1, way});
+        float x = wall - way * 0.26f, z = Land.FRONT + 2.6f, y0 = Land.WALK, y1 = top + 0.12f + 2.2f * (2.6f + 0.62f) / (deep * 0.5f + 0.62f), y2 = drop > 0f ? ground(x, z) : y0;
+        Solid.ladder(x, z, y2, y1, way);
         m.of(Mesh.PLASTER, 0x2B3A38, 0.45f, Mesh.METAL);
         float w = 0.27f;
         for (int s = -1; s <= 1; s += 2) {
-            m.box(x - 0.025f, y0 + 0.25f, z + s * w - 0.025f, x + 0.025f, y1 + 0.95f, z + s * w + 0.025f);
-            for (float y = y0 + 1.2f; y < top; y += 2.6f) m.box(Math.min(x, wall), y, z + s * w - 0.02f, Math.max(x, wall), y + 0.04f, z + s * w + 0.02f);
+            m.box(x - 0.025f, y2 + 0.25f, z + s * w - 0.025f, x + 0.025f, y1 + 0.95f, z + s * w + 0.025f);
+            for (float y = y2 + 1.2f; y < top; y += 2.6f) m.box(Math.min(x, wall), y, z + s * w - 0.02f, Math.max(x, wall), y + 0.04f, z + s * w + 0.02f);
             // its rails bent over onto the roof
             m.box(Math.min(x, x + way * 0.85f), y1 + 0.90f, z + s * w - 0.025f, Math.max(x, x + way * 0.85f), y1 + 0.95f, z + s * w + 0.025f);
             m.box(x + way * 0.8f - 0.025f, y1 - 0.1f, z + s * w - 0.025f, x + way * 0.8f + 0.025f, y1 + 0.95f, z + s * w + 0.025f);
         }
-        for (float y = y0 + 0.5f; y < y1; y += 0.32f) m.box(x - 0.016f, y, z - w, x + 0.016f, y + 0.032f, z + w);
+        for (float y = y2 + 0.5f; y < y1; y += 0.32f) m.box(x - 0.016f, y, z - w, x + 0.016f, y + 0.032f, z + w);
         // a lamp over its foot, so it is found in the dark
-        m.box(wall - way * 0.3f, y0 + 3.62f, z + 0.72f, wall, y0 + 3.66f, z + 0.78f);
+        m.box(wall - way * 0.3f, y2 + 3.62f, z + 0.72f, wall, y2 + 3.66f, z + 0.78f);
         m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
-        m.lathe(wall - way * 0.3f, z + 0.75f, new float[]{0.17f, y0 + 3.52f, 0.05f, y0 + 3.68f, 0.0f, y0 + 3.69f}, 12);
+        m.lathe(wall - way * 0.3f, z + 0.75f, new float[]{0.17f, y2 + 3.52f, 0.05f, y2 + 3.68f, 0.0f, y2 + 3.69f}, 12);
         m.of(Mesh.PLASTER, 0xFFDDA8, 0.3f, Mesh.LAMP);
-        m.lathe(wall - way * 0.3f, z + 0.75f, new float[]{0.0f, y0 + 3.36f, 0.07f, y0 + 3.4f, 0.08f, y0 + 3.52f}, 10);
+        m.lathe(wall - way * 0.3f, z + 0.75f, new float[]{0.0f, y2 + 3.36f, 0.07f, y2 + 3.4f, 0.08f, y2 + 3.52f}, 10);
     }
 
     /** Where the place ends: a wall across the street at either end, a garden wall along the lane behind. */
     private void ends() {
-        float n = Land.YARD, w = Land.EAST - 1f, e = Land.STREET_END - 0.2f;
+        float n = Land.YARD, w = Land.EAST - 1f, e = Land.STREET_END - 0.2f, up = 90f;
         wallAcross(w, Land.PARAPET, Land.FRONT);
         wallAcross(w, Land.FRONT + DEEP, n);
         wallAcross(e, Land.PARAPET, n);
-        m.of(Mesh.ROCK, 0xCDB994, 0.9f, Mesh.DULL);
-        for (float x = w; x < e; x += 8f) m.box(x, Land.STREET - 0.4f, n, Math.min(x + 8f, e), Land.WALK + 2.5f, n + 0.45f);
-        m.of(Mesh.TILES, 0xC9694A, 0.8f, Mesh.DULL);
-        for (float x = w; x < e; x += 8f) m.box(x, Land.WALK + 2.5f, n - 0.12f, Math.min(x + 8f, e), Land.WALK + 2.62f, n + 0.57f);
-        Solid.block(w - 2f, n, e + 2f, n + 1.3f, Land.WALK - 2f, Land.WALK + 2.6f);
-        // over it no one goes: the houses above are only to be looked at
-        Solid.bar(w - 50f, n + 1.2f, e + 50f, n + 60f, Land.WALK - 2f, 90f);
-        Solid.bar(w - 60f, Land.PARAPET, w - 0.7f, n + 1.3f, Land.WALK - 2f, 90f);
-        Solid.bar(e + 1.2f, Land.PARAPET, e + 90f, n + 1.3f, Land.WALK - 2f, 90f);
+        // along the lane behind the row a garden wall; open where the avenue goes up
+        float[] g = {w, -11.8f, 3.2f, e};
+        for (int k = 0; k < 4; k += 2) {
+            for (float x = g[k]; x < g[k + 1]; x += 8f) {
+                float x1 = Math.min(x + 8f, g[k + 1]);
+                m.of(Mesh.ROCK, 0xCDB994, 0.9f, Mesh.DULL);
+                m.box(x, Land.STREET - 0.4f, n, x1, Land.WALK + 2.9f, n + 0.45f);
+                m.of(Mesh.TILES, 0xC9694A, 0.8f, Mesh.DULL);
+                m.box(x, Land.WALK + 2.9f, n - 0.12f, x1, Land.WALK + 3.02f, n + 0.57f);
+            }
+            Solid.block(g[k], n, g[k + 1], n + 0.5f, Land.WALK - 2f, Land.WALK + 3f);
+        }
+        // past where the streets are done no one goes: what stands there is only to be looked at
+        Solid.veil(w - 60f, n + 0.3f, Ways.EAST, Ways.NORTH + 40f, Land.WALK - 2f, up);
+        Solid.veil(Ways.WEST, n + 0.3f, e + 90f, Ways.NORTH + 40f, Land.WALK - 2f, up);
+        Solid.veil(Ways.EAST - 1f, Ways.NORTH, Ways.WEST + 1f, Ways.NORTH + 40f, Land.WALK - 2f, up);
+        Solid.veil(w - 60f, Land.PARAPET, w - 0.7f, n + 1.3f, Land.WALK - 2f, up);
+        Solid.veil(e + 0.3f, Land.PARAPET, e + 90f, n + 1.3f, Land.WALK - 2f, up);
     }
 
     private void wallAcross(float x, float z0, float z1) {
@@ -196,19 +454,19 @@ final class Town {
         Solid.block(x < 0f ? x - 0.8f : x, z0, x < 0f ? x + 0.5f : x + 1.3f, z1, Land.WALK - 2f, Land.WALK + 1.38f);
     }
 
-    private void plaster(int c) {
+    void plaster(int c) {
         m.of(Mesh.PLASTER, c, 0.9f, Mesh.DULL);
         m.open = 1f;
     }
 
     /** A flat of the front, facing the sea. */
-    private void front(float x0, float y0, float x1, float y1, float z) {
+    void front(float x0, float y0, float x1, float y1, float z) {
         if (x1 - x0 < 1e-3f || y1 - y0 < 1e-3f) return;
         m.quad(x1, y0, z, x0, y0, z, x0, y1, z, x1, y1, z);
     }
 
     /** A hole through the front, so deep, with what fills it at its back. */
-    private void hole(float x0, float y0, float x1, float y1, float z, float deep) {
+    void hole(float x0, float y0, float x1, float y1, float z, float deep) {
         m.open = 0.62f;
         m.quad(x0, y0, z + deep, x0, y0, z, x0, y1, z, x0, y1, z + deep);
         m.quad(x1, y0, z, x1, y0, z + deep, x1, y1, z + deep, x1, y1, z);
@@ -219,7 +477,7 @@ final class Town {
         m.open = 1f;
     }
 
-    private void glass(float x0, float y0, float x1, float y1, float z) {
+    void glass(float x0, float y0, float x1, float y1, float z) {
         // each pane a number of its own in its colour: how lit, what is behind
         m.of(Mesh.PLASTER, (rnd.nextInt(256) << 16) | (rnd.nextInt(256) << 8) | rnd.nextInt(256), 0.06f, Mesh.GLASS);
         m.open = 0.8f;
@@ -227,7 +485,7 @@ final class Town {
         m.open = 1f;
     }
 
-    private void window(float bx, float y, float yt, float z, int wall, int shutter, boolean shut, boolean rail, boolean arched) {
+    void window(float bx, float y, float yt, float z, int wall, int shutter, boolean shut, boolean rail, boolean arched) {
         float x0 = bx + 0.95f, x1 = bx + 1.95f, y0 = y + (rail ? 0.12f : 0.72f), y1 = y + 2.7f, deep = 0.24f;
         front(bx, y, x0, yt, z);
         front(x1, y, bx + BAY, yt, z);
@@ -295,8 +553,8 @@ final class Town {
             m = near;
             m.spot(x0, z);
             m.of(Mesh.PLASTER, 0x26282B, 0.45f, Mesh.METAL);
-            for (float q = a + 0.02f; q < b; q += 0.13f) m.box(q, r0, z - d + 0.012f, q + 0.02f, r1, z - d + 0.032f);
-            for (float q = z - d + 0.13f; q < z; q += 0.13f) {
+            for (float q = a + 0.02f; q < b; q += BAR) m.box(q, r0, z - d + 0.012f, q + 0.02f, r1, z - d + 0.032f);
+            for (float q = z - d + BAR; q < z; q += BAR) {
                 m.box(a + 0.012f, r0, q, a + 0.032f, r1, q + 0.02f);
                 m.box(b - 0.032f, r0, q, b - 0.012f, r1, q + 0.02f);
             }
@@ -316,7 +574,7 @@ final class Town {
     }
 
     /** A leaf of slatted shutter. */
-    private void leaf(float x0, float y0, float x1, float y1, float z, int c) {
+    void leaf(float x0, float y0, float x1, float y1, float z, int c) {
         float t = 0.045f;
         Mesh all = m;
         m = far;
@@ -334,8 +592,8 @@ final class Town {
         float my = (y0 + y1) / 2;
         m.box(x0 + 0.06f, my - 0.04f, z - t, x1 - 0.06f, my + 0.04f, z);
         m.shade(0.9f);
-        for (float y = y0 + 0.08f; y < y1 - 0.1f; y += 0.085f)
-            m.quad(x1 - 0.06f, y, z - t * 0.9f, x0 + 0.06f, y, z - t * 0.9f, x0 + 0.06f, y + 0.08f, z - t * 0.1f, x1 - 0.06f, y + 0.08f, z - t * 0.1f);
+        for (float y = y0 + 0.08f; y < y1 - 0.1f; y += SLAT)
+            m.quad(x1 - 0.06f, y, z - t * 0.9f, x0 + 0.06f, y, z - t * 0.9f, x0 + 0.06f, y + SLAT - 0.005f, z - t * 0.1f, x1 - 0.06f, y + SLAT - 0.005f, z - t * 0.1f);
         m.nowhere();
         m = all;
     }
@@ -397,42 +655,9 @@ final class Town {
         }
     }
 
-    /** More of the town going up behind, plain: it is only seen far off, over the roofs. */
-    private void behind() {
-        Random r = new Random(5);
-        for (int row = 1; row <= 4; row++) {
-            float x = Land.TOWN_EAST - 60f, z = Land.FRONT + 4f + row * 24f;
-            while (x < Land.TOWN_WEST + 30f) {
-                float w = 11f + r.nextFloat() * 12f, y = Land.WALK + row * 4.5f, h = 10f + r.nextInt(3) * 3.3f;
-                int c = WALLS[r.nextInt(WALLS.length)];
-                plaster(c);
-                float x1 = x + w;
-                front(x, y - 14f, x1, y + h, z);
-                m.quad(x, y - 14f, z, x, y - 14f, z + 10f, x, y + h, z + 10f, x, y + h, z);
-                m.quad(x1, y - 14f, z + 10f, x1, y - 14f, z, x1, y + h, z, x1, y + h, z + 10f);
-                for (float q = x + 1f; q < x1 - 1.4f; q += 2.6f)
-                    for (float u = y + 1f; u < y + h - 2f; u += 3.3f) {
-                        glass(q, u, q + 0.95f, u + 1.8f, z - 0.02f);
-                    }
-                m.of(Mesh.TILES, 0xCF6A46, 0.85f, Mesh.DULL);
-                m.quad(x1 + 0.3f, y + h, z - 0.5f, x - 0.3f, y + h, z - 0.5f, x - 0.3f, y + h + 2.2f, z + 5f, x1 + 0.3f, y + h + 2.2f, z + 5f);
-                x = x1 + (r.nextInt(3) == 0 ? 5f : 0f);
-            }
-        }
-        // a clock tower and a dome over them
-        plaster(0xE8CDA0);
-        m.box(-96f, 20f, 74f, -88f, 47f, 82f);
-        m.of(Mesh.TILES, 0x3E7F74, 0.6f, Mesh.DULL);
-        m.lathe(-92f, 78f, new float[]{5.6f, 47f, 4.2f, 50f, 1.2f, 56f, 0.05f, 60f}, 4);
-        plaster(0xEAD9BC);
-        m.lathe(38f, 86f, new float[]{9f, 18f, 9f, 33f, 9.6f, 33.4f, 9.6f, 34.2f}, 32);
-        m.of(Mesh.TILES, 0x4B8C7E, 0.55f, Mesh.DULL);
-        m.lathe(38f, 86f, new float[]{9f, 34.2f, 8.6f, 37f, 7.4f, 39.6f, 5.4f, 41.8f, 2.8f, 43.2f, 0.7f, 43.8f, 0.6f, 46f, 0.02f, 46.4f}, 32);
-    }
-
     // ---- the street ----
 
-    private void flat(float x0, float z0, float x1, float z1, float y, float cell) {
+    void flat(float x0, float z0, float x1, float z1, float y, float cell) {
         for (float x = x0; x < x1 - 0.01f; x += cell) {
             float b = Math.min(x + cell, x1);
             m.quad(x, y, z1, b, y, z1, b, y, z0, x, y, z0);
@@ -442,21 +667,29 @@ final class Town {
     private void street() {
         float w = Land.TOWN_EAST - 90f, e = Land.STREET_END, R = Land.ROAD;
         m.of(Mesh.ASPHALT, 0x8C8A88, 0.88f, Mesh.DULL);
-        flat(w, -R, e, R, Land.STREET, 40f);
-        // the pavement by the houses, its curb
-        m.of(Mesh.PAVING, 0xD9CDB8, 0.8f, Mesh.DULL);
-        flat(w, R, e, Land.FRONT + 34f, Land.WALK, 40f);
+        // how far aside of its middle goes with the colour: the wheels' ways are worn by it
+        for (float x = w; x < e - 0.01f; x += 32f) for (int k = 0; k < 2; k++) {
+            float b = Math.min(x + 32f, e), z0 = k == 0 ? -R : 0f, z1 = k == 0 ? 0f : 4f;
+            int[] c = new int[4];
+            for (int i = 0; i < 4; i++) {
+                float px = i == 0 || i == 3 ? x : b, pz = i < 2 ? z1 : z0;
+                m.blue(Math.abs(pz) / 8f);
+                c[i] = m.corner(px, Land.STREET, pz, 0f, 1f, 0f, px, pz);
+            }
+            m.tri(c[0], c[1], c[2]);
+            m.tri(c[0], c[2], c[3]);
+        }
         m.of(Mesh.GRANITE, 0xB9B4AA, 0.75f, Mesh.DULL);
-        m.box(w, Land.STREET - 0.2f, R - 0.16f, e, Land.WALK + 0.012f, R + 0.14f);
         m.box(w, Land.STREET - 0.2f, -R - 0.14f, e, Land.WALK + 0.012f, -R + 0.16f);
         // worn paint: dashes down the middle, a line at each edge
         m.of(Mesh.ASPHALT, 0xF2ECDC, 0.7f, Mesh.DULL);
         float y = Land.STREET + 0.008f;
         for (float x = w; x < e; x += 6f) m.quad(x, y, 0.07f, x + 2.6f, y, 0.07f, x + 2.6f, y, -0.07f, x, y, -0.07f);
-        flat(w, R - 0.55f, e, R - 0.43f, y, 40f);
+        flat(w, R - 0.55f, -12f, R - 0.43f, y, 40f);
+        flat(10f, R - 0.55f, e, R - 0.43f, y, 40f);
         flat(w, -R + 0.43f, e, -R + 0.55f, y, 40f);
-        // a crossing, before the slipway
-        for (float z = -R + 0.8f; z < R - 0.9f; z += 1.02f) m.quad(-2f, y, z + 0.5f, 2f, y, z + 0.5f, 2f, y, z, -2f, y, z);
+        // a crossing, by the avenue's foot
+        for (float z = -R + 0.8f; z < R - 0.9f; z += 1.02f) m.quad(-15f, y, z + 0.5f, -11f, y, z + 0.5f, -11f, y, z, -15f, y, z);
         for (float x = LAMPS; x < Land.STREET_END; x += 24f) lamp(x, LAMP_IN, 1f);
         // and along the sea, between them
         for (float x = LAMPS + 12f; x < Land.STREET_END; x += 24f) if (Math.abs(x) > 5f) lamp(x, LAMP_OUT, 1f);
@@ -465,9 +698,10 @@ final class Town {
     /** The street's lamps: the first one along it, twenty-four meters apart; the row by the houses, the row by the sea (the light's shader knows them too). */
     static final float LAMPS = Land.TOWN_EAST + 12f, LAMP_IN = Land.ROAD + 0.7f, LAMP_OUT = Land.PARAPET + 1.3f;
 
-    private void lamp(float x, float z, float way) {
-        Solid.post(x, z, 0.18f, Land.WALK - 1f, Land.WALK + 4.6f);
-        float y = Land.WALK;
+    private void lamp(float x, float z, float way) { lampAt(x, Land.WALK, z); }
+
+    void lampAt(float x, float y, float z) {
+        Solid.post(x, z, 0.18f, y - 1f, y + 4.6f);
         m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
         m.lathe(x, z, new float[]{0.2f, y, 0.2f, y + 0.12f, 0.13f, y + 0.2f, 0.12f, y + 0.8f, 0.08f, y + 0.95f, 0.06f, y + 1.1f, 0.05f, y + 3.6f, 0.1f, y + 3.66f, 0.04f, y + 3.75f}, 12);
         m.lathe(x, z, new float[]{0.2f, y + 4.28f, 0.26f, y + 4.3f, 0.12f, y + 4.48f, 0.03f, y + 4.52f, 0.03f, y + 4.64f, 0.0f, y + 4.66f}, 12);
@@ -666,7 +900,7 @@ final class Town {
         m.lathe(pile[3][0], pile[3][1], new float[]{0.04f, y + 0.95f, 0.09f, y + 1.02f, 0.09f, y + 1.17f, 0.0f, y + 1.24f}, 10);
         // the ladder up out of the water
         float lx = x2 + 0.26f, lz = z0 + 1.2f;
-        Solid.LADDERS.add(new float[]{lx, lz, -1.4f, y, -1f});
+        Solid.ladder(lx, lz, -1.4f, y, -1f);
         m.of(Mesh.PLASTER, 0x8E9498, 0.4f, Mesh.METAL);
         for (int s = -1; s <= 1; s += 2) m.pipe(new float[]{lx - 0.12f, -1.9f, lz + s * 0.34f, 0.026f, lx - 0.12f, y + 0.55f, lz + s * 0.34f, 0.026f, lx - 0.22f, y + 0.74f, lz + s * 0.34f, 0.026f, lx - 0.50f, y + 0.74f, lz + s * 0.34f, 0.026f, lx - 0.62f, y + 0.02f, lz + s * 0.34f, 0.026f}, 8);
         for (float q = -1.6f; q < y; q += 0.36f) m.pipe(new float[]{lx - 0.12f, q, lz - 0.34f, 0.02f, lx - 0.12f, q, lz + 0.34f, 0.02f}, 8);
@@ -729,7 +963,7 @@ final class Town {
     }
 
     /** A ball of small leaves. */
-    private void bush(float x, float y, float z, float r, int leaves, int c) {
+    void bush(float x, float y, float z, float r, int leaves, int c) {
         Plants.leaves(m, rnd, x, y, z, r, r * 0.8f, r, leaves, r * 0.35f, c);
     }
 

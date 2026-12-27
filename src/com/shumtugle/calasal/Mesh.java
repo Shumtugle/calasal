@@ -19,11 +19,11 @@ final class Mesh {
         void at(float u, float v, float[] p);
     }
 
-    ByteBuffer v = ByteBuffer.allocate(1 << 20).order(ByteOrder.nativeOrder());
-    int[] idx = new int[1 << 17];
+    ByteBuffer v = ByteBuffer.allocate(1 << 15).order(ByteOrder.nativeOrder());
+    int[] idx = new int[1 << 12];
     int verts, count;
     // the cell a triangle is counted to goes by its own middle, or, for all of a thing, by one spot
-    private float[] spots = new float[1 << 15];
+    private float[] spots = new float[1 << 11];
     private float spotX = Float.NaN, spotZ;
     /** Once cut: runs of triangles that lie together: where each begins, how many corners, its box, its cell's middle. */
     int[] first, many;
@@ -57,11 +57,14 @@ final class Mesh {
         return this;
     }
 
+    /** The last of the colour's three numbers alone: some stuffs read something else there. */
+    void blue(float k) { tb = k; }
+
     private static byte unit(float f) { return (byte) Math.round(Math.max(0f, Math.min(1f, f)) * 255f); }
 
     int corner(float x, float y, float z, float nx, float ny, float nz, float u, float w) {
         if (v.remaining() < BYTES) {
-            ByteBuffer b = ByteBuffer.allocate(v.capacity() * 2).order(ByteOrder.nativeOrder());
+            ByteBuffer b = ByteBuffer.allocate(v.capacity() < 1 << 22 ? v.capacity() * 2 : v.capacity() / 64 * 80).order(ByteOrder.nativeOrder());
             v.flip();
             b.put(v);
             v = b;
@@ -83,9 +86,9 @@ final class Mesh {
     }
 
     void tri(int a, int b, int c) {
-        if (count + 3 > idx.length) idx = java.util.Arrays.copyOf(idx, idx.length * 2);
+        if (count + 3 > idx.length) idx = java.util.Arrays.copyOf(idx, idx.length < 1 << 20 ? idx.length * 2 : idx.length / 4 * 5);
         int t = count / 3 * 2;
-        if (t + 2 > spots.length) spots = java.util.Arrays.copyOf(spots, spots.length * 2);
+        if (t + 2 > spots.length) spots = java.util.Arrays.copyOf(spots, spots.length < 1 << 20 ? spots.length * 2 : spots.length / 4 * 5);
         spots[t] = spotX;
         spots[t + 1] = spotZ;
         idx[count++] = a;
@@ -94,7 +97,10 @@ final class Mesh {
     }
 
     /** What is laid from here on belongs to one spot, whole; nowhere(): each triangle to its own. */
-    void spot(float x, float z) { spotX = x; spotZ = z; }
+    void spot(float x, float z) {
+        spotX = at == null ? x : at[0] * x + at[8] * z + at[12];
+        spotZ = at == null ? z : at[2] * x + at[10] * z + at[14];
+    }
 
     void nowhere() { spotX = Float.NaN; }
 
@@ -114,7 +120,7 @@ final class Mesh {
                 z = (at[a + 2] + at[b + 2] + at[c + 2]) / 3f;
             }
             // the far country in larger pieces
-            boolean far = Math.abs(x) > 380f || z > 140f;
+            boolean far = Math.abs(x) > 380f || z > 360f;
             float s = far ? 420f : size;
             key[t] = ((far ? 1L : 0L) << 60) | ((long) (cellOf(x, s) + 4096) << 44) | ((long) (cellOf(z, s) + 4096) << 28) | t;
         }
@@ -148,8 +154,7 @@ final class Mesh {
             }
         }
         idx = out;
-        spots = null;
-        return this;
+        return trim();
     }
 
     /** Four corners counted round against the clock as seen from the face's front. */
@@ -309,19 +314,30 @@ final class Mesh {
     }
 
     /** The corners, ready to be handed on. */
-    ByteBuffer corners() {
-        ByteBuffer b = ByteBuffer.allocateDirect(verts * BYTES).order(ByteOrder.nativeOrder());
-        ByteBuffer s = v.duplicate();
-        s.flip();
-        b.put(s);
-        b.flip();
-        return b;
+    /** Done with: only what is in it is kept. */
+    Mesh trim() {
+        spots = null;
+        if (idx.length > count) idx = java.util.Arrays.copyOf(idx, count);
+        if (v.capacity() > verts * BYTES) {
+            ByteBuffer b = ByteBuffer.allocate(verts * BYTES).order(ByteOrder.nativeOrder());
+            v.flip();
+            b.put(v);
+            v = b;
+        }
+        return this;
     }
 
-    ByteBuffer order() {
-        ByteBuffer b = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder());
-        for (int i = 0; i < count; i++) b.putInt(idx[i]);
+    /** So many bytes of its corners from there on into b, made ready to read. */
+    void corners(ByteBuffer b, int from, int n) {
+        b.clear();
+        b.put(v.array(), from, n);
         b.flip();
-        return b;
+    }
+
+    /** So many of its triangles' corners from there on into b. */
+    void order(ByteBuffer b, int from, int n) {
+        b.clear();
+        b.asIntBuffer().put(idx, from, n);
+        b.limit(n * 4);
     }
 }

@@ -11,16 +11,23 @@ final class Place {
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f;
-    Mesh town, townNear, townFar, rocks, rocksFar, land, fall, body, bar, hands, ball, room, buoy, bush, bushFar, tuft;
+    Mesh tree, treeFar, town, townNear, townFar, rocks, rocksFar, land, fall, body, bar, hands, ball, room, buoy, bush, bushFar, tuft;
     final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
     final float[][] palms = new float[3][];
-    float[] bushes, tufts;
+    float[] bushes, tufts, trees;
+    /** The two street lamps nearest to each piece of the town, four numbers each: where its light is, how much there is of it. */
+    float[] lamps;
+    static final float LX = -192f, LZ = 0f, LC = 4f;
+    static final int LW = 72, LH = 56;
     FloatBuffer ground, water;
     int waterRound = 256, waterOut, waterIn = 12;
     /** The skeleton's motions, given before the building; and the figure on it. */
     Moves moves;
     Brum brum;
+    /** Who waits at the vets' door: the vet, the puppy's own. */
+    final Folk[] folk = new Folk[2];
     Pup pup;
+    private final float[] spot = new float[2];
     volatile boolean done;
     volatile int part;
 
@@ -41,6 +48,14 @@ final class Place {
             palmFar[k] = Plants.palm(k * 7 + 3, 7.4f + k * 0.9f, true);
             palms[k] = Plants.palms(k);
         }
+        tree = Plants.tree(4, false);
+        treeFar = Plants.tree(4, true);
+        trees = new float[Quarter.TREES.size() * 8];
+        for (int i = 0; i < Quarter.TREES.size(); i++) {
+            float[] a = Quarter.TREES.get(i);
+            System.arraycopy(new float[]{a[0], a[1], a[2], i * 2.4f, a[3], 0.15f * Noise.hash(i, 5, 1), i * 1.7f, 0f}, 0, trees, i * 8, 8);
+        }
+        lamps();
         bush = Plants.bush(2, false);
         bushFar = Plants.bush(2, true);
         bushes = Plants.bushes(0);
@@ -53,7 +68,19 @@ final class Place {
         pup = new Pup();
         ball = Pup.ball();
         room = Room.build();
-        if (moves != null) brum = new Brum(moves);
+        if (moves != null) {
+            brum = new Brum(moves);
+            for (int i = 0; i < 2; i++) {
+                Folk f = folk[i] = new Folk(moves, i);
+                Quarter.before(i == 0 ? 2.5f : 2.9f, i == 0 ? -1.15f : 0.95f, spot);
+                f.x = spot[0];
+                f.z = spot[1];
+                f.y = Land.drive(f.x, f.z);
+                f.yaw = Quarter.vetsYaw;
+                f.live(0f, f.x + M4.sin(f.yaw), f.z - M4.cos(f.yaw));
+                Solid.post(f.x, f.z, 0.24f, f.y - 0.5f, f.y + 1.7f);
+            }
+        }
         part = 4;
         ground();
         water();
@@ -75,8 +102,11 @@ final class Place {
     private void hills(Mesh m) {
         int n = 120, h = 44, base = m.verts;
         for (int j = 0; j <= h; j++) for (int i = 0; i <= n; i++) {
-            float x = -1500f + 3000f * i / n, t = j / (float) h, z = 47.5f + 1500f * t * t;
-            m.corner(x, hill(x, z), z, hill(x - 4f, z) - hill(x + 4f, z), 8f, hill(x, z - 4f) - hill(x, z + 4f), x, z);
+            float x = -1500f + 3000f * i / n, t = j / (float) h, z = 47.5f + 1500f * t * t, y = country(x, z);
+            // under the town's own ground, out of its way
+            if (z < 53f && x < Land.STREET_END) y -= 0.6f;
+            else if (x > -190f && x < 94f && z < 208f) y -= 1.6f;
+            m.corner(x, y, z, country(x - 4f, z) - country(x + 4f, z), 8f, country(x, z - 4f) - country(x, z + 4f), x, z);
         }
         for (int j = 0; j < h; j++) for (int i = 0; i < n; i++) {
             int a = base + j * (n + 1) + i, d = a + n + 1;
@@ -85,10 +115,13 @@ final class Place {
         }
     }
 
-    private static float hill(float x, float z) {
-        float up = Noise.step(47f, 900f, z), side = Noise.step(60f, 330f, Math.abs(x - 40f));
-        float r = Noise.ridge(x / 330f, 4.4f, z / 330f, 4), f = Noise.fbm(x / 90f, 7.1f, z / 90f, 4);
-        return Land.WALK - 0.4f + (z - 47.5f) * 0.10f + (190f * up * (0.35f + r) + 14f * f) * Noise.step(47f, 120f, z) + 26f * side * Noise.step(47f, 150f, z) * (0.6f + r);
+    /** The lie of the land all round: the town's hill, and the mountains it leans on. */
+    static float country(float x, float z) {
+        float up = Noise.step(190f, 980f, z), side = Noise.step(200f, 520f, Math.abs(x + 50f));
+        float r = Noise.ridge(x / 330f, 4.4f, z / 330f, 4), f = Noise.fbm(x / 90f, 7.1f, z / 90f, 4), out = Math.max(Noise.step(215f, 330f, z), side * Noise.step(47f, 150f, z));
+        float h = Ways.hill(x, Math.min(z, 420f)) + (200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r);
+        // down to the bare ground behind the headland
+        return Noise.mix(h, Land.WALK - 0.4f, Noise.step(100f, 140f, x) * (1f - Noise.step(48f, 100f, z)));
     }
 
     private void sheet(Mesh m, float x0, float x1, int n, float z0, float z1, int h, boolean top) {
@@ -114,6 +147,27 @@ final class Place {
             if (a < 0 || b < 0 || c < 0 || d < 0) continue;
             m.tri(a, d, c);
             m.tri(a, c, b);
+        }
+    }
+
+    private void lamps() {
+        lamps = new float[LW * LH * 8];
+        float[] l = Quarter.lights;
+        for (int j = 0; j < LH; j++) for (int i = 0; i < LW; i++) {
+            float x = LX + (i + 0.5f) * LC, z = LZ + (j + 0.5f) * LC;
+            int a = -1, b = -1;
+            float da = 38f * 38f, db = da;
+            for (int k = 0; k < l.length; k += 3) {
+                float dx = l[k] - x, dz = l[k + 2] - z, d = dx * dx + dz * dz;
+                if (d < da) { b = a; db = da; a = k; da = d; }
+                else if (d < db) { b = k; db = d; }
+            }
+            for (int q = 0; q < 2; q++) {
+                int k = q == 0 ? a : b, o = (j * LW + i) * 8 + q * 4;
+                if (k < 0) continue;
+                System.arraycopy(l, k, lamps, o, 3);
+                lamps[o + 3] = 1f;
+            }
         }
     }
 
