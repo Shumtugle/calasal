@@ -319,7 +319,23 @@ final class Mesh {
         }
     }
 
-    /** The corners, ready to be handed on. */
+    /** Several in one, one after another. */
+    static Mesh join(Mesh[] all) {
+        Mesh o = new Mesh();
+        for (int i = 0; i < all.length; i++) { o.verts += all[i].verts; o.count += all[i].count; }
+        o.v = ByteBuffer.allocate(o.verts * BYTES).order(ByteOrder.nativeOrder());
+        o.idx = new int[o.count];
+        o.spots = null;
+        int base = 0, at = 0;
+        for (int i = 0; i < all.length; i++) {
+            Mesh a = all[i];
+            o.v.put(a.v.array(), 0, a.verts * BYTES);
+            for (int k = 0; k < a.count; k++) o.idx[at++] = a.idx[k] + base;
+            base += a.verts;
+        }
+        return o;
+    }
+
     /** Done with: only what is in it is kept. */
     Mesh trim() {
         spots = null;

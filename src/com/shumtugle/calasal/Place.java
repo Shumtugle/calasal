@@ -10,8 +10,8 @@ final class Place {
     static final float GX = -400f, GZ = -400f;
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
-    static final float CELL = 30f;
-    Mesh tree, treeFar, town, townNear, townFar, rocks, rocksFar, land, fall, body, bar, hands, ball, room, buoy, bush, bushFar, tuft;
+    static final float CELL = 30f, STREETS = 60f;
+    Mesh tree, treeFar, treeLast, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, hands, ball, room, buoy, bush, bushFar, tuft;
     final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
     final float[][] palms = new float[3][];
     float[] bushes, tufts, trees;
@@ -35,9 +35,17 @@ final class Place {
 
     void build() {
         Mesh[] t = Town.build();
-        town = t[0].cut(CELL);
+        town = t[0].cut(STREETS);
         townNear = t[1].cut(CELL);
         townFar = t[2].cut(CELL);
+        // every house as it is from afar; the houses themselves are put up as one comes near
+        walls = new Mesh();
+        over = new Mesh();
+        cast = new Mesh();
+        for (int i = 0; i < Town.lots.length; i++) Town.silhouette(Town.lots[i], walls, over, cast);
+        walls.trim();
+        over.trim();
+        cast.trim();
         part = 1;
         rocks = Rocks.build(1).cut(CELL);
         rocksFar = Rocks.build(4).cut(CELL);
@@ -50,8 +58,9 @@ final class Place {
             palmFar[k] = Plants.palm(k * 7 + 3, 7.4f + k * 0.9f, true);
             palms[k] = Plants.palms(k);
         }
-        tree = Plants.tree(4, false);
-        treeFar = Plants.tree(4, true);
+        tree = Plants.tree(4, 0);
+        treeFar = Plants.tree(4, 1);
+        treeLast = Plants.tree(4, 2);
         trees = new float[Quarter.TREES.size() * 8];
         for (int i = 0; i < Quarter.TREES.size(); i++) {
             float[] a = Quarter.TREES.get(i);

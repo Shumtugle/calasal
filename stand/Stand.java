@@ -14,6 +14,7 @@ import java.nio.file.Files;
  *   run seconds sx sy      the finger held so far aside and down (0 0: gas, straight on)
  *   rest seconds           no finger
  *   mood n    quality n    the weather; the picture's quality
+ *   again                  the drawing surface lost and made anew
  *   trial                  the phone's own trial, here
  *   shot name              a frame
  *   film seconds sx sy     as run, every frame at 24 a second saved as film-0000.jpg and on
@@ -44,6 +45,7 @@ public final class Stand {
         r.created();
         r.screen(w, h);
         r.fps = 60;
+        r.patient = System.getProperty("patient", "yes").equals("yes");
         world.screen(w, h);
         while (!r.ready()) r.prepare();
         check("ready");
@@ -138,6 +140,11 @@ public final class Stand {
                 // eye X Y Z YAW PITCH: held there; eye: its own again
                 world.held5 = c.length < 6 ? null : new float[]{f(c[1]), f(c[2]), f(c[3]), (float) Math.toRadians(f(c[4])), f(c[5])};
                 world.update(0.001f);
+            } else if (c[0].equals("again")) {
+                // again: the drawing surface lost and made anew
+                r.created();
+                r.screen(w, h);
+                while (!r.ready()) r.prepare();
             } else if (c[0].equals("trial")) {
                 Trial q = new Trial(world, r);
                 while (!q.next()) { }
@@ -154,7 +161,7 @@ public final class Stand {
                     glFinish();
                     long best = Long.MAX_VALUE;
                     for (int i = 0; i < 3; i++) { long from = System.nanoTime(); r.frame(0f); glFinish(); best = Math.min(best, System.nanoTime() - from); }
-                    q.append(String.format("  %s %d ms/%dk", names[k], best / 1000000, r.sent / 1000));
+                    q.append(String.format("  %s %d ms/%dk/%d", names[k], best / 1000000, r.sent / 1000, r.calls));
                 }
                 System.out.println(q);
                 r.without = 0;

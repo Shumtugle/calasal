@@ -39,7 +39,8 @@ final class Render {
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land;
-    private Kind bush, bushFar, tuft, tree, treeFar;
+    private Houses houses;
+    private Kind bush, bushFar, tuft, tree, treeFar, treeLast;
     private final Kind[] palm = new Kind[3], palmFar = new Kind[3];
     private FloatBuffer fMany;
     // the sides of what is seen, facing in: four numbers each
@@ -50,6 +51,10 @@ final class Render {
     private int heldSamples = -1;
     /** Triangles sent in the last frame. */
     int sent;
+    /** How many times it was told to draw. */
+    int calls;
+    /** Waits for every house in reach before it draws: for the trial, for a still picture. */
+    boolean patient;
     private int bBuoy, bSpray;
     private FloatBuffer fBuoy, fSpray;
     // pictures
@@ -71,6 +76,9 @@ final class Render {
     /** Frames a second, as counted. */
     int fps;
     boolean sound = true;
+    // what a frame took before the last step down, how far that was, how long no other is tried
+    private float before, stubborn;
+    private int stepped;
     private float span, settle = 2f, calm, patience = 5f, tried = 99f;
     private int spanned;
 
@@ -100,7 +108,7 @@ final class Render {
         dirty = true;
     }
 
-    boolean ready() { return stage > 100; }
+    boolean ready() { return stage > 101; }
 
     /** Does the next piece of getting ready; how far along, 0 to 1. */
     float prepare() {
@@ -118,8 +126,16 @@ final class Render {
             upload();
             targets();
             stage = 101;
+            // where the eye is going to be
+            w.update(1f / 60f);
+            return 0.9f;
         }
-        return 1f;
+        // the houses close by, before anything is seen
+        for (int i = 0; i < 4; i++) {
+            if (houses.tend(w.eyeX, w.eyeZ, 110f)) { stage = 102; break; }
+            houses.masons.await();
+        }
+        return 0.95f;
     }
 
     private boolean program(int s) {
@@ -262,7 +278,7 @@ final class Render {
         glDeleteFramebuffers(2, new int[]{f, g}, 0);
     }
 
-    private int bLast;
+    private int bLast, iLast;
     private static final int PIECE = 1 << 20;
     private ByteBuffer bPiece;
 
@@ -278,7 +294,7 @@ final class Render {
             m.corners(bPiece, o, n);
             glBufferSubData(GL_ARRAY_BUFFER, o, n, bPiece);
         }
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, one(3));
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iLast = one(3));
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, m.count * 4, null, GL_STATIC_DRAW);
         for (int o = 0; o < m.count; o += PIECE / 4) {
             int n = Math.min(PIECE / 4, m.count - o);
@@ -323,38 +339,167 @@ final class Render {
             v = put(m, null);
         }
 
-        private int[] order;
-        private float[] off;
-
-        /** Draws its cells that are in view and whose middles are from so near to so far off; the nearer first, so that what they hide is not painted. */
+        /** Draws its cells that are in view and whose middles are from so near to so far off: pieces that lie together at one go, and over a small one out of view rather than round it. */
         void show(float from, float to) {
             glBindVertexArray(v);
-            if (order == null) {
-                order = new int[m.first.length];
-                off = new float[m.first.length];
-            }
-            int n = 0;
+            int start = 0, end = -1;
             for (int i = 0; i < m.first.length; i++) {
                 float dx = m.cells[i * 2] - w.eyeX, dz = m.cells[i * 2 + 1] - w.eyeZ, d = (float) Math.sqrt(dx * dx + dz * dz);
-                if (d < from || d >= to || m.cells[i * 2 + 1] > north || !seen(m.boxes, i * 6)) continue;
-                int k = n++;
-                while (k > 0 && off[k - 1] > d) {
-                    off[k] = off[k - 1];
-                    order[k] = order[k - 1];
-                    k--;
+                boolean no = d < from || d >= to || m.cells[i * 2 + 1] > north;
+                if (!no && seen(m.boxes, i * 6)) {
+                    if (end < 0) start = m.first[i];
+                    end = m.first[i] + m.many[i];
+                } else if (end >= 0 && (no || m.first[i] + m.many[i] - end > BRIDGE)) {
+                    run(start, end - start);
+                    end = -1;
                 }
-                off[k] = d;
-                order[k] = i;
             }
-            for (int k = 0; k < n; k++) run(m.first[order[k]], m.many[order[k]]);
-        }
-
-        private void run(int start, int n) {
-            glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, start * 4);
-            sent += n / 3;
+            if (end >= 0) run(start, end - start);
         }
 
         void all() { draw(v, m.count); }
+    }
+
+    // so many corners may be drawn for nothing, to save a call
+    private static final int BRIDGE = 2400;
+
+    /** Out of the buffers bound now, so many corners from there on. */
+    private void run(int start, int n) {
+        glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, start * 4);
+        sent += n / 3;
+        calls++;
+    }
+
+    /**
+     * The houses: whole ones round about, each put up when one comes near and let go when one has
+     * left; all the others as a few plain faces, many at one go.
+     */
+    private final class Houses {
+        // drawn whole up to; put up from; let go from
+        private static final float WHOLE = 125f, REACH = 150f, LEFT = 205f;
+        private final Lot[] lots = Town.lots;
+        private final int[] v = new int[lots.length], b = new int[lots.length], x = new int[lots.length];
+        private final int[][] many = new int[lots.length][3];
+        private final float[] off = new float[lots.length];
+        private final Masons masons = new Masons();
+        private final int vWalls = put(place.walls, null), vOver = put(place.over, null), vCast = put(place.cast, null);
+        // put up since the shadows were last cast
+        private final int[] fresh = new int[lots.length];
+        private int freshMany;
+        private float since;
+        private final Mesh[] got = new Mesh[1];
+        private final int[] parts = new int[3];
+
+        /** Once a frame: lets go of what is far behind, takes what is ready, orders the nearest that is missing. True: there is nothing more to wait for within so far. */
+        boolean tend(float ex, float ez, float within) {
+            for (int i = 0; i < lots.length; i++) {
+                // how far to its nearest wall, or so
+                float dx = lots[i].mx - ex, dz = lots[i].mz - ez;
+                off[i] = (float) Math.sqrt(dx * dx + dz * dz) - 9f;
+                if (v[i] != 0 && off[i] > LEFT) drop(i);
+            }
+            Lot a = masons.fetch(got, parts);
+            if (a != null) {
+                int i = 0;
+                while (i < lots.length && lots[i] != a) i++;
+                if (i < lots.length && v[i] == 0 && off[i] < LEFT) {
+                    v[i] = put(got[0], null);
+                    b[i] = bLast;
+                    x[i] = iLast;
+                    System.arraycopy(parts, 0, many[i], 0, 3);
+                    fresh[freshMany++] = i;
+                }
+                got[0] = null;
+            }
+            if (!masons.free()) return false;
+            int next = -1;
+            for (int i = 0; i < lots.length; i++) if (v[i] == 0 && lots[i].kind != Lot.FAR && off[i] < REACH && (next < 0 || off[i] < off[next])) next = i;
+            if (next >= 0) masons.build(lots[next]);
+            return next < 0 || off[next] >= within;
+        }
+
+        /** Until all in reach stand. */
+        void finish(float ex, float ez) {
+            while (!tend(ex, ez, REACH)) masons.await();
+        }
+
+        private void drop(int i) {
+            glDeleteVertexArrays(1, new int[]{v[i]}, 0);
+            glDeleteBuffers(2, new int[]{b[i], x[i]}, 0);
+            v[i] = 0;
+            for (int k = 0; k < freshMany; k++) if (fresh[k] == i) fresh[k--] = fresh[--freshMany];
+        }
+
+        void show(boolean mirror) {
+            for (int i = 0; i < lots.length; i++) {
+                if (mirror || !whole(i) || !seen(lots[i].box, 0)) continue;
+                int[] n = many[i];
+                glBindVertexArray(v[i]);
+                if (off[i] < TOWN_NEAR) run(n[0], n[1] + n[2]); else run(0, n[0] + n[1]);
+            }
+            glBindVertexArray(vWalls);
+            plain(mirror, false);
+            // what lies on the walls, a hair nearer than they
+            glEnable(GL_POLYGON_OFFSET_FILL);
+            glPolygonOffset(-1f, -4f);
+            glBindVertexArray(vOver);
+            plain(mirror, true);
+            glDisable(GL_POLYGON_OFFSET_FILL);
+        }
+
+        private boolean whole(int i) { return v[i] != 0 && off[i] < WHOLE; }
+
+        private void plain(boolean mirror, boolean over) {
+            int start = 0, end = -1;
+            for (int i = 0; i < lots.length; i++) {
+                Lot a = lots[i];
+                int first = over ? a.over : a.walls, n = over ? a.overMany : a.wallsMany;
+                // over a wide street or yard's breadth away in the water nothing of it is seen
+                boolean no = mirror ? a.z > 46f : whole(i);
+                if (!no && seen(a.box, 0)) {
+                    if (end < 0) start = first;
+                    end = first + n;
+                } else if (end >= 0 && (no || first + n - end > BRIDGE)) {
+                    run(start, end - start);
+                    end = -1;
+                }
+            }
+            if (end >= 0) run(start, end - start);
+        }
+
+        /** Into the shadows, all there is: a body for each, and what stands whole as it is. */
+        void cast() {
+            draw(vCast, place.cast.count);
+            for (int i = 0; i < lots.length; i++) if (v[i] != 0) draw(v[i], many[i][0] + many[i][1] + many[i][2]);
+            freshMany = 0;
+        }
+
+        /** Whether some were put up and throw only their bodies' shadows yet; a few are waited for, to do them together. */
+        boolean fresh(float dt) {
+            if (freshMany == 0) return false;
+            since += dt;
+            return patient || since > 0.7f;
+        }
+
+        void castFresh() {
+            for (int k = 0; k < freshMany; k++) draw(v[fresh[k]], many[fresh[k]][0] + many[fresh[k]][1] + many[fresh[k]][2]);
+            freshMany = 0;
+            since = 0f;
+        }
+    }
+
+    /** What was put up since the last time, into the standing shadows. */
+    private void shadowsOfFresh() {
+        glBindFramebuffer(GL_FRAMEBUFFER, fShadow);
+        glViewport(0, 0, SHADOW, SHADOW);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(true);
+        glDepthFunc(GL_LEQUAL);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(1.6f, 3f);
+        pDepth.use().matrix("uVP", shadowMat).matrix("uPut", ONE);
+        houses.castFresh();
+        glDisable(GL_POLYGON_OFFSET_FILL);
     }
 
     /** A thing that grows in many places. */
@@ -430,6 +575,7 @@ final class Render {
         town = new Part(place.town);
         townNear = new Part(place.townNear);
         townFar = new Part(place.townFar);
+        houses = new Houses();
         rocks = new Part(place.rocks);
         rocksFar = new Part(place.rocksFar);
         land = new Part(place.land);
@@ -465,6 +611,7 @@ final class Render {
         tuft = new Kind(place.tuft, place.tufts);
         tree = new Kind(place.tree, place.trees);
         treeFar = new Kind(place.treeFar, place.trees);
+        treeLast = new Kind(place.treeLast, place.trees);
         for (int k = 0; k < 3; k++) {
             palm[k] = new Kind(place.palm[k], place.palms[k]);
             palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
@@ -598,15 +745,29 @@ final class Render {
         span += dt;
         spanned++;
         tried += dt;
+        if (stubborn > 0f) stubborn -= dt;
         if (span < 1f) return;
         float each = span / spanned;
         span = 0f;
         spanned = 0;
+        if (stepped > 0) {
+            // a smaller picture that takes as long is only a worse one: it is not the dots that cost
+            int back = stepped;
+            stepped = 0;
+            if (each > before * 0.95f && each > 0.0186f) {
+                stubborn = 40f;
+                step(-back);
+                return;
+            }
+        }
         if (each > 0.0186f) {
             calm = 0f;
-            if (down < SIZES.length - 1) {
+            if (down < SIZES.length - 1 && stubborn <= 0f) {
                 if (tried < 6f) patience = Math.min(90f, patience * 2f);
+                int was = down;
                 step(each > 0.026f ? 2 : 1);
+                before = each;
+                stepped = down - was;
             }
         } else if (each < 0.0174f) {
             calm += 1f;
@@ -628,6 +789,8 @@ final class Render {
         quality = q;
         down = 0;
         patience = 5f;
+        stubborn = 0f;
+        stepped = 0;
         settle = 1f;
         dirty = true;
     }
@@ -683,6 +846,7 @@ final class Render {
         pDepth.use().matrix("uVP", shadowMat).matrix("uPut", ONE);
         town.all();
         townNear.all();
+        houses.cast();
         rocks.all();
         land.all();
         pDepths.use().matrix("uVP", shadowMat);
@@ -814,12 +978,14 @@ final class Render {
         sent += n / 3;
         glBindVertexArray(v);
         glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, 0);
+        calls++;
     }
 
     private void draw(int v, int n, int many) {
         sent += n / 3 * many;
         glBindVertexArray(v);
         glDrawElementsInstanced(GL_TRIANGLES, n, GL_UNSIGNED_INT, 0, many);
+        calls++;
     }
 
     private Program scene(Program p, float[] eyeVP, float clip) {
@@ -844,7 +1010,7 @@ final class Render {
     }
 
     // from how far off the plain kinds of things do
-    private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, TREE_NEAR = 26f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
+    private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, TREE_NEAR = 26f, TREE_LAST = 90f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
 
     private void still(float[] eyeVP, float clip) {
         boolean mirror = clip == 1f;
@@ -853,6 +1019,7 @@ final class Render {
         // the houses first: they hide most of the hills behind them
         if ((without & Trial.TOWN) == 0) {
             scene(pSolid, eyeVP, clip);
+            houses.show(mirror);
             // in the water, only what stands by it
             north = mirror ? 46f : ALL;
             town.show(0f, ALL);
@@ -877,7 +1044,8 @@ final class Render {
             }
             if (!mirror) {
                 tree.show(0f, TREE_NEAR, 1.9f, 2f, false);
-                treeFar.show(TREE_NEAR, ALL, 1.9f, 2f, false);
+                treeFar.show(TREE_NEAR, TREE_LAST, 1.9f, 2f, false);
+                treeLast.show(TREE_LAST, ALL, 1.9f, 2f, false);
                 bush.show(0f, BUSH_NEAR, 1.3f, 0.5f, false);
                 bushFar.show(BUSH_NEAR, ALL, 1.3f, 0.5f, false);
                 tuft.show(0f, TUFT_FAR, 0.9f, 0.3f, true);
@@ -919,6 +1087,7 @@ final class Render {
         if (most > 2.6f) {
             glDrawElements(GL_TRIANGLES, in + deep * round, GL_UNSIGNED_INT, 0);
             sent += (in + deep * round) / 3;
+            calls++;
             return;
         }
         glDrawElements(GL_TRIANGLES, in, GL_UNSIGNED_INT, 0);
@@ -929,6 +1098,7 @@ final class Render {
         glDrawElements(GL_TRIANGLES, one * deep, GL_UNSIGNED_INT, (in + from * deep) * 4);
         if (n > one) glDrawElements(GL_TRIANGLES, (n - one) * deep, GL_UNSIGNED_INT, in * 4);
         sent += (in + n * deep) / 3;
+        calls += n > one ? 3 : 2;
     }
 
     private void eye() {
@@ -1031,8 +1201,10 @@ final class Render {
         if (dirty) resize();
         if (mood != w.mood) weather();
         eye();
+        if (patient) houses.finish(w.eyeX, w.eyeZ); else houses.tend(w.eyeX, w.eyeZ, 0f);
+        if (houses.fresh(dt)) shadowsOfFresh();
         float[] m = MOODS[mood];
-        sent = 0;
+        sent = calls = 0;
         glDisable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);

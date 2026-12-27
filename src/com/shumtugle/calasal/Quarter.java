@@ -9,16 +9,6 @@ import java.util.Random;
  * house at the end of the way, and the rest of the town farther off, which is only to be looked at.
  */
 final class Quarter {
-    private static final int STREET = 0, YARD = 1;
-
-    /** One house: where its first corner is, its turn, its size; its floor and the lowest of the ground by it. */
-    private static final class Lot {
-        float x, z, yaw, wide, deep, floor, low;
-        int storeys, kind, seed;
-        boolean left, right, climbLeft, climbRight;
-        float shops;
-    }
-
     private final Town t;
     private final Random r = new Random(1207);
     private final ArrayList<Lot> lots = new ArrayList<Lot>();
@@ -32,7 +22,7 @@ final class Quarter {
 
     Quarter(Town t) { this.t = t; }
 
-    void build() {
+    void build(ArrayList<Lot> all) {
         TREES.clear();
         vets();
         along(Ways.AVENUE, 1f, 46f, 3, 5, 0.8f);
@@ -46,8 +36,6 @@ final class Quarter {
         along(Ways.LANE, -1f, 8f, 2, 3, 0f);
         yards();
         ground();
-        for (int i = 0; i < lots.size(); i++) raise(lots.get(i));
-        clinic();
         lamps();
         lines();
         washing();
@@ -57,13 +45,15 @@ final class Quarter {
         closed(Ways.THIRD, Ways.EAST + 3f, true);
         closed(Ways.THIRD, Ways.WEST - 3f, true);
         beyond();
+        for (int i = 0; i < lots.size(); i++) if (lots.get(i).kind != Lot.KEPT) all.add(lots.get(i).boxed());
+        all.addAll(crowd);
     }
 
     // ---- where the houses go ----
 
-    private static float wx(Lot a, float x, float z) { return a.x + x * M4.cos(a.yaw) - z * M4.sin(a.yaw); }
+    private static float wx(Lot a, float x, float z) { return a.wx(x, z); }
 
-    private static float wz(Lot a, float x, float z) { return a.z + x * M4.sin(a.yaw) + z * M4.cos(a.yaw); }
+    private static float wz(Lot a, float x, float z) { return a.wz(x, z); }
 
     /** Whether two of them, one let out by so much, touch. */
     private static boolean meet(Lot a, Lot b, float by) {
@@ -154,7 +144,7 @@ final class Quarter {
                     if (!fits(h, last, -0.12f, -0.45f)) continue;
                     if (last != null && meet(h, last, -1.6f)) continue;
                     h.storeys = least + r.nextInt(most - least + 1);
-                    h.kind = STREET;
+                    h.kind = Lot.STREET;
                     h.shops = shops;
                     h.seed = lots.size();
                     a = h;
@@ -189,7 +179,7 @@ final class Quarter {
             Ways.at(a.z < 118f ? Ways.SECOND : Ways.THIRD, 20f + (a.x + 150f) * 0.9f < 0f ? 0f : Math.min(170f, 20f + (a.x + 150f) * 0.9f), p);
             a.yaw = (float) Math.atan2(p[3], -p[2]) + (r.nextInt(3) == 0 ? 1.5708f : 0f) + (r.nextInt(2) == 0 ? 3.1416f : 0f) + 0.3f * (r.nextFloat() - 0.5f) + 1.5708f;
             if (!fits(a, null, 2.2f + 2.5f * r.nextFloat(), 1.5f)) continue;
-            a.kind = YARD;
+            a.kind = Lot.YARD;
             a.storeys = 2 + r.nextInt(2);
             a.seed = lots.size();
             stand(a);
@@ -228,35 +218,6 @@ final class Quarter {
         float y = Ways.hill(x, z);
         TREES.add(new float[]{x, y, z, size});
         Solid.post(x, z, 0.16f * size, y - 1f, y + 1.9f * size);
-    }
-
-    // ---- the houses ----
-
-    private void raise(Lot a) {
-        if (a.kind < 0) return;
-        t.frame(a.yaw, a.x, a.floor, a.z);
-        t.deep = a.deep;
-        t.drop = Math.max(0.05f, a.floor - a.low);
-        t.rnd = new Random(a.seed * 77L + 5);
-        int wall = Town.WALLS[(a.seed * 7 + t.rnd.nextInt(3)) % Town.WALLS.length];
-        if (a.kind == STREET) {
-            t.leftBare = a.left;
-            t.rightBare = a.right;
-            t.shops = a.shops;
-            t.doorBay = t.rnd.nextInt((int) ((a.wide - 0.3f) / Town.BAY));
-            t.house(0f, a.wide, a.storeys, wall, a.seed);
-            if (a.climbLeft && a.left) t.ladder(0f, 1f, t.lastTop);
-            if (a.climbRight && a.right) t.ladder(a.wide, -1f, t.lastTop);
-        } else plain(a, wall);
-        t.drop = 0f;
-        t.deep = Town.DEEP;
-        t.straight();
-    }
-
-    /** A yard's house: flush windows on all its sides, a roof. */
-    private void plain(Lot a, int wall) {
-        int shutter = Town.SHUTTERS[t.rnd.nextInt(Town.SHUTTERS.length)];
-        t.plainHouse(a.wide, a.storeys, wall, shutter, a.seed);
     }
 
     // ---- the ground ----
@@ -578,7 +539,7 @@ final class Quarter {
                     if (keep > Ways.EAST - 6f - w && keep < Ways.WEST + 4f && z < Ways.NORTH + 4f || !fits(a, null, 0.6f, 0.6f)) continue;
                 }
                 if (Land.inHead(at, z) > -14f || at > 100f && z < 70f || h.nextFloat() > 1.25f - Math.max(0f, z - 150f) / 260f) continue;
-                far(keep, z, yaw, w, 9f + 3.3f * h.nextInt(3), Town.WALLS[h.nextInt(Town.WALLS.length)], h);
+                far(keep, z, yaw, w, 9f + 3.3f * h.nextInt(3), h.nextInt(Town.WALLS.length), h);
             }
         }
         // a clock tower and a dome over them
@@ -595,23 +556,22 @@ final class Quarter {
         m.lathe(78f, 168f, new float[]{9f, y + 16.2f, 8.6f, y + 19f, 7.4f, y + 21.6f, 5.4f, y + 23.8f, 2.8f, y + 25.2f, 0.7f, y + 25.8f, 0.6f, y + 28f, 0.02f, y + 28.4f}, 32);
     }
 
+    private final ArrayList<Lot> crowd = new ArrayList<Lot>();
+
     private void far(float x, float z, float yaw, float w, float high, int wall, Random h) {
-        float y = Place.country(x + w * 0.5f, z);
-        t.frame(yaw, x, y, z);
-        Mesh m = t.m;
-        float f = Land.FRONT, b = Land.WALK - 4f, e = Land.WALK + high, d = 10f;
-        t.plaster(wall);
-        t.front(0f, b, w, e, f);
-        m.quad(0f, b, f, 0f, b, f + d, 0f, e, f + d, 0f, e, f);
-        m.quad(w, b, f + d, w, b, f, w, e, f, w, e, f + d);
-        m.quad(0f, b, f + d, w, b, f + d, w, e, f + d, 0f, e, f + d);
-        for (float q = 1f; q < w - 1.4f; q += 2.7f) for (float u = Land.WALK + 1f; u < e - 1.9f; u += 3.3f) {
-            t.glass(q, u, q + 0.95f, u + 1.8f, f - 0.02f);
-        }
-        m.of(Mesh.TILES, h.nextInt(2) == 0 ? 0xCF6A46 : 0xC05C3C, 0.85f, Mesh.DULL);
-        m.quad(w + 0.3f, e, f - 0.5f, -0.3f, e, f - 0.5f, -0.3f, e + 2.2f, f + d * 0.5f, w + 0.3f, e + 2.2f, f + d * 0.5f);
-        m.quad(-0.3f, e, f + d + 0.5f, w + 0.3f, e, f + d + 0.5f, w + 0.3f, e + 2.2f, f + d * 0.5f, -0.3f, e + 2.2f, f + d * 0.5f);
-        t.straight();
+        Lot a = new Lot();
+        a.kind = Lot.FAR;
+        a.x = x;
+        a.z = z;
+        a.yaw = yaw;
+        a.wide = w;
+        a.deep = 10f;
+        a.floor = Place.country(x + w * 0.5f, z);
+        a.high = high;
+        a.wall = wall;
+        a.tiles = h.nextInt(2);
+        a.seed = 1000 + crowd.size();
+        crowd.add(a.boxed());
     }
 
     // ---- the vets' ----
@@ -631,7 +591,7 @@ final class Quarter {
         float fx = p[3], fz = -p[2];
         if (fz > 0f) { fx = -fx; fz = -fz; }
         house = new Lot();
-        house.kind = -1;
+        house.kind = Lot.VETS;
         house.yaw = (float) Math.atan2(fx, -fz);
         house.wide = 5 * Town.BAY + 0.8f;
         house.deep = 11f;
@@ -661,14 +621,4 @@ final class Quarter {
         o[1] = vetsZ - M4.cos(vetsYaw) * out + M4.sin(vetsYaw) * aside;
     }
 
-    private void clinic() {
-        t.frame(house.yaw, house.x, house.floor, house.z);
-        t.deep = house.deep;
-        t.drop = Math.max(0.05f, house.floor - house.low);
-        t.rnd = new Random(12);
-        t.vets(house.wide);
-        t.drop = 0f;
-        t.deep = Town.DEEP;
-        t.straight();
-    }
 }

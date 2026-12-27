@@ -11,6 +11,8 @@ brought ashore and up to the vets' white house.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
+- The ground, and what is solid of every house, is there from the start; a house is put up whole as one
+  comes near, away from the drawing, and until then stands as a few plain faces, each window where it will be.
 - One finger does it. On foot: held, a run; moved aside, a turn by just as much; let go, a stop;
   flicked up, or a second finger's tap, a jump, and again in the air for higher, and again to beat
   the arms; flicked down, a slide. Ladders are taken by running at
@@ -24,7 +26,7 @@ brought ashore and up to the vets' white house.
   back does the same.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
 - The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
-  large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late.
+  large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and goes back if that did not help.
 - The words are in `assets/lang`, a file a language, chosen by the phone's list of languages, or on the slate.
 
 ## Building
