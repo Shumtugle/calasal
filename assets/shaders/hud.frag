@@ -83,6 +83,21 @@ void main() {
             d = min(d, min(seg(p, vec2(-0.12, -0.02), vec2(0.12, -0.02)) - 0.05, max(abs(length(p - vec2(0.0, -0.30)) - 0.15) - 0.05, -1.0)));
         }
         a = smoothstep(e, 0.0, d) * (uValue == 2 ? 0.3 : 1.0);
+    } else if (uWhat == 9) {
+        // a compass: marks round it, the needle's red half to the north
+        float c = cos(uTurn), s = sin(uTurn);
+        vec2 q = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+        float round = atan(q.x, q.y) / 0.7853982, off = abs(round - floor(round + 0.5)) * 0.7853982 * r;
+        float big = step(0.5, fract(floor(round + 0.5) * 0.5)) < 0.5 ? 1.0 : 0.0;
+        a = smoothstep(e, 0.0, max(off - 0.028, abs(r - 0.76) - mix(0.035, 0.085, big)));
+        float d = (abs(q.x) / 0.17 + abs(q.y) / 0.60 - 1.0) * 0.16, needle = smoothstep(e, 0.0, d);
+        float hub = smoothstep(e, 0.0, r - 0.055);
+        vec3 col = q.y > 0.0 ? vec3(0.96, 0.30, 0.22) : vec3(0.95, 0.93, 0.88);
+        col *= q.x > 0.0 ? 0.80 : 1.0;
+        vec3 whole = mix(vec3(max(a * 0.85, rim)), col, needle);
+        whole = mix(whole, vec3(0.12), hub);
+        o = vec4(mix(vec3(0.0), whole, max(max(a, rim), needle)), max(glass, max(max(a * 0.85, rim * 0.6), needle)));
+        return;
     } else if (uWhat == 8) {
         // two bars: all stands still
         a = smoothstep(e, 0.0, max(abs(abs(p.x) - 0.17) - 0.075, abs(p.y) - 0.33));

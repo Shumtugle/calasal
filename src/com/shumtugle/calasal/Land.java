@@ -4,6 +4,7 @@ package com.shumtugle.calasal;
  * The lie of the land: a shore road with a row of houses behind it, a promenade with a stone
  * parapet, a slipway down through it onto the beach, the beach shelving into the sea, and a
  * headland at its end with a lighthouse on top. Meters; the sea's level is 0; the sea is toward -z.
+ * The sea is to the south: north is +z, west +x.
  */
 final class Land {
     // across the shore, from the road's middle: its half, where the houses' fronts are, the parapet
@@ -11,15 +12,18 @@ final class Land {
     // the slipway through the parapet: its half, where it starts down and where it ends under water
     static final float SLIP = 4f, SLIP_TOP = -12f, SLIP_END = -66f;
     // the row of houses along the road
-    static final float TOWN_WEST = -236f, TOWN_EAST = 112f;
+    static final float TOWN_EAST = -236f, TOWN_WEST = 112f;
     // the headland: its middle, its mean radius, its top
     static final float HEAD_X = 236f, HEAD_Z = -62f, HEAD_R = 92f, HEAD_TOP = 36f;
     // two stacks of rock out at sea: x, z, radius, height
     static final float[][] STACKS = {{96f, -206f, 11f, 21f}, {62f, -238f, 6.5f, 11f}, {-190f, -215f, 8f, 12f}};
     // the pier: where it stands along the shore, its half, its deck, its end
     static final float PIER_X = -74f, PIER_HALF = 2.2f, PIER_Y = 3.4f, PIER_END = -128f;
+    // the landing on the pier's side: wide steps straight down from a gap in its rail, then a low deck, and the machine afloat by it
+    static final float LAND_IN = PIER_X + PIER_HALF, LAND_FOOT = LAND_IN + 4.8f, LAND_OUT = LAND_FOOT + 5.4f, LAND_Y = 1.5f, LAND_GATE = -84.4f, LAND_SIDE = -89.6f, LAND_END = -93.2f;
+    static final float MOOR_X = LAND_OUT + 1.5f, MOOR_Z = -88f;
     // how far one may go
-    static final float WEST = -228f, EAST = 300f, STREET_END = 128f, YARD = 40f, SOUTH = -305f, NORTH = 12f;
+    static final float EAST = -228f, WEST = 300f, STREET_END = 128f, YARD = 40f, SOUTH = -305f, NORTH = 12f;
     // the lighthouse's foot
     static final float LIGHT_X = 178f, LIGHT_Z = -92f;
 

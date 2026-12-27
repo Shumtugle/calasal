@@ -58,9 +58,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        world.stand(20f, -9f, 0.7f, 14f, -13.5f, -0.9f);
+        world.stand(-52f, -9.5f, -0.62f);
         render.quality = kept.getInt("quality", 2);
         render.sound = kept.getBoolean("sound", true);
+        render.placed = kept.getBoolean("placed", false);
         int m = kept.getInt("mood", World.EVENING);
         world.mood(m < 0 || m >= World.MOODS ? World.EVENING : m);
         told = kept.getBoolean("told", false);
@@ -239,6 +240,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         }
         if (b == 0) { world.release(); world.room.enter(); }
         else if (b == 1) world.onFoot(!world.foot);
+        else if (b == 4) render.placed = !render.placed;
         else world.tale.button();
         keep();
     }
@@ -265,6 +267,6 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     private void keep() {
         last = 0;
-        kept.edit().putInt("mood", world.mood).putInt("quality", render.quality).putBoolean("sound", render.sound).putString("tongue", tongue).putLong("likes", world.hearts.total()).putBoolean("done", world.tale.liked).apply();
+        kept.edit().putInt("mood", world.mood).putInt("quality", render.quality).putBoolean("sound", render.sound).putBoolean("placed", render.placed).putString("tongue", tongue).putLong("likes", world.hearts.total()).putBoolean("done", world.tale.liked).apply();
     }
 }

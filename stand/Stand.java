@@ -99,6 +99,13 @@ public final class Stand {
                 // what a finger at that place on the screen would find
                 float x = Float.parseFloat(c[1]), y = Float.parseFloat(c[2]);
                 System.out.println("at " + c[1] + " " + c[2] + ": row " + r.row(x, y) + ", button " + r.button(x, y) + ", sign " + r.sign(x, y));
+            } else if (c[0].equals("numbers")) {
+                r.placed = !r.placed;
+            } else if (c[0].equals("moor")) {
+                // on the landing, the machine by it; moor 1, on the machine
+                world.landing();
+                world.update(dt);
+                if (c.length > 1) world.onFoot(false);
             } else if (c[0].equals("like")) {
                 world.hearts.add(Integer.parseInt(c[1]), Integer.parseInt(c[2]));
             } else if (c[0].equals("again")) {

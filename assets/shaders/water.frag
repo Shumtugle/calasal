@@ -12,7 +12,15 @@ uniform vec3 uDeepCol;
 uniform vec4 uFall;                      // where the falling water strikes: x, z, how wide, spare
 out vec4 o;
 
+uniform highp vec4 uHull;                // the machine: where it floats, its yaw's sine and cosine; a sine of 9, none
+uniform highp vec2 uHullLie;             // how high its sides are there; its nose's lean
 void main() {
+    if (uHull.z < 2.0) {
+        highp vec2 q = vPos.xz - uHull.xy;
+        q = vec2(q.x * uHull.w + q.y * uHull.z, -q.x * uHull.z + q.y * uHull.w);
+        float along = (1.25 - q.y) / 3.05, nose = pow(max((along - 0.35) / 0.65, 0.0), 2.3);
+        if (along > 0.0 && along < 1.0 && vPos.y > uHullLie.x - q.y * uHullLie.y && abs(q.x) < 0.57 * sqrt(max(0.0, 1.0 - nose * nose))) discard;
+    }
     highp vec2 q = vPos.xz;
     vec2 b = bed(q);
     float depth = vPos.y - b.r;

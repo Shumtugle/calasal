@@ -1,12 +1,12 @@
 package com.shumtugle.calasal;
 
 /**
- * The ride: one machine that drives on land and floats, a finger that drives it, the eye on its
- * saddle, the weather. A finger on the glass is the gas; moved aside, it steers; pulled down, it
+ * The world as it goes: the brum on foot, the machine that is for the water only and waits by the
+ * landing, a finger that drives either, the eye, the weather. A finger on the glass is the gas; moved aside, it steers; pulled down, it
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.2";
+    static final String VERSION = "0.4";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
@@ -16,7 +16,7 @@ final class World {
     float time;
     int mood = EVENING;
     // the machine: where it is, how it lies, how it moves
-    float x = 0f, y, z = -4f, yaw = 0f, pitch, roll;
+    float x = Land.MOOR_X, y, z = Land.MOOR_Z, yaw = 0f, pitch, roll;
     float vx, vy, vz, turn, pitchV, rollV;
     float steer, gas;
     /** How far it is in the water (0 to 1), how hard it struck it just now, how wet the glass is. */
@@ -58,8 +58,8 @@ final class World {
     World() {
         java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
         for (float q = -210f; q < 300f; q += 30f) l.add(new float[]{q, LINE_Z - 6f * M4.sin(q / 40f)});
-        for (int k = 0; k < 5; k++) l.add(new float[]{-16f, -78f - k * 26f});
-        for (int k = 0; k < 5; k++) l.add(new float[]{16f, -78f - k * 26f});
+        for (int k = 0; k < 5; k++) l.add(new float[]{-62f, -112f - k * 26f});
+        for (int k = 0; k < 5; k++) l.add(new float[]{-38f, -112f - k * 26f});
         buoys = new float[l.size() * 8];
         for (int i = 0; i < l.size(); i++) {
             buoys[i * 8] = l.get(i)[0];
@@ -67,11 +67,8 @@ final class World {
             buoys[i * 8 + 4] = 1f;
         }
         mood(EVENING);
-        y = Land.drive(x, z);
-        leftX = 14f;
-        leftY = y;
-        leftZ = -13.5f;
-        leftYaw = -0.9f;
+        y = 0f;
+        moor();
         headY = 0f;
         look(0f);
     }
@@ -168,7 +165,13 @@ final class World {
         now += dt;
         int n = dt > 0.018f ? 3 : 2;
         for (int i = 0; i < n; i++) if (foot) feet.step(dt / n); else step(dt / n);
-        if (foot) rest(dt);
+        if (foot) {
+            rest(dt);
+            // left somewhere, and the brum ashore and away from it: it is back where it belongs
+            float dx = leftX - x, dz = leftZ - z;
+            alone = feet.state != Foot.SWIM && dx * dx + dz * dz > 45f * 45f ? alone + dt : 0f;
+            if (alone > 4f) moor();
+        } else aground = Math.max(0f, aground - dt);
         for (int o = 0; o < buoys.length; o += 8) {
             float bx = buoys[o], bz = buoys[o + 2];
             if (Math.abs(bx - x) + Math.abs(bz - z) > 150f && (o / 8 + turnOf) % 4 != 0) continue;
@@ -208,20 +211,41 @@ final class World {
         eyeRoll = 0f;
     }
 
-    /** The brum set down on foot, the machine somewhere near. */
-    void stand(float px, float pz, float turned, float mx, float mz, float mturned) {
+    private float alone;
+    /** Run up into the shallows just now: for so long yet it is told. */
+    float aground;
+
+    /** The machine by the landing, made fast. */
+    void moor() {
+        leftX = Land.MOOR_X;
+        leftZ = Land.MOOR_Z;
+        leftY = -0.36f;
+        leftYaw = leftPitch = leftRoll = 0f;
+        alone = 0f;
+    }
+
+    /** The brum on the landing, on foot, the machine by it. */
+    void landing() {
         foot = true;
-        leftX = mx;
-        leftZ = mz;
-        leftY = Solid.floor(mx, mz, Land.WALK + 0.2f);
-        leftYaw = mturned;
-        leftPitch = leftRoll = 0f;
+        moor();
+        x = Land.LAND_OUT - 2.2f;
+        z = Land.MOOR_Z;
+        y = Land.LAND_Y;
+        yaw = -1.57f;
+        speed = vx = vy = vz = 0f;
+        feet.place();
+        eye.cut();
+    }
+
+    /** The brum set down on foot, the machine where it waits. */
+    void stand(float px, float pz, float turned) {
+        foot = true;
+        moor();
         put(px, pz, turned);
         look(0f);
     }
 
-
-    /** Down from the machine, which stays where it is; or up on it again, where the brum stands (not from a roof). */
+    /** Down from the machine, onto the landing if that is by, else into the water; or up on it, from close by. */
     void onFoot(boolean f) {
         if (!tale.free()) return;
         if (foot == f || !f && !mayRide()) return;
@@ -232,42 +256,51 @@ final class World {
             leftYaw = yaw;
             leftPitch = leftRoll = 0f;
             foot = true;
-            // down beside it, on the side where there is room
-            for (int k = 0; k < 4; k++) {
-                float a = yaw + (k == 0 ? 1.5708f : k == 1 ? -1.5708f : k == 2 ? (float) Math.PI : 0f), d = k < 2 ? 1.7f : 2.4f;
-                float nx = leftX + M4.sin(a) * d, nz = leftZ - M4.cos(a) * d;
-                if (Solid.open(leftX, y + 1.6f, leftZ, nx, y + 1.6f, nz, 0.6f) < 1f && k < 3) continue;
-                x = nx;
-                z = nz;
-                break;
+            float qx = Math.max(Land.LAND_FOOT + 0.8f, Math.min(Land.LAND_OUT - 1f, x)), qz = Math.max(Land.LAND_END + 1f, Math.min(Land.LAND_GATE - 1f, z));
+            if (Math.abs(qx - x) < 4.5f && Math.abs(qz - z) < 4.5f) {
+                x = qx;
+                z = qz;
+                y = Land.LAND_Y;
+            } else {
+                // down beside it, on the side where it is shallower and there is room
+                float side = Land.ground(x + M4.cos(yaw) * 3f, z + M4.sin(yaw) * 3f) >= Land.ground(x - M4.cos(yaw) * 3f, z - M4.sin(yaw) * 3f) ? 1f : -1f;
+                for (int k = 0; k < 4; k++) {
+                    float a = yaw + (k == 0 ? 1.5708f * side : k == 1 ? -1.5708f * side : k == 2 ? (float) Math.PI : 0f), d = k < 2 ? 1.7f : 2.4f;
+                    float nx = leftX + M4.sin(a) * d, nz = leftZ - M4.cos(a) * d;
+                    if (Solid.open(leftX, y + 1.6f, leftZ, nx, y + 1.6f, nz, 0.6f) < 1f && k < 3) continue;
+                    x = nx;
+                    z = nz;
+                    break;
+                }
             }
             speed = vx = vy = vz = 0f;
             feet.place();
             eye.cut();
         } else {
             foot = false;
-            // near it: to where it stands; else it is here
-            float dx = leftX - x, dz = leftZ - z;
-            if (dx * dx + dz * dz < 36f && Math.abs(leftY - y) < 2f) put(leftX, leftZ, leftYaw); else put(x, z, yaw);
+            float at = leftY;
+            put(leftX, leftZ, leftYaw);
+            y = at;
         }
         look(1f);
     }
 
-    /** Whether there is ground or water here for the machine. */
+    /** Whether the machine is close enough to get on. */
     boolean mayRide() {
-        return !foot || (feet.state == Foot.GROUND || feet.state == Foot.SWIM) && y < Land.WALK + 1.2f;
+        float dx = leftX - x, dz = leftZ - z;
+        return !foot || (feet.state == Foot.GROUND || feet.state == Foot.SWIM) && dx * dx + dz * dz < 5.5f * 5.5f && Math.abs(leftY - y) < 2.6f;
     }
 
     /** The machine left standing: down onto what is under it, or riding the waves. */
     private void rest(float dt) {
-        float g = Solid.floor(leftX, leftZ, leftY + 0.6f), sea = water(leftX, leftZ) - 0.36f;
+        float g = Land.ground(leftX, leftZ), sea = water(leftX, leftZ) - 0.32f;
         boolean swims = sea > g;
         leftY += ((swims ? sea : g) - leftY) * Math.min(1f, dt * 6f);
         float fx = M4.sin(leftYaw), fz = -M4.cos(leftYaw), wp = 0f, wr = 0f;
         for (int k = 0; k < 2; k++) {
             float a = k == 0 ? fx : -fz, b = k == 0 ? fz : fx, l = k == 0 ? 0.9f : 0.5f, p, q;
             if (swims) { p = water(leftX + a * l, leftZ + b * l); q = water(leftX - a * l, leftZ - b * l); }
-            else { p = Solid.floor(leftX + a * l, leftZ + b * l, leftY + 0.6f); q = Solid.floor(leftX - a * l, leftZ - b * l, leftY + 0.6f); }
+            else { p = Land.ground(leftX + a * l, leftZ + b * l); q = Land.ground(leftX - a * l, leftZ - b * l); }
             if (k == 0) wp = (float) Math.atan2(p - q, 2f * l); else wr = (float) Math.atan2(p - q, 2f * l);
         }
         leftPitch += (wp - leftPitch) * Math.min(1f, dt * 5f);
@@ -305,7 +338,7 @@ final class World {
 
         // what holds it up at its four corners
         float sum = 0f, wet = 0f, front = 0f, back = 0f, left = 0f, right = 0f;
-        float plane = Math.min(1f, Math.abs(speed) / 14f), draft = 0.36f - 0.17f * plane;
+        float plane = Math.min(1f, Math.abs(speed) / 14f), draft = 0.32f - 0.15f * plane;
         for (int k = 0; k < 4; k++) {
             float a = k < 2 ? 0.95f : -0.85f, b = (k & 1) == 0 ? -0.5f : 0.5f;
             float px = x + fx * a + rx * b, pz = z + fz * a + rz * b;
@@ -316,7 +349,8 @@ final class World {
             else if (slipway) px = Math.max(-Land.SLIP + 0.05f, Math.min(Land.SLIP - 0.05f, px));
             else if (z > Land.PARAPET) pz = Math.max(pz, Math.abs(px) < Land.SLIP ? Land.SLIP_TOP : Land.PARAPET + 0.02f);
             else pz = Math.min(pz, Land.PARAPET - 0.02f);
-            float g = Solid.floor(px, pz, y + 0.75f), h = g;
+            // at sea it is held up by the water alone, never by a deck under a wave
+            float g = z < -36.5f ? Land.ground(px, pz) : Solid.floor(px, pz, y + 0.75f), h = g;
             if (g < 0.6f) {
                 float w = water(px, pz) - draft;
                 if (w > g) {
@@ -378,6 +412,8 @@ final class World {
         if (Math.abs(along) < 0.05f && Math.abs(gas) < 0.05f && afloat < 0.5f) along = 0f;
         slip *= (float) Math.exp(-dt * (flying ? 0.2f : Noise.mix(Noise.mix(9f, 4.2f, sand), 1.9f, afloat)));
         float bite = Math.min(1f, Math.abs(speed) / 5f) * Math.signum(speed == 0f ? 1f : speed);
+        // the jet turns it even when it stands against something
+        if (afloat > 0.5f && gas > 0f && speed > -0.5f) bite = Math.max(bite, 0.35f * gas);
         float rate = steer * bite * Noise.mix(1.9f / (1f + Math.abs(speed) / 13f), 1.25f / (1f + Math.abs(speed) / 60f), afloat);
         turn += (rate - turn) * Math.min(1f, dt * (flying ? 0.5f : Noise.mix(9f, 3.6f, afloat)));
         yaw += turn * dt;
@@ -388,8 +424,8 @@ final class World {
         // past the line of buoys the current sets back
         float push = 10f * dt;
         if (z < LINE_Z - 6f) vz += push * Math.min(1.5f, (LINE_Z - 6f - z) / 7f);
-        if (x < Land.WEST) vx += push * Math.min(1.5f, (Land.WEST - x) / 5f);
-        if (x > Land.EAST) vx -= push * Math.min(1.5f, (x - Land.EAST) / 5f);
+        if (x < Land.EAST) vx += push * Math.min(1.5f, (Land.EAST - x) / 5f);
+        if (x > Land.WEST) vx -= push * Math.min(1.5f, (x - Land.WEST) / 5f);
         x += vx * dt;
         z += vz * dt;
         collide();
@@ -413,11 +449,29 @@ final class World {
     private void collide() {
         body[0] = x;
         body[1] = z;
-        Solid.keepOut(body, 0.85f, y + 0.3f, y + 1.5f);
+        Solid.keepOut(body, 0.85f, z < -36.5f ? Math.min(0.5f, y + 0.3f) : y + 0.3f, y + 1.5f);
+        shallows();
         if (body[4] == 0f) return;
         x = body[0];
         z = body[1];
         push(body[2], body[3], 0f);
+    }
+
+    private static final float KEEL = 0.8f;
+
+    /** For the water only: where the bed comes up under it, it goes no farther. */
+    private void shallows() {
+        if (z > -36.5f) return;
+        for (int k = -1; k <= 1; k++) {
+            float px = x + M4.sin(yaw) * 1.1f * k, pz = z - M4.cos(yaw) * 1.1f * k, over = Land.drive(px, pz) + KEEL;
+            if (over <= 0f) continue;
+            float gx = Land.drive(px + 0.8f, pz) - Land.drive(px - 0.8f, pz), gz = Land.drive(px, pz + 0.8f) - Land.drive(px, pz - 0.8f), l = (float) Math.sqrt(gx * gx + gz * gz) + 1e-4f;
+            // slowed by the sand before it is held by it
+            vx *= 0.94f;
+            vz *= 0.94f;
+            push(-gx / l, -gz / l, Math.min(0.12f, over * 0.5f));
+            aground = 3f;
+        }
     }
 
     private void push(float nx, float nz, float by) {

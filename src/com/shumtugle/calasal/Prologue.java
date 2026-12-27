@@ -3,7 +3,7 @@ package com.shumtugle.calasal;
 /**
  * How it begins. The name; then, filmed: a wind on the beach, a ball, a puppy after it, the ball
  * blown into the waves and the puppy in after it. Then the first message, and the job itself: to
- * the machine, down the slipway, out to the puppy, slowly up to it, and back ashore with it.
+ * the machine by the landing, out to the puppy, slowly up to it, and back ashore with it.
  * All of it may be skipped at any moment. Afterwards the puppy goes where the brum goes.
  */
 final class Prologue {
@@ -43,7 +43,7 @@ final class Prologue {
     void begin() {
         w.mood(World.STORM);
         w.release();
-        w.stand(7.5f, -8.5f, -0.25f, -0.6f, -9.6f, 0.05f);
+        w.stand(-52f, -9.5f, -0.62f);
         carried = ballKept = mounted = false;
         moved = ridden = 0f;
         shook = 9f;
@@ -91,6 +91,7 @@ final class Prologue {
         if (step == OVER) { begin(); return; }
         if (step < GO) { to(GO); dark = 0f; return; }
         carried = false;
+        if (!w.foot || w.feet.state != Foot.GROUND) w.landing();
         beside();
         to(OVER);
     }
@@ -107,21 +108,18 @@ final class Prologue {
     }
 
     String hint() {
+        if (free() && !w.foot && w.aground > 0f) return "hint.aground";
         if (step == GO) {
-            if (w.foot && w.feet.state != Foot.SWIM) return moved < 5f ? "hint.walk" : nearMachine() ? "hint.mount" : "hint.machine";
+            if (w.foot && w.feet.state != Foot.SWIM) return moved < 5f ? "hint.walk" : w.mayRide() ? "hint.mount" : "hint.machine";
             if (w.foot) return null;
             float d = away();
             if (d < 26f && Math.abs(w.speed) > 5.5f) return "hint.slow";
             if (d < 9f) return "hint.near";
-            if (w.afloat < 0.5f) return ridden < 3.5f ? "hint.ride" : "hint.sea";
-            return null;
+            return ridden < 6f ? "hint.ride" : null;
         }
-        return step == BACK ? t < 6f ? "hint.back" : null : null;
-    }
-
-    private boolean nearMachine() {
-        float dx = w.leftX - w.x, dz = w.leftZ - w.z;
-        return dx * dx + dz * dz < 36f;
+        if (step != BACK) return null;
+        if (!w.foot && Math.abs(w.x - Land.MOOR_X) < 7f && Math.abs(w.z - Land.MOOR_Z) < 8f) return "hint.leave";
+        return t < 6f ? "hint.back" : null;
     }
 
     /** Where to: its place into o; what sign stands over it (0 the puppy, 1 the machine, 2 the shore); -1, nowhere. */
@@ -135,7 +133,8 @@ final class Prologue {
             return 0;
         }
         if (step == BACK) {
-            o[0] = 0f; o[1] = Land.WALK + 2.2f; o[2] = -10f;
+            if (w.foot) { o[0] = w.x; o[2] = Land.edge(w.x) + 13f; o[1] = 2.9f; }
+            else { o[0] = Land.LAND_OUT - 1.5f; o[1] = Land.LAND_Y + 2.4f; o[2] = Land.MOOR_Z; }
             return 2;
         }
         return -1;
@@ -195,7 +194,7 @@ final class Prologue {
             if (step == GO) go(dt);
             else if (step == CALL) adrift(dt);
             if (carried) aboard(dt);
-            if (step == BACK && w.afloat < 0.1f && w.feet.state == Foot.GROUND && w.y > 0.9f && w.y > w.water(w.x, w.z) + 0.5f && Math.abs(w.speed) < 3.2f) {
+            if (step == BACK && w.foot && w.feet.state == Foot.GROUND && w.y > 0.35f && w.y > w.water(w.x, w.z) + 0.3f && Math.abs(w.speed) < 3.2f) {
                 carried = false;
                 beside();
                 shook = 0f;
@@ -463,16 +462,48 @@ final class Prologue {
         p.carry(by);
     }
 
-    /** Down on the ground, by the brum's feet. */
+    /** Down on the ground, by the brum's feet, on a side where there is some. */
     private void beside() {
         set = true;
-        float s = w.foot ? 1.1f : 1.9f;
-        pup.x = w.x + M4.cos(w.yaw) * s + M4.sin(w.yaw) * 1.6f;
-        pup.z = w.z + M4.sin(w.yaw) * s - M4.cos(w.yaw) * 1.6f;
+        crumbs = 0;
+        pup.x = w.x;
+        pup.z = w.z;
+        for (int k = 0; k < 8; k++) {
+            float a = w.yaw + 0.7f + 0.785f * k, px = w.x + M4.sin(a) * 1.5f, pz = w.z - M4.cos(a) * 1.5f, g = Solid.floor(px, pz, w.y + 0.4f);
+            if (g < 0.3f || Math.abs(g - w.y) > 0.5f || Solid.inside(px, pz, w.y + 0.3f, w.y + 0.6f)) continue;
+            pup.x = px;
+            pup.z = pz;
+            break;
+        }
         pup.yaw = w.yaw + 3.14f;
         pup.y = Solid.floor(pup.x, pup.z, w.y + 0.5f);
         pup.run = pup.sit = pup.swim = 0f;
         pup.wet = 0.8f;
+    }
+
+    // where the brum went, every so far, for the puppy to come after: round corners, up steps
+    private static final int CRUMBS = 128;
+    private final float[] crumb = new float[CRUMBS * 3];
+    private int crumbs;
+    private float lost;
+
+    private void drop() {
+        if (!w.foot || w.feet.state != Foot.GROUND || w.y > Land.WALK + 1.5f || w.y < 0.3f) return;
+        int o = (crumbs - 1) * 3;
+        if (crumbs > 0) {
+            float dx = w.x - crumb[o], dz = w.z - crumb[o + 2];
+            if (dx * dx + dz * dz < 0.5f) return;
+        }
+        if (crumbs == CRUMBS) eat(1);
+        o = crumbs++ * 3;
+        crumb[o] = w.x;
+        crumb[o + 1] = w.y;
+        crumb[o + 2] = w.z;
+    }
+
+    private void eat(int n) {
+        System.arraycopy(crumb, n * 3, crumb, 0, (crumbs - n) * 3);
+        crumbs -= n;
     }
 
     private final float[] body = new float[5];
@@ -485,10 +516,32 @@ final class Prologue {
         p.shake = shook < 1.3f ? M4.sin(3.1416f * shook / 1.3f) : 0f;
         p.wet = Math.max(0f, p.wet - dt * 0.02f);
         p.leap = p.crouch = 0f;
-        boolean there = w.foot ? w.feet.state == Foot.GROUND && w.y < Land.WALK + 1.5f : true;
-        float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = w.foot ? 1.9f : 3.0f;
-        boolean go = there && shook > 1.3f && (p.run > 0.05f ? d > near : d > near + 1.4f) && Land.drive(w.x, w.z) > 0.25f;
-        float want = go ? Math.min(6.2f, 1.2f + (d - near) * 1.5f) : 0f;
+        drop();
+        float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = 1.9f;
+        boolean go = shook > 1.3f && crumbs > 0 && (p.run > 0.05f ? d > near : d > near + 1.4f);
+        if (go) {
+            // the last of them it can go straight to, among the next few
+            float cx = 0f, cz = 0f;
+            for (;;) {
+                cx = crumb[0] - p.x;
+                cz = crumb[2] - p.z;
+                if (cx * cx + cz * cz > 0.8f || crumbs == 1) break;
+                eat(1);
+                lost = 0f;
+            }
+            if (cx * cx + cz * cz < 0.04f) go = false;
+            else { dx = cx; dz = cz; }
+            lost += dt;
+            // no way on, or left far behind: there, when no one is looking
+            float ex = p.x - w.eyeX, ez = p.z - w.eyeZ, seen = ex * M4.sin(w.eyeYaw) - ez * M4.cos(w.eyeYaw);
+            if (lost > 2.5f && (seen < 0f || d > 18f)) {
+                p.x = crumb[0];
+                p.y = crumb[1];
+                p.z = crumb[2];
+                lost = 0f;
+            }
+        }
+        float want = go ? Math.min(8.2f, 1.2f + (d - near) * 1.5f) : 0f;
         pace += (want - pace) * Math.min(1f, dt * 5f);
         p.run += (Math.min(1f, pace / 2.6f) - p.run) * Math.min(1f, dt * 8f);
         float to = (float) Math.atan2(dx, -dz), turn = (float) Math.IEEEremainder(to - p.yaw, 2 * Math.PI);
@@ -496,8 +549,8 @@ final class Prologue {
         body[0] = p.x + M4.sin(p.yaw) * pace * dt;
         body[1] = p.z - M4.cos(p.yaw) * pace * dt;
         Solid.keepOut(body, 0.22f, p.y + 0.25f, p.y + 0.6f);
-        float g = Solid.floor(body[0], body[1], p.y + 0.35f);
-        if (g > 0.15f) {
+        float g = Solid.floor(body[0], body[1], p.y + 0.4f);
+        if (g > 0.15f && g > p.y - 0.9f) {
             p.x = body[0];
             p.z = body[1];
             p.y += (g - p.y) * Math.min(1f, dt * 14f);

@@ -5,16 +5,18 @@ A brum is a giant of brick and stone, put together in a workshop, with a mind of
 is one, and does the jobs nobody else can. The town and the game share a name.
 
 What there is so far: the shore, with its beach, street, pier and headland; Freedie on foot and on
-the roofs; a machine that drives and floats; and the prologue, a puppy gone into the sea in a storm.
+the roofs; a water scooter by the pier's landing; and the prologue, a puppy gone into the sea in a storm.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
 - One finger does it. On foot: held, go; aside, turn; pulled down, stop; flicked up, or a second
   finger's tap, jump, and again in the air for higher, and again to beat the arms. Ladders are
   climbed by walking into them. Riding: held, gas; aside, steer; pulled down, brake, then back.
-- Buttons, from the right: all stands still; down from the machine or up on it. The first opens the
-  room behind the brow, where a slate has the rest: go on, about the job, skip it, the hour, the
-  sound, the picture's quality, the language. The phone's back does the same.
+- Buttons, from the right: all stands still; the compass, which, touched, tells the place in meters
+  (X along the shore, Z inland, H up; the sea is to the south); and, close to the water scooter or
+  on it, on or off. The first opens the room behind the brow, where a slate has the rest: go on,
+  about the job, skip it, the hour, the sound, the picture's quality, the language. The phone's
+  back does the same.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
 - The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
   large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late.

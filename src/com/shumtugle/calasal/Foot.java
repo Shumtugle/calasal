@@ -25,6 +25,7 @@ final class Foot {
     boolean standing, turning;
     float downFor, stillFor, wasAt, spin;
     private float aside;
+    private float freeX, freeZ;
     private final float[] at = new float[5];
 
     Foot(World w) { this.w = w; }
@@ -169,7 +170,7 @@ final class Foot {
         at[1] = w.z + w.vz * dt;
         Solid.keepOut(at, 0.6f, w.y + STEP, w.y + TALL);
         // no farther than the machine may go; and what rises too high to step up onto is a wall
-        at[0] = Math.max(Land.WEST - 34f, Math.min(Land.EAST, at[0]));
+        at[0] = Math.max(Land.EAST - 34f, Math.min(Land.WEST, at[0]));
         at[1] = Math.max(World.LINE_Z, at[1]);
         float g = Solid.floor(at[0], at[1], w.y + STEP);
         if (Land.drive(at[0], at[1]) > w.y + STEP + 0.5f) {
@@ -181,12 +182,22 @@ final class Foot {
             // squeezed between two things: back where there was room; no room there either, up
             at[0] = px;
             at[1] = pz;
-            if (Solid.inside(px, pz, w.y + STEP, w.y + TALL)) w.y += 3f * dt;
-            g = Solid.floor(px, pz, w.y + STEP);
+            if (Solid.inside(px, pz, w.y + STEP, w.y + TALL)) {
+                float dx = freeX - px, dz = freeZ - pz;
+                if (dx * dx + dz * dz < 9f) {
+                    // the head under something the ground rises to: back to where one last stood free
+                    at[0] = freeX;
+                    at[1] = freeZ;
+                } else w.y += 3f * dt;
+            }
+            g = Solid.floor(at[0], at[1], w.y + STEP);
+        } else if (at[4] == 0f) {
+            freeX = at[0];
+            freeZ = at[1];
         }
         w.x = at[0];
         w.z = at[1];
-        if (at[4] > 0f && state == GROUND && go > 0f) mount();
+        if (at[4] > 0f && (state == GROUND || state == SWIM) && go > 0f) mount();
         if (state == CLIMB) return;
         float made = (float) Math.sqrt((w.x - px) * (w.x - px) + (w.z - pz) * (w.z - pz)) / Math.max(dt, 1e-4f);
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
@@ -255,7 +266,7 @@ final class Foot {
     private void mount() {
         for (int i = 0; i < Solid.LADDERS.size(); i++) {
             float[] l = Solid.LADDERS.get(i);
-            if (Math.abs(w.z - l[1]) > 0.75f || Math.abs(w.x - l[0]) > 1.1f || w.y > l[3] - 1f || w.y < l[2] - 0.5f || M4.sin(w.yaw) * l[4] < 0.55f) continue;
+            if (Math.abs(w.z - l[1]) > 0.75f || Math.abs(w.x - l[0]) > 1.1f || w.y > l[3] - (state == SWIM ? 0.2f : 1f) || w.y < l[2] - 0.5f || M4.sin(w.yaw) * l[4] < 0.55f) continue;
             ladder = l;
             pulls = 0f;
             w.speed = 0f;

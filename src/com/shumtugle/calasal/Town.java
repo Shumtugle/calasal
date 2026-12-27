@@ -25,18 +25,18 @@ final class Town {
         t.slipway();
         t.pier();
         t.lighthouse();
-        float x = Land.TOWN_WEST;
+        float x = Land.TOWN_EAST;
         int k = 0;
-        while (x < Land.TOWN_EAST - 10f) {
+        while (x < Land.TOWN_WEST - 10f) {
             int bays = 4 + t.rnd.nextInt(4);
             float wide = bays * BAY + 0.8f;
-            if (x + wide > Land.TOWN_EAST) wide = Land.TOWN_EAST - x;
+            if (x + wide > Land.TOWN_WEST) wide = Land.TOWN_WEST - x;
             t.house(x, wide, 3 + t.rnd.nextInt(3), WALLS[(k * 3 + t.rnd.nextInt(2)) % WALLS.length], k);
             if (t.pending == x) t.ladder(x, 1f, t.lastTop);
             x += wide;
             // a street goes up between some of them
             if (k % 4 == 3) {
-                if (x < Land.TOWN_EAST - 10f) t.alley(x, x + 9f);
+                if (x < Land.TOWN_WEST - 10f) t.alley(x, x + 9f);
                 x += 9f;
             }
             k++;
@@ -173,7 +173,7 @@ final class Town {
 
     /** Where the place ends: a wall across the street at either end, a garden wall along the lane behind. */
     private void ends() {
-        float n = Land.YARD, w = Land.WEST - 1f, e = Land.STREET_END - 0.2f;
+        float n = Land.YARD, w = Land.EAST - 1f, e = Land.STREET_END - 0.2f;
         wallAcross(w, Land.PARAPET, Land.FRONT);
         wallAcross(w, Land.FRONT + DEEP, n);
         wallAcross(e, Land.PARAPET, n);
@@ -401,8 +401,8 @@ final class Town {
     private void behind() {
         Random r = new Random(5);
         for (int row = 1; row <= 4; row++) {
-            float x = Land.TOWN_WEST - 60f, z = Land.FRONT + 4f + row * 24f;
-            while (x < Land.TOWN_EAST + 30f) {
+            float x = Land.TOWN_EAST - 60f, z = Land.FRONT + 4f + row * 24f;
+            while (x < Land.TOWN_WEST + 30f) {
                 float w = 11f + r.nextFloat() * 12f, y = Land.WALK + row * 4.5f, h = 10f + r.nextInt(3) * 3.3f;
                 int c = WALLS[r.nextInt(WALLS.length)];
                 plaster(c);
@@ -440,7 +440,7 @@ final class Town {
     }
 
     private void street() {
-        float w = Land.TOWN_WEST - 90f, e = Land.STREET_END, R = Land.ROAD;
+        float w = Land.TOWN_EAST - 90f, e = Land.STREET_END, R = Land.ROAD;
         m.of(Mesh.ASPHALT, 0x8C8A88, 0.88f, Mesh.DULL);
         flat(w, -R, e, R, Land.STREET, 40f);
         // the pavement by the houses, its curb
@@ -463,7 +463,7 @@ final class Town {
     }
 
     /** The street's lamps: the first one along it, twenty-four meters apart; the row by the houses, the row by the sea (the light's shader knows them too). */
-    static final float LAMPS = Land.TOWN_WEST + 8f, LAMP_IN = Land.ROAD + 0.7f, LAMP_OUT = Land.PARAPET + 1.3f;
+    static final float LAMPS = Land.TOWN_EAST + 12f, LAMP_IN = Land.ROAD + 0.7f, LAMP_OUT = Land.PARAPET + 1.3f;
 
     private void lamp(float x, float z, float way) {
         Solid.post(x, z, 0.18f, Land.WALK - 1f, Land.WALK + 4.6f);
@@ -476,7 +476,7 @@ final class Town {
     }
 
     private void promenade() {
-        float w = Land.TOWN_WEST - 90f, e = Land.STREET_END, p = Land.PARAPET, s = Land.SLIP;
+        float w = Land.TOWN_EAST - 90f, e = Land.STREET_END, p = Land.PARAPET, s = Land.SLIP;
         m.of(Mesh.PAVING, 0xE6D8BC, 0.75f, Mesh.DULL);
         flat(w, p, -s, -Land.ROAD, Land.WALK, 40f);
         flat(s, p, e, -Land.ROAD, Land.WALK, 40f);
@@ -495,7 +495,7 @@ final class Town {
             }
         }
         // benches facing the sea
-        for (float x = Land.TOWN_WEST + 16f; x < 128f; x += 24f) if (Math.abs(x) > 8f) bench(x, p + 3.2f);
+        for (float x = Land.TOWN_EAST + 16f; x < 128f; x += 24f) if (Math.abs(x) > 8f && Math.abs(x - Land.PIER_X) > 6f) bench(x, p + 3.2f);
     }
 
     private void parapet(float a, float b) {
@@ -594,7 +594,8 @@ final class Town {
                 m.of(Mesh.ROCK, 0x46503A, 0.7f, Mesh.DULL);
                 m.lathe(px, z, new float[]{0.22f, -4f, 0.23f, 0.3f, 0.19f, 0.7f}, 10);
                 Solid.post(px, z, 0.2f, -10f, d + 1.1f);
-                // the rail to the post before
+                // the rail to the post before; none where the steps to the landing begin
+                if (s > 0 && z < Land.LAND_GATE && z + 6f > Land.LAND_GATE) continue;
                 m.of(Mesh.WOOD, 0x7E6B54, 0.9f, Mesh.DULL);
                 for (int k = 0; k < 2; k++) {
                     float l = k == 0 ? 0.86f : 0.42f, t = k == 0 ? 0.10f : 0.07f, a = px - 0.05f, b = px + 0.05f;
@@ -611,11 +612,84 @@ final class Town {
             m.of(Mesh.WOOD, 0x7E6B54, 0.9f, Mesh.DULL);
             m.box(x - w - 0.2f, d - 0.4f, z - 0.12f, x + w + 0.2f, d - 0.06f, z + 0.12f);
         }
+        landing(r);
         // a lantern on the last two
         for (int s = -1; s <= 1; s += 2) {
             m.of(Mesh.PLASTER, 0xFFE2B0, 0.3f, Mesh.LAMP);
             m.lathe(x + s * (w - 0.25f), first - 6f * (float) Math.floor((first - Land.PIER_END) / 6f - 1e-3f), new float[]{0.05f, y + 1.1f, 0.10f, y + 1.18f, 0.10f, y + 1.34f, 0.0f, y + 1.42f}, 10);
         }
+    }
+
+    /** On the pier's side, where its rail is open: wide steps down, a low deck by the water with a ladder into it. */
+    private void landing(Random r) {
+        float x0 = Land.LAND_IN, x1 = Land.LAND_FOOT, x2 = Land.LAND_OUT, z0 = Land.LAND_END, zs = Land.LAND_SIDE, z1 = Land.LAND_GATE, y = Land.LAND_Y, top = Land.PIER_Y;
+        int n = 11;
+        float run = (x1 - x0) / n, rise = (top - y) / n;
+        for (int k = 0; k < n; k++) {
+            float x = x0 + run * k, h = top - rise * (k + 1);
+            board(r, x - 0.03f, x + run - 0.05f, zs, z1, h);
+            Solid.block(x, zs, x + run, z1, -4f, h);
+        }
+        for (float z = z1; z > z0 + 0.05f; z -= 0.24f) board(r, x1, x2, Math.max(z - 0.22f, z0), z, y);
+        Solid.block(x1, z0, x2, z1, -4f, y);
+        // the strings of the steps, the beams under the deck
+        m.of(Mesh.WOOD, 0x7E6B54, 0.9f, Mesh.DULL);
+        for (int s = 0; s < 3; s++) {
+            float a = s == 0 ? zs + 0.02f : s == 1 ? (zs + z1) * 0.5f : z1 - 0.10f, b = a + 0.08f;
+            m.quad(x0, top - 0.50f, b, x1, y - 0.35f, b, x1, y - 0.04f, b, x0, top - 0.24f, b);
+            m.quad(x1, y - 0.35f, a, x0, top - 0.50f, a, x0, top - 0.24f, a, x1, y - 0.04f, a);
+        }
+        for (int k = 0; k < 3; k++) {
+            float z = z1 - 0.3f - (z1 - z0 - 0.6f) * k * 0.5f;
+            m.box(x1 - 0.1f, y - 0.30f, z - 0.1f, x2 + 0.05f, y - 0.06f, z + 0.1f);
+        }
+        m.box(x2 - 0.02f, y - 0.26f, z0, x2 + 0.06f, y - 0.02f, z1);
+        // its piles stand up over the deck, ropes between them; open toward the machine and the steps
+        float[][] pile = {{x0 + 0.12f, zs + 0.05f, top + 1.0f}, {x1 + 0.1f, zs + 0.05f, y + 1.05f}, {x1 + 0.1f, z0 + 0.15f, y + 0.9f}, {x2 - 0.15f, z0 + 0.15f, y + 0.9f},
+                {x0 + 0.12f, z1 - 0.05f, top + 1.0f}, {x1 + 0.1f, z1 - 0.12f, y + 1.05f}, {x2 - 0.15f, z1 - 0.12f, y + 0.9f}};
+        for (int i = 0; i < pile.length; i++) {
+            float[] p = pile[i];
+            m.of(Mesh.BARK, 0x8A7864, 0.9f, Mesh.DULL);
+            m.lathe(p[0], p[1], new float[]{0.15f, -10f, 0.14f, p[2], 0.04f, p[2] + 0.05f}, 10);
+            m.of(Mesh.ROCK, 0x46503A, 0.7f, Mesh.DULL);
+            m.lathe(p[0], p[1], new float[]{0.18f, -4f, 0.19f, 0.3f, 0.15f, 0.7f}, 10);
+            Solid.post(p[0], p[1], 0.15f, -10f, p[2]);
+        }
+        for (int i = 0; i + 1 < pile.length; i++) if (i != 3) rope(pile[i], pile[i + 1]);
+        Solid.bar(x1, z0 + 0.1f, x2, z0 + 0.2f, y + 0.45f, y + 0.8f);
+        Solid.bar(x1, z1 - 0.17f, x2, z1 - 0.07f, y + 0.45f, y + 0.8f);
+        Solid.bar(x1 + 0.05f, z0, x1 + 0.15f, zs, y + 0.45f, y + 0.8f);
+        // a cleat to make fast to, a lantern on the corner
+        m.of(Mesh.PLASTER, 0x2B2F30, 0.45f, Mesh.METAL);
+        m.lathe(x2 - 0.35f, z1 - 1.0f, new float[]{0.10f, y, 0.10f, y + 0.03f, 0.05f, y + 0.05f, 0.05f, y + 0.20f, 0.11f, y + 0.24f, 0.0f, y + 0.27f}, 14);
+        m.of(Mesh.PLASTER, 0xFFE2B0, 0.3f, Mesh.LAMP);
+        m.lathe(pile[3][0], pile[3][1], new float[]{0.04f, y + 0.95f, 0.09f, y + 1.02f, 0.09f, y + 1.17f, 0.0f, y + 1.24f}, 10);
+        // the ladder up out of the water
+        float lx = x2 + 0.26f, lz = z0 + 1.2f;
+        Solid.LADDERS.add(new float[]{lx, lz, -1.4f, y, -1f});
+        m.of(Mesh.PLASTER, 0x8E9498, 0.4f, Mesh.METAL);
+        for (int s = -1; s <= 1; s += 2) m.pipe(new float[]{lx - 0.12f, -1.9f, lz + s * 0.34f, 0.026f, lx - 0.12f, y + 0.55f, lz + s * 0.34f, 0.026f, lx - 0.22f, y + 0.74f, lz + s * 0.34f, 0.026f, lx - 0.50f, y + 0.74f, lz + s * 0.34f, 0.026f, lx - 0.62f, y + 0.02f, lz + s * 0.34f, 0.026f}, 8);
+        for (float q = -1.6f; q < y; q += 0.36f) m.pipe(new float[]{lx - 0.12f, q, lz - 0.34f, 0.02f, lx - 0.12f, q, lz + 0.34f, 0.02f}, 8);
+    }
+
+    private void board(Random r, float x0, float x1, float z0, float z1, float y) {
+        m.of(Mesh.WOOD, 0xA08A6E, 0.85f, Mesh.DULL);
+        m.shade(0.8f + 0.25f * r.nextFloat());
+        m.box(x0 - 0.03f * r.nextFloat(), y - 0.055f, z0, x1 + 0.04f * r.nextFloat(), y, z1);
+    }
+
+    /** A rope from post to post, hanging a little. */
+    private void rope(float[] a, float[] b) {
+        m.of(Mesh.GRANITE, 0xB9A47E, 0.95f, Mesh.CLOTH);
+        float[] p = new float[9 * 4];
+        for (int i = 0; i < 9; i++) {
+            float k = i / 8f;
+            p[i * 4] = a[0] + (b[0] - a[0]) * k;
+            p[i * 4 + 1] = a[2] + (b[2] - a[2]) * k - 0.12f - 0.55f * k * (1f - k);
+            p[i * 4 + 2] = a[1] + (b[1] - a[1]) * k;
+            p[i * 4 + 3] = 0.022f;
+        }
+        m.pipe(p, 7);
     }
 
     private void lighthouse() {

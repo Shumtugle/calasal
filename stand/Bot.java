@@ -11,6 +11,8 @@ public final class Bot {
         int bad = 0, wet = 0, dry = 0, turns = 0;
         for (int life = 0; life < 60; life++) {
             World w = new World();
+            // one life in three begins far off, by the shore or a rock
+            if (life % 3 == 1) w.put(-180f + 6f * life, -90f, r.nextFloat() * 6f);
             w.mood(life % 4);
             w.screen(1000, 2000);
             boolean was = false;
@@ -23,7 +25,7 @@ public final class Bot {
                     w.update(1f / 60f);
                     float g = Solid.floor(w.x, w.z, w.y + 0.75f);
                     if (Float.isNaN(w.x + w.y + w.z + w.yaw + w.pitch + w.roll) || w.y < g - 0.6f || Math.abs(w.pitch) > 1.2f || Math.abs(w.roll) > 1.2f
-                            || w.x < -262f || w.x > 335f || w.z < -315f || w.z > 40.2f) {
+                            || w.x < -262f || w.x > 335f || w.z < -315f || Land.ground(w.x, w.z) > -0.2f) {
                         if (bad++ % 400 == 0) System.out.printf("life %d t %d: %.1f %.1f %.1f ground %.1f pitch %.2f roll %.2f%n", life, t, w.x, w.y, w.z, g, w.pitch, w.roll);
                     }
                     maxV = Math.max(maxV, Math.abs(w.speed));

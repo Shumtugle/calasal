@@ -171,7 +171,7 @@ final class Plants {
     static float[] palms(int kind) {
         java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
         int k = 0;
-        for (float x = Land.TOWN_WEST - 40f; x < Land.STREET_END - 2f; x += 12f, k++) {
+        for (float x = Land.TOWN_EAST - 40f; x < Land.STREET_END - 2f; x += 12f, k++) {
             if (Math.abs(x) < 7f) continue;
             float z = Land.PARAPET + 5.6f;
             if (k % 3 != kind) continue;
@@ -193,7 +193,7 @@ final class Plants {
         }
         // along the foot of the wall by the beach
         for (int i = 0; i < 60; i++) {
-            float x = Land.TOWN_WEST + (Land.TOWN_EAST - Land.TOWN_WEST + 20f) * r.nextFloat(), z = Land.PARAPET - 0.9f - 1.2f * r.nextFloat();
+            float x = Land.TOWN_EAST + (Land.TOWN_WEST - Land.TOWN_EAST + 20f) * r.nextFloat(), z = Land.PARAPET - 0.9f - 1.2f * r.nextFloat();
             if (Math.abs(x) < 7f || Math.abs(x - Land.PIER_X) < 4f) continue;
             l.add(new float[]{x, Land.ground(x, z) - 0.05f, z, r.nextFloat() * 6.28f, 0.6f + 0.7f * r.nextFloat(), r.nextFloat() * 0.7f, r.nextFloat() * 6f, 0f});
         }

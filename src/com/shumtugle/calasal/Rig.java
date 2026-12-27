@@ -1,9 +1,8 @@
 package com.shumtugle.calasal;
 
 /**
- * What one rides: a machine with wheels and a boat's belly, seen from its saddle; and the rider's
- * two hands of stone on its bar, lace at the wrists. It stands with its wheels' feet at 0, its
- * nose toward -z.
+ * What one rides on the water: a saddle on a boat's hull, driven by a jet; and the rider's two
+ * hands of stone on its bar, lace at the wrists. Its keel is at 0, its nose toward -z.
  */
 final class Rig {
     static final float BAR_Y = 1.09f, BAR_Z = -0.44f;
@@ -23,49 +22,44 @@ final class Rig {
                 }
             }, part == 1 ? 10 : 26, 40, 1f, 1.5f);
         }
-        // the arches over the front wheels
-        for (int s = -1; s <= 1; s += 2) {
-            final int side = s;
-            m.of(Mesh.PLASTER, cream, 0.18f, Mesh.PAINT);
-            m.skin(new Mesh.Surf() {
-                public void at(float u, float w, float[] p) {
-                    double a = Math.PI * (0.02 + 0.86 * u), k = side > 0 ? w : 1 - w;
-                    double x = 0.36 + 0.33 * k, crown = 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + k * 0.85)), 0.6);
-                    double r = 0.40 + crown;
-                    p[0] = (float) (side * x);
-                    p[1] = (float) (0.34 + r * 1.02 * Math.sin(a));
-                    p[2] = (float) (-1.06 - r * 1.2 * Math.cos(a) * -1);
-                }
-            }, 30, 12, 1f, 0.4f);
-            // the lip, black
-            m.of(Mesh.PLASTER, dark, 0.6f, Mesh.DULL);
-            float[] lip = new float[24 * 4];
-            for (int i = 0; i < 24; i++) {
-                double a = Math.PI * (0.02 + 0.86 * i / 23f);
-                lip[i * 4] = s * 0.695f;
-                lip[i * 4 + 1] = (float) (0.34 + 0.42 * 1.02 * Math.sin(a));
-                lip[i * 4 + 2] = (float) (-1.06 + 0.42 * 1.2 * Math.cos(a));
-                lip[i * 4 + 3] = 0.018f;
+        // the hull: a keel, a hard edge, sides flaring out to a black band all round
+        for (int part = 0; part < 3; part++) {
+            m.of(Mesh.PLASTER, part == 1 ? red : cream, 0.17f, Mesh.PAINT);
+            final float a0 = part == 0 ? 0f : part == 1 ? 0.60f : 0.74f, a1 = part == 0 ? 0.60f : part == 1 ? 0.74f : 1f;
+            for (int s = -1; s <= 1; s += 2) {
+                final int side = s;
+                m.skin(new Mesh.Surf() {
+                    public void at(float u, float w, float[] p) { hull(side, a0 + (a1 - a0) * (side > 0 ? 1f - u : u), w, p); }
+                }, 10, 44, 1f, 2.4f);
             }
-            m.pipe(lip, 8);
-            // the tyre, its lugs
-            m.of(Mesh.ASPHALT, 0x2A2A2C, 0.9f, Mesh.DULL);
-            final float cx = s * 0.55f;
-            m.skin(new Mesh.Surf() {
-                public void at(float u, float w, float[] p) {
-                    double a = 2 * Math.PI * u, b = 2 * Math.PI * w;
-                    double lug = (((int) (u * 30)) & 1) == 0 && Math.cos(b) > 0.2 ? 0.014 : 0;
-                    double r = 0.235 + (0.09 + lug) * Math.cos(b);
-                    p[0] = (float) (cx + 0.115 * Math.sin(b));
-                    p[1] = (float) (0.33 + r * Math.sin(a));
-                    p[2] = (float) (-1.06 + r * Math.cos(a));
-                }
-            }, 60, 9, 2f, 0.6f);
         }
-        // the belly under it all, and the deck by the feet
+        m.of(Mesh.PLASTER, dark, 0.6f, Mesh.DULL);
+        float[] band = new float[41 * 4], q = new float[3];
+        for (int s = -1; s <= 1; s += 2) {
+            for (int i = 0; i <= 40; i++) {
+                hull(s, 1f, i / 40f, q);
+                band[i * 4] = q[0];
+                band[i * 4 + 1] = q[1];
+                band[i * 4 + 2] = q[2];
+                band[i * 4 + 3] = 0.034f;
+            }
+            m.pipe(band, 10);
+        }
+        // the deck between the bands, wells for the feet, the stern
+        for (int i = 0; i < 40; i++) {
+            hull(1, 1f, i / 40f, q);
+            float ax = q[0], ay = q[1] - 0.02f, az = q[2];
+            hull(1, 1f, (i + 1) / 40f, q);
+            float bx = q[0], by = q[1] - 0.02f, bz = q[2];
+            m.of(Mesh.PLASTER, az > -0.5f ? 0x26292C : cream, az > -0.5f ? 0.85f : 0.18f, az > -0.5f ? Mesh.DULL : Mesh.PAINT);
+            m.quad(-ax, ay, az, ax, ay, az, bx, by, bz, -bx, by, bz);
+        }
+        m.of(Mesh.PLASTER, cream, 0.18f, Mesh.PAINT);
+        for (int s = -1; s <= 1; s += 2) m.stone(s * 0.29f, 0.68f, 0.30f, 0.075f, 0.11f, 0.72f, 3.4f, 0f, 6, 16);
         m.of(Mesh.PLASTER, dark, 0.5f, Mesh.DULL);
-        m.box(-0.36f, 0.24f, -1.35f, 0.36f, 0.62f, 1.0f);
-        m.box(-0.62f, 0.36f, -0.52f, 0.62f, 0.44f, 0.7f);
+        hull(1, 1f, 0f, q);
+        m.quad(-q[0], 0.10f, q[2], q[0], 0.10f, q[2], q[0], q[1], q[2], -q[0], q[1], q[2]);
+        m.stone(0f, 0.24f, q[2] + 0.05f, 0.13f, 0.11f, 0.10f, 2.2f, 0f, 7, 16);
         // the saddle and the tank before it
         m.of(Mesh.GRANITE, 0x26221F, 0.75f, Mesh.CLOTH);
         m.stone(0f, 0.80f, 0.42f, 0.17f, 0.11f, 0.5f, 3.2f, 0f, 1, 16);
@@ -100,6 +94,25 @@ final class Rig {
         m.of(Mesh.PLASTER, 0xFFF0D0, 0.1f, Mesh.LAMP);
         for (int s = -1; s <= 1; s += 2) m.stone(s * 0.17f, 0.62f, -1.6f, 0.07f, 0.045f, 0.05f, 2.4f, 0f, 4, 10);
         return m;
+    }
+
+    /** The hull's side: a from the keel to the band, w from the stern to the nose. */
+    private static void hull(int side, float a, float w, float[] p) {
+        double nose = Math.pow(Math.max(0, (w - 0.35) / 0.65), 2.3), half = 0.60 * (1 - 0.06 * (1 - w)) * Math.sqrt(Math.max(0, 1 - nose * nose * 0.985));
+        double keel = 0.05 + 0.44 * Math.pow(Math.max(0, (w - 0.55) / 0.45), 2.6), edge = 0.27 + 0.27 * nose, top = 0.60 + 0.09 * nose;
+        double x, y;
+        if (a < 0.55f) {
+            double k = a / 0.55;
+            x = half * 0.86 * k;
+            y = keel + (Math.max(edge, keel + 0.02) - keel) * Math.pow(k, 1.2);
+        } else {
+            double k = (a - 0.55) / 0.45;
+            x = half * (0.86 + 0.14 * Math.pow(k, 0.7));
+            y = Math.max(edge, keel + 0.02) + (top - Math.max(edge, keel + 0.02)) * k;
+        }
+        p[0] = (float) (side * x);
+        p[1] = (float) y;
+        p[2] = (float) (1.28 - 3.10 * w + 0.10 * (1 - a) * w * w);
     }
 
     private static void hood(float u, float w, float[] p) {

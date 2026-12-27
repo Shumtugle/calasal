@@ -11,7 +11,7 @@ final class Render {
     // the weathers: the sun's way (round, up; degrees), its light; clouds, storm, how the sky is seeded;
     // haze, exposure, wind, how ruffled the water; lit windows; the deep water's colour; the picture's tint
     private static final float[][] MOODS = {
-            {-118f, 6.2f, 3.05f, 1.50f, 0.57f, 0.40f, 0f, 3.7f, 0.0011f, 0.92f, 0.8f, 0.95f, 0.75f, 0.004f, 0.030f, 0.036f, 1.02f, 1.0f, 0.98f},
+            {-62f, 6.2f, 3.05f, 1.50f, 0.57f, 0.40f, 0f, 3.7f, 0.0011f, 0.92f, 0.8f, 0.95f, 0.75f, 0.004f, 0.030f, 0.036f, 1.02f, 1.0f, 0.98f},
             {-60f, 44f, 2.62f, 2.42f, 2.13f, 0.27f, 0f, 21.3f, 0.00055f, 0.555f, 0.6f, 0.85f, 0f, 0.004f, 0.050f, 0.070f, 1.0f, 1.0f, 1.0f},
             {-112f, 13f, 0.42f, 0.37f, 0.31f, 0.93f, 1f, 5.3f, 0.0032f, 1.25f, 2.2f, 1.75f, 1f, 0.012f, 0.042f, 0.047f, 0.98f, 1.0f, 1.03f},
             {-128f, 31f, 0.190f, 0.245f, 0.340f, 0.34f, 0f, 14.2f, 0.0012f, 1.80f, 0.6f, 0.80f, 1.35f, 0.0004f, 0.0022f, 0.0042f, 1.0f, 1.0f, 1.0f},
@@ -853,6 +853,9 @@ final class Render {
         p.fours("uShape", w.waves.shape).fours("uPace", w.waves.pace).set("uBreak", w.breaks());
         p.set("uSize", (float) W, (float) H).set("uMirrored", mirrored ? 1f : 0f).set("uRough", m[11]).set("uDeepCol", m[13], m[14], m[15]);
         p.set("uFall", Rocks.fallX, Rocks.fallZ, 3.6f, 0f);
+        // no water in the hull, however the waves stand
+        float a = w.foot ? w.leftYaw : w.yaw;
+        p.set("uHull", w.foot ? w.leftX : w.x, w.foot ? w.leftZ : w.z, w.tale.filmed() ? 9f : M4.sin(a), M4.cos(a)).set("uHullLie", (w.foot ? w.leftY : w.y) + 0.40f, w.foot ? w.leftPitch : w.pitch);
     }
 
     /** The street as the mirror in it has it, when that is in view: all of it once more, from behind the glass. */
@@ -1113,16 +1116,22 @@ final class Render {
 
     // ---- the buttons ----
 
-    /** Which button is at a place on the screen: 0 all stands still, 1 down from the machine or up on it, 2 past the film; -1 none. */
+    /** Which button is at a place on the screen: 0 all stands still, 1 down from the machine or up on it, 2 past the film, 4 the compass; -1 none. */
     int button(float x, float y) {
         float u = unit();
         if (w.room.open) return -1;
-        for (int k = 0; k < (w.tale.filmed() || w.tale.cam != null ? 1 : 2); k++) {
+        for (int k = 0; k < buttons(); k++) {
             float dx = x - buttonX(k), dy = y - u * 1.6f;
-            if (dx * dx + dy * dy < u * u * 1.35f) return w.tale.filmed() ? 2 : k;
+            if (dx * dx + dy * dy < u * u * 1.35f) return w.tale.filmed() ? 2 : k == 0 ? 0 : k == 1 ? 4 : 1;
         }
         return -1;
     }
+
+    /** From the right: all stands still, or past the film; the compass; and, when it is of use, the machine's. */
+    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() ? 3 : 2; }
+
+    /** Whether the place is told in numbers under the compass. */
+    boolean placed;
 
     /** Whether a place on the screen is the sign over the goal. */
     boolean sign(float x, float y) {
@@ -1181,8 +1190,10 @@ final class Render {
             glDisable(GL_BLEND);
             return;
         }
-        for (int k = 0; k < (filmed || w.tale.cam != null ? 1 : 2); k++) {
-            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : 4).set("uValue", filmed || k == 0 ? 0 : w.foot ? w.mayRide() ? 1 : 2 : 0).set("uPx", u);
+        for (int k = 0, n = buttons(); k < n; k++) {
+            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot ? 1 : 0).set("uPx", u);
+            // north is behind one who looks out to sea
+            pHud.set("uTurn", 3.14159f - w.eyeYaw);
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
@@ -1192,6 +1203,7 @@ final class Render {
             if (w.tale.cam == null) sign(u);
         }
         if (w.tale.step != Prologue.TITLE) likes(u);
+        if (placed && buttons() > 1 && letters != null) figures("X " + whole(w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
         words(u);
         glDisable(GL_BLEND);
     }
@@ -1238,20 +1250,29 @@ final class Render {
         pHeart.use().fours("uHearts", one).set("uColumn", at / sw * 2f - 1f, 1f - y / sh * 2f, 0f, 0f).set("uUnit", half / sw * 2f, half / sh * 2f);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 1);
         if (letters == null) return;
+        figures(Long.toString(h.shown()), u * 0.52f, at - u * 0.42f, y, true);
+    }
+
+    private static String whole(float v) {
+        int n = Math.round(v);
+        return n < 0 ? "\u2212" + -n : Integer.toString(n);
+    }
+
+    /** Figures and signs in a row, each as wide as the next, ending at x; in threes or as they come. */
+    private void figures(String s, float size, float x, float y, boolean threes) {
         pText.use();
-        String s = Long.toString(h.shown());
-        float size = u * 0.52f, step = size * 0.60f;
-        at -= u * 0.42f;
+        float step = size * 0.60f;
         for (int i = s.length() - 1, n = 0; i >= 0; i--, n++) {
-            if (n > 0 && n % 3 == 0) at -= step * 0.45f;
-            int[] p = sheet("#" + s.charAt(i), s.substring(i, i + 1), size, Math.round(step * 1.3f), Letters.BOLD, true);
+            if (threes && n > 0 && n % 3 == 0) x -= step * 0.45f;
+            if (s.charAt(i) == ' ') { x -= step * 0.42f; continue; }
+            int[] p = sheet("#" + s.charAt(i), s.substring(i, i + 1), size, Math.round(step * 1.5f), Letters.BOLD, true);
             bind(0, GL_TEXTURE_2D, p[0]);
             for (int k = 0; k < 2; k++) {
                 float c = k == 0 ? 0f : 1f;
                 pText.set("uInk", 0).set("uInkCol", c, c * 0.97f, c * 0.92f, k == 0 ? 0.55f : 0.95f).set("uRows", 1f).set("uWritten", 99f);
-                lay(0, at - step * 0.5f + (k == 0 ? 1.5f : 0f), y + (k == 0 ? 2f : 0f), p[1], p[2]);
+                lay(0, x - step * 0.5f + (k == 0 ? 1.5f : 0f), y + (k == 0 ? 2f : 0f), p[1], p[2]);
             }
-            at -= step;
+            x -= step;
         }
     }
 
