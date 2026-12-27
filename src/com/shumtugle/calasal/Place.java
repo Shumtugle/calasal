@@ -31,6 +31,10 @@ final class Place {
     /** Freedie's own door, two leaves of it; the panes of that house. */
     final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
     Mesh panes;
+    /** Those who run and cannot stop; the board on a brow, alight there, gone out by itself; the streets they run. */
+    Brum[] runners;
+    final Mesh[] board = {Brum.board(true, false), Brum.board(false, true)};
+    Streets streets;
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
@@ -160,6 +164,13 @@ final class Place {
         Hand people = moves == null ? null : new Hand("people") {
             void work() { crowd = new Crowd(moves); }
         };
+        Hand runs = moves == null ? null : new Hand("runners") {
+            void work() {
+                Brum[] b = new Brum[Hunt.MANY];
+                for (int i = 0; i < b.length; i++) b[i] = new Brum(moves, 0.17f, Brum.SIZE, Hunt.CLAY[i]);
+                runners = b;
+            }
+        };
         land = land().cut(CELL);
         ready(0.1f);
         for (int k = 0; k < 3; k++) {
@@ -210,6 +221,8 @@ final class Place {
         }
         rock.done();
         rest.done();
+        if (runs != null) runs.done();
+        streets = new Streets();
         panes = Home.panes();
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {

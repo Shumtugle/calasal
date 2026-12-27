@@ -1,0 +1,70 @@
+package com.shumtugle.calasal;
+
+import java.util.ArrayList;
+
+/** The streets as places to run through: a place every few meters along each, and which lead to which. */
+final class Streets {
+    private static final float EACH = 7f, MEET = 8.5f;
+    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME};
+    /** Of each place: x, y, z, the way along its street there (x, z), how far aside one keeps. */
+    final float[][] at;
+    final int[][] next;
+
+    Streets() {
+        ArrayList<float[]> l = new ArrayList<float[]>();
+        ArrayList<int[]> joins = new ArrayList<int[]>();
+        float[] o = new float[4];
+        // the road by the sea first, straight
+        int last = -1;
+        for (float x = 96f; x > -196f; x -= EACH) last = put(l, joins, last, x, 0f, -1f, 0f, 3.4f);
+        for (int k = 0; k < LINES.length; k++) {
+            int line = LINES[k];
+            float n = Ways.length(line), aside = Ways.HALF[line] > 0f ? Ways.HALF[line] - 1.15f : 0f;
+            last = -1;
+            for (float s = 1f; s < (line == Ways.HOME ? Ways.ROUNDEL_AT : n); s += EACH) {
+                Ways.at(line, s, o);
+                last = put(l, joins, last, o[0], o[1], o[2], o[3], aside);
+            }
+        }
+        at = l.toArray(new float[0][]);
+        // where two streets meet, one goes over from either to the other
+        for (int i = 0; i < at.length; i++) for (int k = i + 1; k < at.length; k++) {
+            float dx = at[i][0] - at[k][0], dz = at[i][2] - at[k][2];
+            if (dx * dx + dz * dz < MEET * MEET && at[i][6] != at[k][6] && Math.abs(at[i][1] - at[k][1]) < 1.3f && clear(at[i], at[k])) joins.add(new int[]{i, k});
+        }
+        int[] many = new int[at.length];
+        for (int[] j : joins) { many[j[0]]++; many[j[1]]++; }
+        next = new int[at.length][];
+        for (int i = 0; i < at.length; i++) next[i] = new int[many[i]];
+        java.util.Arrays.fill(many, 0);
+        for (int[] j : joins) { next[j[0]][many[j[0]]++] = j[1]; next[j[1]][many[j[1]]++] = j[0]; }
+    }
+
+    private float line;
+
+    private int put(ArrayList<float[]> l, ArrayList<int[]> joins, int last, float x, float z, float ax, float az, float aside) {
+        if (last < 0) line++;
+        // over a bridge one goes on as high as one came
+        float y = Solid.floor(x, z, Math.max(Land.drive(x, z) + 0.5f, last < 0 ? -9f : l.get(last)[1] + 1.1f));
+        if (Ways.open(x, z) < 4f || Solid.inside(x, z, y + 0.45f, y + 2.2f)) return -1;
+        float[] p = {x, y, z, ax, az, aside, line};
+        l.add(p);
+        int i = l.size() - 1;
+        if (last >= 0 && clear(l.get(last), p)) joins.add(new int[]{last, i});
+        return i;
+    }
+
+    /** Whether nothing stands between two places. */
+    private static boolean clear(float[] a, float[] b) { return Solid.open(a[0], a[1] + 1.1f, a[2], b[0], b[1] + 1.1f, b[2], 0.4f) > 0.98f; }
+
+    /** The nearest place to a spot, of those not shut off from the rest. */
+    int near(float x, float z) {
+        float best = 1e9f;
+        int o = 0;
+        for (int i = 0; i < at.length; i++) {
+            float dx = at[i][0] - x, dz = at[i][2] - z, d = dx * dx + dz * dz;
+            if (d < best && next[i].length > 0) { best = d; o = i; }
+        }
+        return o;
+    }
+}

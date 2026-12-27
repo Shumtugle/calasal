@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
@@ -32,9 +32,14 @@ final class Offer {
     void update() {
         what = NONE;
         best = 99f;
+        if (w.foot && w.tale.free()) {
+            // the mallet before all else, from the bed of a pickup or in the middle of a leap too
+            Runaway a = w.hunt.target();
+            if (a != null) { nearer(MALLET, a.x, a.y + 3.1f, a.z, 0f); return; }
+        }
         if (w.house.sits && w.tale.free()) {
             // the window, from the sofa: the hours go by
-            if (w.house.slept && w.house.still > 1.2f) nearer(HOUR, House.x(3.35f, 0.4f), Home.lot.floor + 3.6f, House.z(3.35f, 0.4f), 1f);
+            if (w.house.slept && w.house.still > 1.2f && !w.hunt.on()) nearer(HOUR, House.x(3.35f, 0.4f), Home.lot.floor + 3.6f, House.z(3.35f, 0.4f), 1f);
             return;
         }
         if (!w.foot || !w.tale.free() || w.feet.state != Foot.GROUND || w.feet.led()) return;
@@ -52,6 +57,7 @@ final class Offer {
             if (w.house.in()) {
                 float u = Home.inX(w.x, w.z), v = Home.inZ(w.x, w.z), a = u - Home.AT_WINDOW[0], b = v - Home.AT_WINDOW[1];
                 if (a * a + b * b < 2.6f * 2.6f) nearer(WINDOW, House.x(3.35f, 0.4f), Home.lot.floor + 2.9f, House.z(3.35f, 0.4f), 0.5f);
+                else if (w.hunt.done && !w.hunt.on() && (u - Home.AT_SHELF[0]) * (u - Home.AT_SHELF[0]) + (v - Home.AT_SHELF[1]) * (v - Home.AT_SHELF[1]) < 1.9f * 1.9f) nearer(AGAIN, House.x(Home.RELIC[0], Home.RELIC[2]), Home.lot.floor + Home.RELIC[1] + 0.85f, House.z(Home.RELIC[0], Home.RELIC[2]), 0.5f);
                 else nearer(SOFA, House.x(Home.SOFA_X, Home.SOFA_Z), Home.lot.floor + 2.15f, House.z(Home.SOFA_X, Home.SOFA_Z), 1f);
             } else {
                 float dx = w.x - House.x(Home.DOOR, 0f), dz = w.z - House.z(Home.DOOR, 0f), d = dx * dx + dz * dz;
@@ -72,6 +78,8 @@ final class Offer {
         if (what == LADDER) w.feet.lead(ladder);
         else if (what == LIFT) w.feet.lead(w.lift.way());
         else if (what == PICKUP) w.cars.fare.hail(car);
+        else if (what == MALLET) w.hunt.toss();
+        else if (what == AGAIN) w.hunt.begin();
         else if (what == SOFA) w.house.toSofa();
         else if (what == HOUSE) w.feet.lead(w.house.way(Home.DOOR, 2.6f));
         else if (what == WINDOW) w.tale.out();

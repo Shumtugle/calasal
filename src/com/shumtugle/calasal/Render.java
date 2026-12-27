@@ -601,6 +601,15 @@ final class Render {
         for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
         for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
         vPanes = put(place.panes, null);
+        for (int k = 0; k < 2; k++) vBoard[k] = put(place.board[k], null);
+        if (place.runners != null) {
+            brow = place.moves.bone("Head");
+            vRunner = new int[place.runners.length][];
+            for (int k = 0; k < vRunner.length; k++) {
+                vRunner[k] = new int[place.runners[k].on.length];
+                for (int i = 0; i < vRunner[k].length; i++) if (place.runners[k].on[i] != null) vRunner[k][i] = put(place.runners[k].on[i], null);
+            }
+        }
         for (int k = 0; k < 2; k++) vOwn[k] = put(place.own[k], null);
         vArm = put(place.arm, null);
         vPost = put(place.post, null);
@@ -617,6 +626,7 @@ final class Render {
         }
         w.tale.pup = place.pup;
         w.shore = place;
+        if (place.runners != null) w.hunt.bring(place.runners, place.streets);
         if (place.brum != null) {
             vBrum = new int[place.brum.on.length];
             for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
@@ -1111,7 +1121,49 @@ final class Render {
         return p;
     }
 
-    private int vPanes;
+    private int[][] vRunner;
+    private final int[] vBoard = new int[2];
+    private final float[] relic = new float[16];
+
+    /** Those who run, alight as far as they are; the boards off their brows; one of those on the shelf at home. */
+    private void runaways(Program p) {
+        if (vRunner == null) return;
+        boolean shade = p == pDepth;
+        for (int k = 0; k < Hunt.MANY; k++) {
+            Runaway a = w.hunt.all[k];
+            if (a.state == Runaway.AWAY) continue;
+            float dx = a.x - w.eyeX, dz = a.z - w.eyeZ, d = dx * dx + dz * dz;
+            if (d < (shade ? 1000f : 185f * 185f) && (shade || seen(a.x, a.y + 1.2f, a.z, 1.8f))) {
+                inside(p, a.x, a.y, a.z);
+                if (!shade) p.set("uHot", Math.min(1f, a.hot * 1.15f) * (0.88f + 0.12f * M4.sin(w.time * 5.3f + k)));
+                for (int i = 0; i < vRunner[k].length; i++) if (a.b.on[i] != null) {
+                    p.matrix("uPut", a.b.put[i]);
+                    draw(vRunner[k][i], a.b.on[i].count);
+                }
+                if (!shade) p.set("uHot", 0f);
+                if (!a.bare && !shade) {
+                    p.matrix("uPut", a.b.put[brow]);
+                    draw(vBoard[0], place.board[0].count);
+                }
+            }
+            if (a.bare && !shade && d < 60f * 60f) {
+                p.matrix("uPut", a.plate);
+                draw(vBoard[1], place.board[1].count);
+            }
+        }
+        if (w.hunt.done && !shade && Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 30f) {
+            // on its little stand, leaning back; larger than life, as what is kept is
+            inside(p, House.x(Home.RELIC[0], Home.RELIC[2]), Home.lot.floor + 1.5f, House.z(Home.RELIC[0], Home.RELIC[2]));
+            M4.place(relic, House.x(Home.RELIC[0], Home.RELIC[2]), Home.lot.floor + Home.RELIC[1] + 0.115f, House.z(Home.RELIC[0], Home.RELIC[2]), Home.lot.yaw - 1.5708f, 0.22f, 0f);
+            for (int i = 0; i < 12; i++) relic[i] *= 2.1f;
+            p.matrix("uPut", relic);
+            draw(vBoard[1], place.board[1].count);
+            p.set("uIn", 0f, 0f);
+        }
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f);
+    }
+
+    private int brow, vPanes;
     private final int[] vOwn = new int[2];
 
     /** The two leaves of Freedie's own door, folded in as far as they are open. */
@@ -1295,6 +1347,7 @@ final class Render {
             folk(pSolid);
             leaves(pSolid);
             own(pSolid);
+            runaways(pSolid);
             cage(pSolid);
             town(pSolid);
             cars(pSolid);
@@ -1538,6 +1591,7 @@ final class Render {
             if (bySide) folk(pDepth);
             if (!w.tale.filmed()) town(pDepth);
             if (!w.tale.filmed()) cars(pDepth);
+            if (!w.tale.filmed()) runaways(pDepth);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
 
@@ -1764,6 +1818,12 @@ final class Render {
                 offer(u);
                 sign(u);
             }
+            if (w.hunt.on()) for (int k = 0; k < Hunt.MANY; k++) {
+                // a board for each of them: alight, or out
+                float s = u * 0.44f, x = u * (4.0f + 1.02f * k);
+                pHud.use().set("uWhat", 6).set("uValue", w.hunt.all[k].caught() ? 14 : 13).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
+                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            }
         }
         if (w.tale.step != Prologue.TITLE) likes(u);
         if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
@@ -1888,7 +1948,7 @@ final class Render {
         slateY1 = foot;
         pText.use();
         float left = slateX0 + 0.10f * px, wide = slateX1 - slateX0 - 0.20f * px, size = Math.min(Math.min(u * 0.80f, high / 11.5f), wide / 12.3f);
-        boolean job = w.tale.step != Prologue.OVER;
+        boolean job = w.tale.step != Prologue.OVER || w.hunt.on();
         String head = w.tale.head();
         int[] h = page(head, size * 1.12f, Math.round(wide), Letters.HAND, false);
         chalk(h, left, top + high * 0.055f, 1.0f, 0.88f, 0.60f, a);

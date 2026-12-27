@@ -115,6 +115,32 @@ void main() {
             float d = seg(vec2(abs(p.x), p.y), vec2(0.23, -0.52), vec2(0.23, 0.52)) - 0.055;
             for (int i = 0; i < 4; i++) d = min(d, seg(vec2(abs(p.x), p.y), vec2(0.0, -0.345 + 0.23 * float(i)), vec2(0.23, -0.345 + 0.23 * float(i))) - 0.04);
             a = smoothstep(e, 0.0, d);
+        } else if ((uValue == 10 || uValue == 13 || uValue == 14) && uWhat == 6) {
+            // a board off a brow: a slip with a chip on it, a spark over it while it is alight
+            float d = max(abs(p.x) - 0.44, abs(p.y + 0.10) - 0.19);
+            d = abs(d) - 0.035;
+            d = min(d, max(abs(p.x - 0.22) - 0.085, abs(p.y + 0.10) - 0.085));
+            for (int i = 0; i < 2; i++) d = min(d, max(abs(p.x + 0.14) - 0.17, abs(p.y + 0.04 + 0.12 * float(i)) - 0.022));
+            if (uValue != 14) {
+                vec2 q = p - vec2(-0.02, 0.36);
+                d = min(d, abs(q.x) * 1.6 + abs(q.y) - 0.19);
+            }
+            a = smoothstep(e, 0.0, d) * (uValue == 14 ? 0.40 : 1.0);
+        } else if (uValue == 11 && uWhat == 6) {
+            // the mallet, aslant
+            vec2 q = vec2(p.x * 0.7071 + p.y * 0.7071, -p.x * 0.7071 + p.y * 0.7071);
+            float d = max(abs(q.y - 0.20) - 0.165, abs(q.x) - 0.33);
+            d = max(d, -max(abs(abs(q.x) - 0.20) - 0.022, abs(q.y - 0.20) - 0.2));
+            d = min(d, max(abs(q.x) - 0.052, abs(q.y + 0.22) - 0.27));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 12 && uWhat == 6) {
+            // once more: a ring with an arrow's head
+            float l = length(p), g = atan(p.y, p.x);
+            float d = max(abs(l - 0.34) - 0.055, 0.34 - abs(g - 0.9));
+            vec2 q = p - vec2(0.34 * cos(0.62), 0.34 * sin(0.62));
+            d = min(d, max(abs(q.x * 0.79 - q.y * 0.61) - 0.02 + 0.0, abs(q.x * 0.61 + q.y * 0.79) - 0.02));
+            d = min(d, max(dot(q, vec2(0.82, -0.57)) - 0.13, max(dot(q, vec2(-0.90, -0.43)) - 0.10, dot(q, vec2(0.08, 0.99)) - 0.10)));
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 6 && uWhat == 6) {
             // a sofa: its back, two arms, the seat, two feet
             vec2 q = vec2(abs(p.x), p.y);

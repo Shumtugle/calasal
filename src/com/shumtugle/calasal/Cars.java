@@ -195,6 +195,42 @@ final class Cars {
         return g;
     }
 
+    /** Whether a spot is in or right over a car's body. */
+    boolean within(float x, float y, float z, float wide) {
+        for (int i = 0; i <= all.length; i++) {
+            Car c = i < all.length ? all[i] : duty.car;
+            float dx = x - c.x, dz = z - c.z;
+            if (dx * dx + dz * dz > 20f || y < c.y - 0.2f) continue;
+            float[] d = Carriage.DIMS[c.kind];
+            if (y < c.y + d[3] + wide && Math.abs(dx * M4.cos(c.yaw) + dz * M4.sin(c.yaw)) < d[1] + wide && Math.abs(dz * M4.cos(c.yaw) - dx * M4.sin(c.yaw)) < d[0] + wide) return true;
+        }
+        return false;
+    }
+
+    /** One who runs, X and Z, led round the cars it comes upon: aside in good time, never through. */
+    void round(float[] at, float y, float wayX, float wayZ, float dt) {
+        for (int i = 0; i <= all.length; i++) {
+            Car c = i < all.length ? all[i] : duty.car;
+            float dx = at[0] - c.x, dz = at[1] - c.z;
+            if (dx * dx + dz * dz > 110f || Math.abs(y - c.y) > 1.5f) continue;
+            float[] d = Carriage.DIMS[c.kind];
+            float a = M4.cos(c.yaw), b = M4.sin(c.yaw), u = dx * a + dz * b, v = dz * a - dx * b, wide = d[1] + 0.62f, out = Math.abs(v) - d[0] - 0.5f;
+            if (Math.abs(u) >= wide || out > 5.5f) continue;
+            // only one that lies ahead
+            float across = wayX * a + wayZ * b;
+            if (out > 0f && (dx * wayX + dz * wayZ > 0f || Math.abs(across) > 0.6f)) continue;
+            if (out <= 0f && Math.abs(across) > 0.5f && across * u < 0f) {
+                // into its side: along it, and behind it
+                at[0] -= b * dt * 7f + a * Math.min(0.3f, wide - Math.abs(u)) * -Math.signum(u);
+                at[1] += a * dt * 7f + b * Math.min(0.3f, wide - Math.abs(u)) * Math.signum(u);
+                continue;
+            }
+            float s = Math.abs(u) > 0.25f ? Math.signum(u) : Math.signum(c.aside + 0.01f), go = Math.min(wide - s * u, dt * (out > 0f ? 4.2f : 9f)) * s;
+            at[0] += a * go;
+            at[1] += b * go;
+        }
+    }
+
     // ---- on the way ----
 
     void update(float dt) {
@@ -225,11 +261,20 @@ final class Cars {
             boolean blocked = false;
             if (c != under && c != fare.car && w.foot) {
                 float d = clear(c, px, py, pz, 0.75f);
-                if (d < stop) { stop = d - 4.2f; blocked = d < 9f; }
+                // behind one who runs it leaves room for whoever films
+                float room = w.speed > 2f ? 8.6f : 4.2f;
+                if (d < stop) { stop = d - room; blocked = d < 9f && w.speed <= 2f; }
             }
             if (w.tale.pup != null && !w.tale.carried && w.tale.pup.y < c.y + 1f) {
                 float d = clear(c, w.tale.pup.x, w.tale.pup.y, w.tale.pup.z, 0.35f);
                 if (d < stop) { stop = d - 3.6f; blocked = d < 8f; }
+            }
+            // for those who run through the streets and look at nothing
+            if (w.hunt.phase != Hunt.NONE) for (int k = 0; k < Hunt.MANY; k++) {
+                Runaway a = w.hunt.all[k];
+                if (a.state == Runaway.AWAY || Math.abs(a.x - c.x) + Math.abs(a.z - c.z) > 36f) continue;
+                float d = clear(c, a.x, a.y, a.z, 0.5f);
+                if (d < stop) stop = d - 3.4f;
             }
             Car y = duty.car;
             if (Math.abs(y.x - c.x) + Math.abs(y.z - c.z) < 44f) for (int e = -1; e <= 1; e++) {

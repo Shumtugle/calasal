@@ -12,8 +12,10 @@ lands on the roof; Freedie on foot; a
 water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
 brought ashore and up to the vets' white house; and after it a ride home in the bed of the pickup
 on duty, a green brum at the wheel, over the river and out of the storm, to a house of Freedie's own,
-where the evening ends on a sofa and the game begins with the morning after. What can be used shows a
-floating sign: a ladder, a lift, a pickup that will take one along, a door, a sofa, a window.
+where the evening ends on a sofa and the game begins with the morning after; and then the first real
+job: five brums with a fault in the board on the brow, too hot to stop, run through the whole town,
+and a mallet, thrown, knocks the board off. What can be used shows a floating sign: a ladder, a
+lift, a pickup that will take one along, a door, a sofa, a window, whoever is to be stopped.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.

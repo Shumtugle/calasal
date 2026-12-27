@@ -141,6 +141,45 @@ public final class Stand {
                 world.tale.dark = 0f;
                 world.update(0.02f);
                 world.tale.dark = 0f;
+            } else if (c[0].equals("hunt")) {
+                // hunt SECONDS: the runaways called, so far into the call; hunt K DIST HOT: past the call, the brum so far behind that one
+                world.tale.home = world.tale.rode = world.house.slept = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.tale.cam = null;
+                if (c.length == 2 || !world.hunt.on()) world.hunt.begin();
+                if (c.length == 2) for (int i = 0; i < f(c[1]) * 60; i++) world.update(1f / 60f);
+                else {
+                    for (int i = 0; i < 420; i++) world.update(1f / 60f);
+                    world.tale.touch();
+                    world.tale.touch();
+                    world.house.sits = false;
+                    Runaway one = world.hunt.all[Integer.parseInt(c[1])];
+                    one.hot = f(c[3]);
+                    world.put(one.x - (float) Math.sin(one.yaw) * f(c[2]), one.z + (float) Math.cos(one.yaw) * f(c[2]), one.yaw);
+                    world.feet.place();
+                    world.eye.cut();
+                    world.press(500f, 1500f);
+                    for (int i = 0; i < 40; i++) { world.yaw = (float) Math.atan2(one.x - world.x, -(one.z - world.z)); world.update(1f / 60f); }
+                }
+            } else if (c[0].equals("where")) {
+                for (Runaway one : world.hunt.all) System.out.println("  " + one.x + " " + one.y + " " + one.z + " state " + one.state + " hot " + one.hot + " me " + world.x + " " + world.z + " step " + world.tale.step + " foot " + world.feet.state + " fare " + world.cars.fare.on() + " eye " + world.eyeX + " " + world.eyeY + " " + world.eyeZ + " yaw " + world.eyeYaw + " pitch " + world.eyePitch + " put " + java.util.Arrays.toString(java.util.Arrays.copyOfRange(one.b.put[0], 12, 15)));
+            } else if (c[0].equals("near")) {
+                // near K DIST ROUND UP: the eye by that one
+                Runaway one = world.hunt.all[Integer.parseInt(c[1])];
+                float turn = one.yaw + (float) Math.toRadians(f(c[3])), ex = one.x + (float) Math.sin(turn) * f(c[2]), ez = one.z - (float) Math.cos(turn) * f(c[2]);
+                world.held5 = new float[]{ex, one.y + f(c[4]), ez, (float) Math.atan2(one.x - ex, -(one.z - ez)), (float) Math.atan2(1.3 - f(c[4]), f(c[2]))};
+                world.update(0.001f);
+            } else if (c[0].equals("all")) {
+                // all: every one of them caught but the last
+                for (int i = 0; i < 4; i++) { world.hunt.all[i].state = Runaway.RUNS; world.hunt.all[i].strike(1f, 0f); }
+            } else if (c[0].equals("done")) {
+                world.hunt.skip();
+                world.hunt.phase = Hunt.NONE;
+            } else if (c[0].equals("strike")) {
+                world.hunt.all[Integer.parseInt(c[1])].strike(1f, 0f);
+            } else if (c[0].equals("toss")) {
+                world.offer.take();
             } else if (c[0].equals("still")) {
                 still = !still;
             } else if (c[0].equals("step")) {

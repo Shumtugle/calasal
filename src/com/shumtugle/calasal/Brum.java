@@ -18,8 +18,8 @@ final class Brum extends Figure {
 
     private final float thin;
     /** Whose it is: Freedie's bricks and dress, or another's: green, slate, ochre, in a belt and a scarf. */
-    static final int FREEDIE = 0, GREEN = 1, SLATE = 2, OCHRE = 3;
-    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x66727C, 0x525C66, 0xA83A2C}, {0xC08A44, 0x9C6E38, 0x2F5D73}};
+    static final int FREEDIE = 0, GREEN = 1, SLATE = 2, OCHRE = 3, PLUM = 4, SAND = 5, ROSE = 6;
+    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x66727C, 0x525C66, 0xA83A2C}, {0xC08A44, 0x9C6E38, 0x2F5D73}, {0x7A5A82, 0x5E4466, 0xD0A24A}, {0xD2BC90, 0xAE9668, 0x7A3E34}, {0xB87C74, 0x96605A, 0x3E6E66}};
     private final int look, brick, dark;
 
     /** How finely it is cut: 1, for near by. */
@@ -593,6 +593,21 @@ final class Brum extends Figure {
         for (int k = -1; k <= 1; k++) plank(CAP, k * 0.069f, 1.730f, -0.036f + 0.004f * k, 0.0335f, 0.0125f, 0.106f);
         plank(mix(CAP, 0x40302A, 0.3f), 0f, 1.7475f, 0.030f, 0.100f, 0.0075f, 0.017f);
         rock(STONE, 0f, 1.761f, -0.040f, 0.078f, 0.0135f, 0.070f, 4f, 0.09f, 18);
+    }
+
+    /** The board on a brow, as it lies in the figure at rest: a slip of dark stuff, bright lines on it; alight, or gone out. By itself, about its own middle. */
+    static Mesh board(boolean hot, boolean alone) {
+        Mesh o = new Mesh();
+        float x = 0f, y = alone ? 0f : 1.722f, z = alone ? 0f : -0.134f, k = alone ? SIZE : 1f;
+        o.of(Mesh.PLASTER, hot ? 0x5A2414 : 0x23312C, 0.5f, Mesh.PAINT);
+        o.box(x - 0.088f * k, y - 0.030f * k, z - 0.009f * k, x + 0.088f * k, y + 0.030f * k, z + 0.009f * k);
+        if (hot) o.of(Mesh.GRANITE, 0xFF7A20, 0.9f, EMBER); else o.of(Mesh.PLASTER, 0xB08A48, 0.35f, Mesh.METAL);
+        for (int s = -1; s <= 1; s += 2) {
+            float f = z + s * 0.0098f * k;
+            for (int i = 0; i < 4; i++) { float q = y + (-0.019f + 0.0125f * i) * k; o.box(x + (-0.076f + 0.012f * i) * k, q, f - 0.0012f, x + (0.03f - 0.01f * i) * k, q + 0.0045f * k, f + 0.0012f); }
+            o.box(x + 0.040f * k, y - 0.016f * k, f - 0.002f, x + 0.072f * k, y + 0.016f * k, f + 0.002f);
+        }
+        return o.trim();
     }
 
     /** One at a pickup's wheel as it is made out from afar: a dozen blocks. */

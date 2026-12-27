@@ -15,7 +15,7 @@ final class Operator {
     // where the eye is round the brum: its way (0 behind), its rise, how far; how fast each is going
     private float round, rise = 0.17f, far = 5f, roundV, riseV, farV;
     // the heading it goes by, following after; where it has chosen to stand; how long nothing has happened
-    private float heading, atRound, atUp, idle, wait, look = 1.7f, dip, base;
+    private float heading, atRound, atUp, idle, wait, look = 1.7f, dip, base, shoulder = 1f;
     private boolean fresh = true;
 
     Operator(World w) { this.w = w; }
@@ -184,6 +184,17 @@ final class Operator {
             ahead = 0f;
         }
 
+        Runaway prey = mirror || air || climbs || indoors ? null : w.hunt.quarry();
+        if (prey != null) {
+            // after someone: from beside, so that one's own back does not hide who is run after
+            float off = wrap((float) Math.atan2(prey.x - px, pz - prey.z) - heading);
+            if (Math.abs(off) < 0.9f) {
+                if (Math.abs(off) > 0.12f) shoulder = off > 0f ? -1f : 1f;
+                wantRound = 0.27f * shoulder;
+                wantRise += 0.05f;
+            }
+        }
+
         // from where is the brum seen best? asked a few times a second
         wait -= dt;
         if (wait <= 0f || fresh) {
@@ -193,7 +204,7 @@ final class Operator {
                 float a = wantRound + ROUND[i], e = wantRise + UP[k];
                 put(px, py, pz, a, e, wantFar);
                 float open = Solid.open(px, py, pz, at[0], at[1], at[2], BALL);
-                float good = 3.2f * Math.min(1f, open * wantFar / (wantFar * 0.92f)) - 0.62f * Math.abs(ROUND[i]) - 0.8f * UP[k] - 0.7f * Solid.crossed(px, py, pz, at[0], at[1], at[2]);
+                float good = 3.2f * Math.min(1f, open * wantFar / (wantFar * 0.92f)) - 0.62f * Math.abs(ROUND[i]) - 0.8f * UP[k] - 0.7f * Solid.crossed(px, py, pz, at[0], at[1], at[2]) - hidden(px, py, pz);
                 // what it has chosen it does not drop for a trifle
                 if (ROUND[i] == atRound && UP[k] == atUp) good += 0.22f;
                 if (good > best) { best = good; r = ROUND[i]; u = UP[k]; }
@@ -240,6 +251,13 @@ final class Operator {
     }
 
     private final float[] at = new float[3];
+
+    /** A car where the eye would be, or between it and the brum. */
+    private float hidden(float px, float py, float pz) {
+        if (w.cars == null || w.feet.state != Foot.GROUND) return 0f;
+        if (w.cars.within(at[0], at[1], at[2], 0.5f)) return 1.5f;
+        return w.cars.within(px + (at[0] - px) * 0.6f, py + (at[1] - py) * 0.6f, pz + (at[2] - pz) * 0.6f, 0.05f) ? 1.1f : 0f;
+    }
 
     private void put(float px, float py, float pz, float a, float e, float d) {
         float h = heading + a, c = M4.cos(e) * d;

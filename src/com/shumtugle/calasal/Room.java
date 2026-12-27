@@ -41,7 +41,7 @@ final class Room {
 
     /** What stands on the slate, top to bottom. */
     static int[] rows(Prologue tale) {
-        boolean job = tale.step != Prologue.OVER;
+        boolean job = tale.step != Prologue.OVER || tale.w.hunt.on();
         return job ? new int[]{GO_ON, ABOUT, SKIP, SOUND, PICTURE, LANGUAGE} : tale.housed() ? new int[]{GO_ON, HOUSE, AGAIN, WEATHER, SOUND, PICTURE, LANGUAGE} : new int[]{GO_ON, AGAIN, WEATHER, SOUND, PICTURE, LANGUAGE};
     }
 

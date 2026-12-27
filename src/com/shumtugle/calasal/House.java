@@ -122,7 +122,7 @@ final class House {
     String tells() {
         if (sits || !in() || w.speed > 0.4f) return null;
         float u = u(), v = v();
-        if (by(u, v, Home.AT_SHELF, 1.7f)) return "hint.shelf";
+        if (by(u, v, Home.AT_SHELF, 1.7f)) return w.hunt.done ? "hint.relic" : "hint.shelf";
         if (by(u, v, Home.AT_HEARTH, 1.3f)) return "hint.hearth";
         if (by(u, v, Home.AT_TABLE, 1.7f)) return "hint.table";
         return null;

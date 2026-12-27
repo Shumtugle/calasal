@@ -37,7 +37,7 @@ final class Sound {
         synth.whines = w.tale.whines;
         synth.thunders = w.tale.thunders;
         synth.bells = w.tale.bells;
-        synth.clangs = w.feet.clangs + w.lift.clanks;
+        synth.clangs = w.feet.clangs + w.lift.clanks + w.hunt.clangs;
         synth.hum = w.lift.hum;
         synth.hiss = w.heat.hiss;
         if (w.cars != null) {

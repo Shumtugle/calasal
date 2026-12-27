@@ -575,6 +575,14 @@ final class Foot {
 
     private static final float[] SEAT_L = {-0.46f, 0.06f, -0.02f}, SEAT_R = {0.17f, 0.10f, -0.40f};
 
+    /** The left arm up and over, with what it throws or brings down. */
+    private void cast(Brum b) {
+        float t = w.hunt.thrown;
+        if (t > 0.62f) return;
+        float up = ease(0f, 0.10f, t) * (1f - ease(0.16f, 0.34f, t)), on = ease(0.14f, 0.30f, t) * (1f - ease(0.36f, 0.62f, t));
+        b.swing(8, 10, 8, 2.5f * up + 1.1f * on, 0.25f * up);
+    }
+
     /** The figure as it is now, so long after it was last asked. */
     void pose(Brum b, float dt) {
         Moves v = b.moves;
@@ -597,6 +605,7 @@ final class Foot {
             b.hung(true, dt);
             float a = 0.05f * M4.sin(w.time * 0.9f);
             Poses.sit(v, -0.05f + 0.03f * M4.sin(w.time * 1.3f), 1.25f, 1.05f, 0.35f * M4.sin(w.time * 0.43f), 0.05f, SEAT_L, SEAT_R, b.q, b.p);
+            cast(b);
             b.sway = a;
             b.done(w.x, w.y + 0.10f, w.z, w.yaw, dt);
             return;
@@ -637,6 +646,7 @@ final class Foot {
         // down from a height, or from a run: into the knees, and up
         float land = landT < 0.45f ? (1f - ease(0.2f, 0.45f, landT)) * (1f - ease(1.5f, 4.5f, w.speed)) : 0f;
         b.over(v.motion("jump_land"), 0.08f + landT * 1.3f, land);
+        cast(b);
         b.bow = bow;
         b.sway = sway;
         b.reach = reach;

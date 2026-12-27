@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.12";
+    static final String VERSION = "0.13";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -56,6 +56,11 @@ final class World {
     final Offer offer = new Offer(this);
     /** Freedie's own house, and what goes on in it. */
     final House house = new House(this);
+    /** Those who run and cannot stop. */
+    final Hunt hunt = new Hunt(this);
+
+    /** Whether a place may be in the picture: ahead of the eye, that is. */
+    boolean sees(float px, float py, float pz) { return (px - eyeX) * M4.sin(eyeYaw) - (pz - eyeZ) * M4.cos(eyeYaw) > 0f; }
     /** How it all begins. */
     final Prologue tale = new Prologue(this);
     /** The room behind the brow, the pause; and those who watch. */
@@ -213,8 +218,11 @@ final class World {
         spray.update(dt);
         look(dt);
         tale.update(dt);
+        // what goes by who looks, goes by the film while there is one
+        if (tale.cam != null) seat(tale.cam);
         if (crowd != null) crowd.update(dt);
         house.update(dt);
+        hunt.update(dt);
         offer.update();
         if (tale.cam != null) seat(tale.cam);
         else if (held5 != null) seat(held5);
@@ -522,7 +530,10 @@ final class World {
     private void look(float dt) {
         lamp += ((!foot && mood == NIGHT ? 1f : 0f) - lamp) * Math.min(1f, dt * 4f);
         if (foot) {
-            if (brum != null) feet.pose(brum, dt);
+            if (brum != null) {
+                feet.pose(brum, dt);
+                hunt.mallet(brum.put[0]);
+            }
             M4.place(place, leftX, leftY, leftZ, leftYaw, leftPitch, leftRoll);
             float[] straight = new float[16];
             M4.place(straight, 0f, Rig.BAR_Y, Rig.BAR_Z, 0.3f, 0f, 0f);
