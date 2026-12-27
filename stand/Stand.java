@@ -89,6 +89,20 @@ public final class Stand {
                 world.put(world.tale.pup.x - 2f, world.tale.pup.z + 0.5f, 0f);
                 for (int i = 0; i < 300 && world.tale.step == Prologue.GO; i++) world.update(dt);
                 System.out.println("taken: step " + world.tale.step);
+            } else if (c[0].equals("room")) {
+                // room 1 in, room 2 in and about the job, room 0 out
+                int in = Integer.parseInt(c[1]);
+                if (in > 0) world.room.enter(); else world.room.leave();
+                world.room.about = in == 2;
+                for (int i = 0; i < 20; i++) world.update(dt);
+            } else if (c[0].equals("at")) {
+                // what a finger at that place on the screen would find
+                float x = Float.parseFloat(c[1]), y = Float.parseFloat(c[2]);
+                System.out.println("at " + c[1] + " " + c[2] + ": row " + r.row(x, y) + ", button " + r.button(x, y) + ", sign " + r.sign(x, y));
+            } else if (c[0].equals("like")) {
+                world.hearts.add(Integer.parseInt(c[1]), Integer.parseInt(c[2]));
+            } else if (c[0].equals("again")) {
+                world.tale.again();
             } else if (c[0].equals("touch")) {
                 world.tale.touch();
                 world.update(0.02f);

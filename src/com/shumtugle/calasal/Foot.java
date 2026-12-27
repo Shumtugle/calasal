@@ -45,7 +45,11 @@ final class Foot {
         }
     }
 
+    /** The roof last stood on, before the leap; -1 none. */
+    private int from = -1;
+
     private void to(int s) {
+        if (s == AIR) from = Solid.roofAt(w.x, w.z, w.y);
         state = s;
         since = 0f;
     }
@@ -216,6 +220,8 @@ final class Foot {
                 landed = Math.min(1f, -vy / 9f);
                 landT = 0f;
                 w.y = g;
+                int roof = Solid.roofAt(w.x, w.z, w.y);
+                w.landed(since, roof >= 0 && from >= 0 && roof != from);
                 down(GROUND);
             }
             return;

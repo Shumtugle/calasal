@@ -24,6 +24,7 @@ final class World {
     float speed;                                 // along its nose, m/s
     float rev = 0.15f;                           // its engine, 0 to 1
     private boolean flying;
+    private float airs;
     // the finger
     boolean down;
     float downX, downY, atX, atY, unit = 400f;
@@ -45,6 +46,9 @@ final class World {
     final Operator eye = new Operator(this);
     /** How it all begins. */
     final Prologue tale = new Prologue(this);
+    /** The room behind the brow, the pause; and those who watch. */
+    final Room room = new Room();
+    final Hearts hearts = new Hearts();
     float leftX, leftY, leftZ, leftYaw, leftPitch, leftRoll;
     /** Headlamp: burning when it is dark and someone rides. */
     float lamp;
@@ -148,6 +152,18 @@ final class World {
     }
 
     void update(float dt) {
+        if (room.open) {
+            // all stands still; seen from inside, through the eyes
+            room.update(dt);
+            eyeX = x;
+            eyeZ = z;
+            eyeY = y + (foot ? 2.18f : 1.62f);
+            eyeYaw = yaw;
+            eyePitch = Room.BENT;
+            eyeRoll = 0f;
+            return;
+        }
+        hearts.update(dt);
         dt = Math.min(dt, 0.05f);
         now += dt;
         int n = dt > 0.018f ? 3 : 2;
@@ -170,6 +186,15 @@ final class World {
     }
 
     private int turnOf;
+
+    /** Down again after so long in the air: worth a like or not. */
+    void landed(float air, boolean roofs) {
+        if (!tale.free()) return;
+        if (foot) {
+            if (air > 1.8f) hearts.add(Math.round(150f * air * air), 3 + Math.round(4f * air));
+            if (roofs) hearts.add(500, 8);
+        } else if (air > 0.7f) hearts.add(Math.min(4000, Math.round(400f * air * air)), 3 + Math.round(5f * air));
+    }
 
     /** The eye put where the stand holds it, at once. */
     void look5() { seat(held5); }
@@ -314,6 +339,7 @@ final class World {
                 spray.burst(splash);
                 if (-vy > 2.4f) wetGlass = Math.min(1f, wetGlass + 0.35f * splash);
             }
+            if (flying) landed(airs, false);
             if (flying) shake += Math.min(0.5f, Math.abs(vy) * 0.1f);
             flying = false;
             vy += (off * k - vy * c) * dt;
@@ -322,6 +348,7 @@ final class World {
             // near the top it is still drawn along the slope going away
             if (off > -0.22f) vy += (off * 38f - vy * 5f) * dt;
             else flying = true;
+            airs = flying ? airs + dt : 0f;
         }
         y += vy * dt;
         if (y < sum - 0.25f) y = sum - 0.25f;

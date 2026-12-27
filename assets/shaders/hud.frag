@@ -83,6 +83,9 @@ void main() {
             d = min(d, min(seg(p, vec2(-0.12, -0.02), vec2(0.12, -0.02)) - 0.05, max(abs(length(p - vec2(0.0, -0.30)) - 0.15) - 0.05, -1.0)));
         }
         a = smoothstep(e, 0.0, d) * (uValue == 2 ? 0.3 : 1.0);
+    } else if (uWhat == 8) {
+        // two bars: all stands still
+        a = smoothstep(e, 0.0, max(abs(abs(p.x) - 0.17) - 0.075, abs(p.y) - 0.33));
     } else if (uWhat == 5 && uValue == 0) {
         // past it: two heads of an arrow and a bar
         for (int i = 0; i < 2; i++) {

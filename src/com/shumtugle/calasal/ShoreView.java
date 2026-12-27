@@ -25,6 +25,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     private boolean broken;
     private Trial trial;
     private boolean told;
+    private long keptLikes, likesAt;
 
     ShoreView(MainActivity home) {
         super(home);
@@ -40,14 +41,17 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 }
             }
         });
-        String en = null, own = null;
-        try { en = new String(all(assets, "lang/en.txt"), "UTF-8"); } catch (IOException e) { throw new RuntimeException(e); }
-        android.os.LocaleList ls = home.getResources().getConfiguration().getLocales();
-        for (int i = 0; i < ls.size() && own == null; i++) {
-            if (ls.get(i).getLanguage().equals("en")) break;
-            try { own = new String(all(assets, "lang/" + ls.get(i).getLanguage() + ".txt"), "UTF-8"); } catch (IOException e) { own = null; }
+        tongue = kept0(home).getString("tongue", null);
+        if (tongue == null) {
+            tongue = "en";
+            android.os.LocaleList ls = home.getResources().getConfiguration().getLocales();
+            for (int i = 0; i < ls.size(); i++) {
+                String l = ls.get(i).getLanguage();
+                if (l.equals("en")) break;
+                if (words(l) != null) { tongue = l; break; }
+            }
         }
-        Lang.read(en, own);
+        Lang.read(words("en"), words(tongue));
         render.letters = new PhoneLetters();
         try {
             place.moves = Moves.read(all(assets, "moves.bin"));
@@ -59,7 +63,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         render.sound = kept.getBoolean("sound", true);
         int m = kept.getInt("mood", World.EVENING);
         world.mood(m < 0 || m >= World.MOODS ? World.EVENING : m);
-        if (!kept.getBoolean("told", false)) world.tale.begin();
+        told = kept.getBoolean("told", false);
+        world.tale.liked = kept.getBoolean("done", false);
+        world.hearts.start(kept.getLong("likes", 0));
+        if (!told) world.tale.begin();
         setEGLContextClientVersion(3);
         setEGLConfigChooser(8, 8, 8, 0, 0, 0);
         setPreserveEGLContextOnPause(true);
@@ -71,6 +78,38 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             }
         };
         t.start();
+    }
+
+    private static SharedPreferences kept0(MainActivity home) { return home.getSharedPreferences("ride", 0); }
+
+    /** The words of a language; null, there are none. */
+    private String words(String l) {
+        try { return new String(all(home.getAssets(), "lang/" + l + ".txt"), "UTF-8"); } catch (IOException e) { return null; }
+    }
+
+    private String tongue;
+
+    /** The next of the languages there are. */
+    private void nextTongue() {
+        String[] l;
+        try { l = home.getAssets().list("lang"); } catch (IOException e) { return; }
+        int at = 0;
+        for (int i = 0; i < l.length; i++) if (l[i].equals(tongue + ".txt")) at = i;
+        tongue = l[(at + 1) % l.length].replace(".txt", "");
+        Lang.read(words("en"), words(tongue));
+        render.rewrite();
+    }
+
+    /** The way back: into the room, or out of it. True, it was taken. */
+    void back() {
+        queueEvent(new Runnable() {
+            public void run() {
+                if (!render.ready() || trial != null) return;
+                if (world.room.open) { if (world.room.about) world.room.about = false; else world.room.leave(); }
+                else if (world.tale.filmed()) world.tale.touch();
+                else { world.release(); world.room.enter(); }
+            }
+        });
     }
 
     private void fail(Throwable e) {
@@ -140,6 +179,11 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 told = true;
                 kept.edit().putBoolean("told", true).apply();
             }
+            if (world.hearts.total() != keptLikes && now - likesAt > 3000000000L) {
+                keptLikes = world.hearts.total();
+                likesAt = now;
+                kept.edit().putLong("likes", keptLikes).putBoolean("done", world.tale.liked).apply();
+            }
             sound.hear(render.sound, world);
         } catch (Throwable e) {
             fail(e);
@@ -158,7 +202,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (b >= 0) button(b); else if (drives) world.press(x, y); else if (second) world.jump();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.sign(x, y)) world.tale.again(); else if (drives) world.press(x, y); else if (second) world.jump();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {
@@ -193,13 +237,34 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             trial = new Trial(world, render);
             return;
         }
-        if (b == 0 && world.tale.step != Prologue.OVER) return;
-        if (b == 0) world.mood(World.AFTER[world.mood]);
-        else if (b == 1) render.quality((render.quality + 1) % 3);
-        else if (b == 4) world.onFoot(!world.foot);
-        else if (b == 5) world.tale.button();
-        else render.sound = !render.sound;
+        if (b == 0) { world.release(); world.room.enter(); }
+        else if (b == 1) world.onFoot(!world.foot);
+        else world.tale.button();
+        keep();
+    }
+
+    /** The slate touched: what stands there is done; off it, back out. */
+    private void slate(float x, float y) {
+        if (world.room.in < 1f) return;
+        int k = render.row(x, y);
+        if (world.room.about) { world.room.about = false; return; }
+        if (k == -2) { world.room.leave(); return; }
+        int[] rows = Room.rows(world.tale);
+        if (k < 0 || k >= rows.length) return;
+        switch (rows[k]) {
+            case Room.GO_ON: world.room.leave(); break;
+            case Room.ABOUT: world.room.about = true; break;
+            case Room.SKIP: case Room.AGAIN: world.room.leave(); world.tale.button(); break;
+            case Room.WEATHER: world.mood(World.AFTER[world.mood]); break;
+            case Room.SOUND: render.sound = !render.sound; break;
+            case Room.PICTURE: render.quality((render.quality + 1) % 3); break;
+            default: nextTongue();
+        }
+        keep();
+    }
+
+    private void keep() {
         last = 0;
-        kept.edit().putInt("mood", world.mood).putInt("quality", render.quality).putBoolean("sound", render.sound).apply();
+        kept.edit().putInt("mood", world.mood).putInt("quality", render.quality).putBoolean("sound", render.sound).putString("tongue", tongue).putLong("likes", world.hearts.total()).putBoolean("done", world.tale.liked).apply();
     }
 }

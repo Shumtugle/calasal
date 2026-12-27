@@ -8,6 +8,8 @@ package com.shumtugle.calasal;
  */
 final class Prologue {
     static final int TITLE = 0, CHASE = 1, CALL = 2, GO = 3, BACK = 4, ASHORE = 5, OVER = 6;
+    /** The town calls: the bell, and the camera looks where the trouble is, so long before the words. */
+    static final float LOOK = 5.2f;
     private static final float TITLE_LONG = 4.2f, CHASE_LONG = 21.5f;
     // the ball's way over the sand and into the sea: when, x, z
     private static final float[][] WAY = {{-2f, 90f, -26f}, {0f, 78f, -27f}, {2.5f, 66.5f, -29f}, {5f, 55f, -32.5f}, {7.5f, 45.5f, -37f}, {9f, 41f, -40.6f}, {10.2f, 38.6f, -44.6f}, {12f, 36.5f, -50f}, {16f, 31.5f, -59f}, {24f, 25f, -76f}};
@@ -26,7 +28,11 @@ final class Prologue {
     float ballX, ballY, ballZ, ballTurn, ballYaw;
     boolean carried, ballKept;
     /** What is to be heard now: a yap, a whine, thunder; taken by whoever plays it. */
-    int yaps, whines, thunders;
+    int yaps, whines, thunders, bells;
+    /** The card asked for again, in the middle of the job. */
+    boolean reading;
+    /** Done before, once: the likes for it have come. */
+    boolean liked;
     float heardPan, heardLoud;
     private float next, moved, wasX, wasZ, ridden, bolt = 6f, shook = 9f, wander;
     private boolean mounted, set;
@@ -58,16 +64,21 @@ final class Prologue {
     }
 
     /** Whether the one who plays has the brum in hand now. */
-    boolean free() { return step == GO || step == BACK || step == OVER; }
+    boolean free() { return !reading && !w.room.open && (step == GO || step == BACK || step == OVER); }
 
     /** Whether it is being filmed: nothing but the picture. */
     boolean filmed() { return step == TITLE || step == CHASE; }
 
     /** A touch when it is not the brum's to hear: on with it. */
     void touch() {
+        if (reading) {
+            reading = false;
+            return;
+        }
         if (t < 0.45f) return;
         if (step == TITLE) to(CHASE);
         else if (step == CHASE) { float d = dark; to(CALL); dark = Math.max(d, 0.6f); }
+        else if (step == CALL && t < LOOK) t = LOOK;
         else if (step == CALL || step == ASHORE) {
             if (written < 1f) written = 1f;
             else if (step == CALL) to(GO);
@@ -85,7 +96,15 @@ final class Prologue {
     }
 
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return step == CALL ? "call" : step == ASHORE ? "ashore" : null; }
+    String card() { return reading || step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : null; }
+
+    /** The sign over the goal touched: what the job is, once more. */
+    void again() {
+        if (step != GO && step != BACK || reading) return;
+        reading = true;
+        written = 1f;
+        w.release();
+    }
 
     String hint() {
         if (step == GO) {
@@ -151,6 +170,8 @@ final class Prologue {
         if (pup == null) return;
         t += dt;
         pup.time = w.time;
+        if (step == CHASE) w.hearts.drift(0.7f);
+        else if (step == BACK) w.hearts.drift(0.5f);
         flash *= (float) Math.exp(-dt * 7f);
         if (w.mood == World.STORM) {
             bolt -= dt;
@@ -169,7 +190,8 @@ final class Prologue {
             if (t > CHASE_LONG) to(CALL);
         } else {
             dark = Math.max(0f, dark - dt * 0.9f);
-            if (step == CALL || step == ASHORE) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.2f));
+            if (step == CALL) call(dt);
+            if (step == CALL && t > LOOK || step == ASHORE) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.2f));
             if (step == GO) go(dt);
             else if (step == CALL) adrift(dt);
             if (carried) aboard(dt);
@@ -177,6 +199,8 @@ final class Prologue {
                 carried = false;
                 beside();
                 shook = 0f;
+                w.hearts.add(liked ? 0 : 70000, 46);
+                liked = true;
                 to(ASHORE);
             }
             if (step == OVER && !set) beside();
@@ -340,6 +364,30 @@ final class Prologue {
         film[4] = (float) Math.atan2(ty - film[1], Math.sqrt(dx * dx + dz * dz)) - 0.10f;
     }
 
+    private int rung;
+
+    /** The bell; and the eye goes out along the slipway, over the breakers, to a small head among the waves. */
+    private void call(float dt) {
+        if (t < 0.1f) rung = 0;
+        if (rung < 3 && t > 0.25f + 1.55f * rung) {
+            rung++;
+            bells++;
+        }
+        if (t > LOOK + 1f) { cam = null; return; }
+        // there in a long breath, a while over it, and back
+        float out = ease((t - 0.7f) / 1.9f) * (1f - ease((t - LOOK + 0.5f) / 1.4f));
+        float x = w.eye.x, y = w.eye.y, z = w.eye.z, dx = pup.x - x, dz = pup.z - z, d = (float) Math.sqrt(dx * dx + dz * dz);
+        float to = (float) Math.atan2(dx, -dz), turn = (float) Math.IEEEremainder(to - w.eye.yaw, 2 * Math.PI), go = Math.max(0f, d - 12f) / d * out;
+        film[0] = x + dx * go;
+        film[2] = z + dz * go;
+        film[1] = Math.max(Noise.mix(y, 4.2f, out) + 9f * out * (1f - out), w.water(film[0], film[2]) + 1.4f);
+        // turned toward it before the way is half gone
+        film[3] = w.eye.yaw + turn * Math.min(1f, out * 2.2f);
+        lens = Noise.mix(1f, 0.44f, out);
+        film[4] = Noise.mix(w.eye.pitch, (float) Math.atan2(0.4f - film[1], d * (1f - go)) - 0.04f, out);
+        cam = film;
+    }
+
     // ---- the job ----
 
     private void adrift(float dt) {
@@ -378,6 +426,7 @@ final class Prologue {
             carried = true;
             voice(0, pup.x, pup.z, 1f);
             shook = -1.2f;
+            w.hearts.add(liked ? 0 : 10000, 26);
             to(BACK);
             return;
         }

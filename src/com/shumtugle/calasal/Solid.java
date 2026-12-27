@@ -37,6 +37,15 @@ final class Solid {
         return r[5] - (r[5] - r[4]) * Math.abs(z - mid) / half;
     }
 
+    /** Which roof one stands on there; -1, none. */
+    static int roofAt(float x, float z, float y) {
+        for (int i = 0; i < ROOFS.size(); i++) {
+            float[] r = ROOFS.get(i);
+            if (x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3] && Math.abs(roof(r, z) - y) < 0.9f) return i;
+        }
+        return -1;
+    }
+
     /** The highest thing to stand on at (x, z) that is no higher than so. */
     static float floor(float x, float z, float from) {
         float h = Land.drive(x, z);

@@ -35,7 +35,7 @@ final class Render {
     private boolean dirty, moody;
     private int mood = -1;
     // programs
-    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain;
+    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart;
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land;
@@ -146,6 +146,7 @@ final class Render {
             case 18: pHud = new Program(files, "hud", "hud.vert", "hud.frag", "", "digits", ""); return true;
             case 19: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 20: pRain = new Program(files, "rain", "rain.vert", "rain.frag", "", "", ""); return true;
+            case 21: pHeart = new Program(files, "heart", "heart.vert", "heart.frag", "", "", ""); return true;
             default: return false;
         }
     }
@@ -403,6 +404,7 @@ final class Render {
         vBar = put(place.bar, null);
         vHands = put(place.hands, null);
         vBall = put(place.ball, null);
+        vRoom = put(place.room, null);
         for (int i = 0; i < Pup.PARTS; i++) {
             vPup[i] = put(place.pup.on[i], null);
             vPupBare[i] = put(place.pup.bare[i], null);
@@ -668,12 +670,12 @@ final class Render {
     private int[] vBrum;
     // the mirror in the street: its picture, and whether it is in view
     private int tPane, fPane, rPane, pw, ph;
-    private boolean paned;
+    private boolean paned, clipped;
 
     /** What moves by itself: the machine, with the hands on its bar if it is ridden; the brum, if on foot. */
     private void rider(Program p) {
         if (w.foot && vBrum != null) {
-            for (int i = 0; i < vBrum.length; i++) {
+            if (!w.room.open || clipped) for (int i = 0; i < vBrum.length; i++) {
                 if (place.brum.on[i] == null) continue;
                 p.matrix("uPut", place.brum.put[i]);
                 draw(vBrum[i], place.brum.on[i].count);
@@ -706,7 +708,8 @@ final class Render {
         draw(vBall, place.ball.count);
     }
 
-    private int vBall;
+    private int vBall, vRoom;
+    private final float[] roomPut = new float[16];
     private final int[] vPup = new int[Pup.PARTS], vPupBare = new int[Pup.PARTS];
     private final float[] ballPut = new float[16];
 
@@ -728,7 +731,13 @@ final class Render {
         p.set("uSun", sun[0], sun[1], sun[2]).set("uSunCol", m[2], m[3], m[4]);
         p.matrix("uShadowMat", shadowMat).matrix("uCloseMat", closeMat);
         p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, Town.MIRROR_Z).set("uFog", m[8]).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uSkyLod", (float) SKY_LODS);
-        p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT).set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
+        p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT);
+        if (w.room.open) {
+            // the lantern on its beam, turned to the slate: from over and behind, a little to the left
+            float[] o = roomPut;
+            p.set("uHead", w.eyeX - 0.35f * o[0] + 1.0f * o[4] + 0.5f * o[8], w.eyeY - 0.35f * o[1] + 1.0f * o[5] + 0.5f * o[9], w.eyeZ - 0.35f * o[2] + 1.0f * o[6] + 0.5f * o[10], (0.85f + 0.03f * M4.sin(w.room.time * 7.3f)) / m[9]);
+            p.set("uHeadWay", 0.11f * o[0] - 0.42f * o[4] - 0.90f * o[8], 0.11f * o[1] - 0.42f * o[5] - 0.90f * o[9], 0.11f * o[2] - 0.42f * o[6] - 0.90f * o[10]);
+        } else p.set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
         p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
         p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8);
         p.set("uGroundAt", Place.GX, Place.GZ, (float) Place.GW, (float) Place.GH).set("uTrailAt", trailX, trailZ, TRAIL_WIDE, 0f);
@@ -786,7 +795,8 @@ final class Render {
             most = Math.max(most, d);
         }
         glBindVertexArray(vWater);
-        most += 0.09f;
+        // high waves lean their tops aside: more of it is wanted at the sides then
+        most += mood == 2 ? 0.55f : 0.12f;
         if (most > 2.6f) {
             glDrawElements(GL_TRIANGLES, in + deep * round, GL_UNSIGNED_INT, 0);
             sent += (in + deep * round) / 3;
@@ -805,8 +815,8 @@ final class Render {
     private void eye() {
         aspect = sw / (float) sh;
         float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
-        tanY = (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open * (w.tale.cam != null ? w.tale.lens : 1f);
-        float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (aspect > 1f ? 0f : 0.10f), cp = M4.cos(pitch), sp = M4.sin(pitch);
+        tanY = (w.room.open ? Math.max(0.92f, Math.min(1.10f, 0.47f / aspect)) : (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open) * (w.tale.cam != null ? w.tale.lens : 1f);
+        float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (aspect > 1f || w.room.open ? 0f : 0.10f * (w.tale.cam != null ? Math.min(1f, w.tale.lens) : 1f)), cp = M4.cos(pitch), sp = M4.sin(pitch);
         float[] put = new float[16];
         M4.place(put, 0f, 0f, 0f, w.eyeYaw, pitch, w.eyeRoll);
         for (int i = 0; i < 3; i++) {
@@ -814,7 +824,7 @@ final class Render {
             up[i] = put[4 + i];
             behind[i] = put[8 + i];
         }
-        if (aspect < 1f) {
+        if (aspect < 1f && !w.room.open) {
             // held upright, the rider sits a little further back, to see both hands
             w.eyeX -= sy * 0.16f;
             w.eyeZ += cy * 0.16f;
@@ -866,7 +876,9 @@ final class Render {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glDisable(GL_CULL_FACE);
         scene(pSolid, seenVP, 2f).set("uNear", 1f);
+        clipped = true;
         rider(pSolid);
+        clipped = false;
         glFrontFace(GL_CW);
         still(seenVP, 2f);
         glFrontFace(GL_CCW);
@@ -942,7 +954,10 @@ final class Render {
             lo[2] = Math.min(lo[2], w.leftZ - 1.7f); hi[2] = Math.max(hi[2], w.leftZ + 1.7f);
             lo[1] = Math.min(lo[1], w.leftY - 0.3f);
         }
-        if (w.tale.filmed()) {
+        if (w.room.open) {
+            M4.place(roomPut, w.eyeX, w.eyeY, w.eyeZ, w.eyeYaw, w.eyePitch, 0f);
+            for (int k = 0; k < 3; k++) { float c = k == 0 ? w.eyeX : k == 1 ? w.eyeY : w.eyeZ; lo[k] = c - 3f; hi[k] = c + 3f; }
+        } else if (w.tale.filmed()) {
             // the one the film is about has the good shadow
             float[] c = place.pup.put[0];
             for (int k = 0; k < 3; k++) { lo[k] = c[12 + k] - 1.6f; hi[k] = c[12 + k] + 1.6f; }
@@ -962,8 +977,13 @@ final class Render {
         glEnable(GL_POLYGON_OFFSET_FILL);
         glPolygonOffset(1.5f, 3f);
         pDepth.use().matrix("uVP", closeMat);
-        if (!w.tale.filmed()) rider(pDepth);
-        pup(pDepth, false);
+        if (w.room.open) {
+            pDepth.matrix("uPut", roomPut);
+            draw(vRoom, place.room.count);
+        } else {
+            if (!w.tale.filmed()) rider(pDepth);
+            pup(pDepth, false);
+        }
         glDisable(GL_POLYGON_OFFSET_FILL);
 
         refill(bBuoy, fBuoy, w.buoys, w.buoys.length);
@@ -1004,7 +1024,7 @@ final class Render {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glDisable(GL_CULL_FACE);
         scene(pSolid, vp, 0f).set("uNear", 1f).matrix("uPut", w.bar);
-        if ((without & Trial.RIDER) == 0 && !w.tale.filmed()) rider(pSolid);
+        if ((without & Trial.RIDER) == 0 && !w.tale.filmed() && !(w.room.open && !w.foot)) rider(pSolid);
         still(vp, 0f);
         bind(8, GL_TEXTURE_2D, tMirror);
         Program p = scene(pWater, vp, 0f);
@@ -1029,6 +1049,12 @@ final class Render {
         }
         glDepthMask(true);
         glDisable(GL_BLEND);
+        if (w.room.open) {
+            // the room is nearer than anything out there
+            glClear(GL_DEPTH_BUFFER_BIT);
+            scene(pSolid, vp, 0f).set("uNear", 1f).matrix("uPut", roomPut);
+            draw(vRoom, place.room.count);
+        }
         glDisable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, fDraw);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fScene);
@@ -1075,11 +1101,11 @@ final class Render {
         bind(2, GL_TEXTURE_2D, tRays);
         float near = Math.min(1f, 0.011f / Math.max(dt, 0.004f));
         pFinal.use().set("uScene", 0).set("uGlow", 1).set("uRays", 2).matrix("uBack", back).matrix("uWasVP", wasVP).set("uEye", w.eyeX, w.eyeY, w.eyeZ);
-        pFinal.set("uTime", w.time).set("uExpose", m[9]).set("uSmear", first ? 0f : near).set("uDrops", Math.max(w.wetGlass, mood == World.STORM ? w.tale.filmed() ? 0.08f : w.foot ? 0.2f : 0.34f : 0f));
+        pFinal.set("uTime", w.time).set("uExpose", m[9]).set("uSmear", first ? 0f : near).set("uDrops", Math.max(w.wetGlass, mood == World.STORM ? w.room.open ? 0f : w.tale.filmed() ? 0.08f : w.foot ? 0.2f : 0.34f : 0f));
         pFinal.set("uCalm", CALM[mood]).set("uStorm", m[6]).set("uWarm", m[16], m[17], m[18]).set("uAspect", aspect).set("uSharp", 0.12f).set("uKeep", 1f / W, 1f / H, 0f, 0f);
         float beam = w.time * 0.42f;
-        pFinal.set("uCurtain", w.tale.dark, w.tale.flash);
-        pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
+        pFinal.set("uCurtain", w.room.open ? 1f - w.room.in : w.tale.dark, w.tale.flash);
+        pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), w.room.open ? 0f : BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
         full();
         hud();
         first = false;
@@ -1087,19 +1113,34 @@ final class Render {
 
     // ---- the buttons ----
 
-    /** Which button is at a place on the screen: 0 the weather, 1 the quality, 2 the sound, 4 down from the machine or up on it, 5 past the prologue or into it again; -1 none. */
+    /** Which button is at a place on the screen: 0 all stands still, 1 down from the machine or up on it, 2 past the film; -1 none. */
     int button(float x, float y) {
         float u = unit();
-        if (w.tale.filmed()) {
-            float dx = x - buttonX(0), dy = y - u * 1.6f;
-            return dx * dx + dy * dy < u * u * 1.35f ? 5 : -1;
-        }
-        for (int k = 0; k < 5; k++) {
+        if (w.room.open) return -1;
+        for (int k = 0; k < (w.tale.filmed() || w.tale.cam != null ? 1 : 2); k++) {
             float dx = x - buttonX(k), dy = y - u * 1.6f;
-            if (dx * dx + dy * dy < u * u * 1.35f) return k >= 3 ? k + 1 : k;
+            if (dx * dx + dy * dy < u * u * 1.35f) return w.tale.filmed() ? 2 : k;
         }
         return -1;
     }
+
+    /** Whether a place on the screen is the sign over the goal. */
+    boolean sign(float x, float y) {
+        float u = unit(), dx = x - signX, dy = y - signY;
+        return signed && !w.room.open && dx * dx + dy * dy < u * u * 1.3f;
+    }
+
+    private boolean signed;
+    private float signX, signY;
+
+    /** The row of the slate at a place on the screen, from the top; -1, none; -2, off the slate. */
+    int row(float x, float y) {
+        if (x < slateX0 || x > slateX1 || y < slateY0 - rowHigh || y > slateY1) return -2;
+        int k = (int) Math.floor((y - slateY0) / rowHigh);
+        return y < slateY0 ? -1 : k;
+    }
+
+    private float slateX0, slateX1, slateY0, slateY1, rowHigh;
 
     /** Whether a place on the screen is the count of frames. */
     boolean counter(float x, float y) {
@@ -1134,22 +1175,23 @@ final class Render {
         glBindVertexArray(vNone);
         pHud.use();
         boolean filmed = w.tale.filmed();
-        for (int k = filmed ? 4 : 0; k < 5; k++) {
-            if (k == 4) {
-                pHud.set("uWhat", 5).set("uValue", w.tale.step == Prologue.OVER ? 1 : 0).set("uPx", u);
-                pHud.set("uRect", buttonX(filmed ? 0 : 4) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
-                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-                break;
-            }
-            pHud.set("uWhat", k == 3 ? 4 : k).set("uValue", k == 0 ? w.mood : k == 1 ? quality : k == 2 ? sound ? 1 : 0 : w.foot ? w.mayRide() ? 1 : 2 : 0).set("uPx", u);
+        signed = false;
+        if (w.room.open) {
+            slate(u);
+            glDisable(GL_BLEND);
+            return;
+        }
+        for (int k = 0; k < (filmed || w.tale.cam != null ? 1 : 2); k++) {
+            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : 4).set("uValue", filmed || k == 0 ? 0 : w.foot ? w.mayRide() ? 1 : 2 : 0).set("uPx", u);
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
         if (!filmed) {
             count(fps, u * 1.6f, u * 1.45f, u * 0.42f);
             count(percent(), u * 1.6f, u * 2.35f, u * 0.24f);
-            sign(u);
+            if (w.tale.cam == null) sign(u);
         }
+        if (w.tale.step != Prologue.TITLE) likes(u);
         words(u);
         glDisable(GL_BLEND);
     }
@@ -1175,7 +1217,104 @@ final class Render {
             pHud.set("uWhat", 7).set("uPx", s * 0.7f).set("uTurn", side < 0f ? 3.14159f : 0f).set("uRect", x - side * 2f * s * 1.45f / sw * -0.62f, y, 1.4f * s / sw, 1.4f * s / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
+        signed = true;
+        signX = px;
+        signY = py;
         if (far > 6f) count(Math.min(999, Math.round(far)), px, py + s * 1.55f, u * 0.26f);
+    }
+
+    /** The hearts of those who watch, up the right side; at their foot, how many there have been. */
+    private void likes(float u) {
+        Hearts h = w.hearts;
+        float foot = sh * (aspect < 1f ? 0.735f : 0.80f), tall = sh * (aspect < 1f ? 0.42f : 0.52f), x = sw - u * 1.45f, half = u * 0.36f;
+        if (h.count > 0) {
+            pHeart.use().fours("uHearts", h.out).set("uColumn", x / sw * 2f - 1f, 1f - foot / sh * 2f, u * 0.75f / sw * 2f, tall / sh * 2f).set("uUnit", half / sw * 2f, half / sh * 2f);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, h.count);
+        }
+        if (h.total() <= 0) return;
+        // the sum: a heart, and the figures in threes to the left of it
+        float y = foot + u * 0.85f, at = sw - u * 0.75f;
+        one[0] = 0f; one[1] = 0f; one[2] = 0.72f; one[3] = 0.95f;
+        pHeart.use().fours("uHearts", one).set("uColumn", at / sw * 2f - 1f, 1f - y / sh * 2f, 0f, 0f).set("uUnit", half / sw * 2f, half / sh * 2f);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 1);
+        if (letters == null) return;
+        pText.use();
+        String s = Long.toString(h.shown());
+        float size = u * 0.52f, step = size * 0.60f;
+        at -= u * 0.42f;
+        for (int i = s.length() - 1, n = 0; i >= 0; i--, n++) {
+            if (n > 0 && n % 3 == 0) at -= step * 0.45f;
+            int[] p = sheet("#" + s.charAt(i), s.substring(i, i + 1), size, Math.round(step * 1.3f), Letters.BOLD, true);
+            bind(0, GL_TEXTURE_2D, p[0]);
+            for (int k = 0; k < 2; k++) {
+                float c = k == 0 ? 0f : 1f;
+                pText.set("uInk", 0).set("uInkCol", c, c * 0.97f, c * 0.92f, k == 0 ? 0.55f : 0.95f).set("uRows", 1f).set("uWritten", 99f);
+                lay(0, at - step * 0.5f + (k == 0 ? 1.5f : 0f), y + (k == 0 ? 2f : 0f), p[1], p[2]);
+            }
+            at -= step;
+        }
+    }
+
+    private final float[] one = new float[4];
+
+    /** The slate, in chalk: what is being done, and under it what may be. */
+    private void slate(float u) {
+        if (letters == null || w.room.in < 0.4f) return;
+        // where it is on the glass: straight ahead, so many meters off
+        float px = sh * 0.5f / (tanY * (Room.FRONT - 0.055f)), mx = sw * 0.5f, my = sh * 0.5f;
+        slateX0 = mx - Room.SLATE * px;
+        slateX1 = mx + Room.SLATE * px;
+        float top = my - Room.TOP * px, foot = my - Room.FOOT * px, high = foot - top, a = Math.min(1f, (w.room.in - 0.4f) * 2.5f);
+        slateY1 = foot;
+        pText.use();
+        float left = slateX0 + 0.10f * px, wide = slateX1 - slateX0 - 0.20f * px, size = Math.min(Math.min(u * 0.80f, high / 11.5f), wide / 12.3f);
+        boolean job = w.tale.step != Prologue.OVER;
+        String head = job ? "call.head" : "slate.walk";
+        int[] h = page(head, size * 1.12f, Math.round(wide), Letters.HAND, false);
+        chalk(h, left, top + high * 0.055f, 1.0f, 0.88f, 0.60f, a);
+        float y = top + high * 0.055f + h[2] + high * 0.012f;
+        pText.set("uInkCol", 0.9f, 0.88f, 0.82f, 0.45f * a).set("uRound", 0f);
+        lay(2, mx, y, wide * 1.1f, 2.5f);
+        slateY0 = y + high * 0.020f;
+        if (w.room.about) {
+            int[] b = page("call", size * 0.80f, Math.round(wide), Letters.HAND, false);
+            chalk(b, left, slateY0 + high * 0.02f, 0.93f, 0.92f, 0.88f, a);
+            int[] g = page("slate.back", size * 0.74f, Math.round(wide), Letters.HAND, false);
+            chalk(g, left, foot - high * 0.045f - g[2], 0.72f, 0.80f, 0.84f, a);
+            rowHigh = foot - slateY0;
+            return;
+        }
+        int[] rows = Room.rows(w.tale);
+        rowHigh = (foot - high * 0.02f - slateY0) / rows.length;
+        for (int k = 0; k < rows.length; k++) {
+            int[] r = page(rowWord(rows[k]), size, Math.round(wide), Letters.HAND, false);
+            chalk(r, left, slateY0 + rowHigh * (k + 0.5f) - r[2] * 0.5f, 0.93f, 0.92f, 0.88f, a);
+        }
+    }
+
+    private String rowWord(int r) {
+        switch (r) {
+            case Room.GO_ON: return "slate.on";
+            case Room.ABOUT: return "slate.about";
+            case Room.SKIP: return "slate.skip";
+            case Room.AGAIN: return "slate.again";
+            case Room.WEATHER: return "slate.hour." + w.mood;
+            case Room.SOUND: return sound ? "slate.sound.1" : "slate.sound.0";
+            case Room.PICTURE: return "slate.picture." + quality;
+            default: return "slate.language";
+        }
+    }
+
+    private void chalk(int[] p, float x, float y, float r, float g, float b, float a) {
+        bind(0, GL_TEXTURE_2D, p[0]);
+        pText.set("uInk", 0).set("uInkCol", r, g, b, a);
+        lay(3, Math.round(x) + p[1] * 0.5f, Math.round(y) + p[2] * 0.5f, p[1], p[2]);
+    }
+
+    /** The words are in another language now: written anew. */
+    void rewrite() {
+        for (int[] p : pages.values()) glDeleteTextures(1, new int[]{p[0]}, 0);
+        pages.clear();
     }
 
     // ---- words ----
@@ -1185,10 +1324,14 @@ final class Render {
 
     /** Some words as a picture, made once: its name, how wide, how high, how many rows. */
     private int[] page(String name, float size, int wide, int hand, boolean middle) {
+        return sheet(name, null, size, wide, hand, middle);
+    }
+
+    private int[] sheet(String name, String words, float size, int wide, int hand, boolean middle) {
         String key = name + '/' + Math.round(size) + '/' + wide;
         int[] q = pages.get(key);
         if (q != null) return q;
-        Letters.Page p = letters.write(Lang.say(name), size, wide, hand, middle);
+        Letters.Page p = letters.write(words == null ? Lang.say(name) : words, size, wide, hand, middle);
         int t = one(0);
         bind(15, GL_TEXTURE_2D, t);
         ByteBuffer b = ByteBuffer.allocateDirect(p.w * p.h);
@@ -1277,7 +1420,7 @@ final class Render {
         glViewport(0, 0, sw, sh);
         glClearColor(0.015f, 0.03f, 0.04f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
-        if (pHud == null || stage <= 20 || vNone == 0) return;
+        if (pHud == null || stage <= 21 || vNone == 0) return;
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glBindVertexArray(vNone);

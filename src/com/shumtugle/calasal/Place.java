@@ -11,7 +11,7 @@ final class Place {
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f;
-    Mesh town, townNear, townFar, rocks, rocksFar, land, fall, body, bar, hands, ball, buoy, bush, bushFar, tuft;
+    Mesh town, townNear, townFar, rocks, rocksFar, land, fall, body, bar, hands, ball, room, buoy, bush, bushFar, tuft;
     final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
     final float[][] palms = new float[3][];
     float[] bushes, tufts;
@@ -52,6 +52,7 @@ final class Place {
         buoy = Town.buoy();
         pup = new Pup();
         ball = Pup.ball();
+        room = Room.build();
         if (moves != null) brum = new Brum(moves);
         part = 4;
         ground();

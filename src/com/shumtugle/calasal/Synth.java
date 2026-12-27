@@ -6,7 +6,9 @@ final class Synth {
     // what it is told of the ride
     volatile float rev = 0.15f, speed, afloat, shore = 0.5f, splash, storm, loud;
     /** How many of each there have been: a yap, a whine, thunder; where the last voice was, how loud. */
-    volatile int yaps, whines, thunders;
+    volatile int yaps, whines, thunders, bells;
+    /** Heard from inside: all of it far and dull. */
+    volatile float inside;
     volatile float pan, near;
     private float r = 0.15f, v, a, s = 0.5f, p, st, l;
     private double turn, half, slow1, slow2;
@@ -36,6 +38,31 @@ final class Synth {
         f2a += c2 * (buzz - f2b - 0.25f * f2a);
         f2b += c2 * f2a;
         return (f1a * 0.30f + f2a * 0.16f + buzz * 0.05f) * e;
+    }
+
+    // the bell of the old town: what sounds in it, how loud, how long
+    private static final float[] TONE = {0.5f, 1f, 1.19f, 1.5f, 2f, 2.52f, 3.01f, 4.1f}, WEIGHT = {0.8f, 1f, 0.7f, 0.45f, 0.75f, 0.35f, 0.25f, 0.15f}, HOLD = {5.5f, 4f, 3f, 2.4f, 1.8f, 1.1f, 0.8f, 0.45f};
+    private int rung;
+    private float bt = 99f, in1, in2, near1 = 1f;
+    private final double[] ring = new double[8];
+    private final float[] swing = new float[8];
+
+    private float bell() {
+        if (bells != rung) {
+            rung = bells;
+            bt = 0f;
+            for (int i = 0; i < 8; i++) swing[i] += WEIGHT[i];
+        }
+        if (bt > 9f) return 0f;
+        bt += 1f / RATE;
+        float h = 0f;
+        for (int i = 0; i < 8; i++) {
+            ring[i] += 196f * TONE[i] / RATE;
+            if (ring[i] >= 1) ring[i] -= 1;
+            swing[i] *= 1f - 1f / (HOLD[i] * RATE);
+            h += swing[i] * M4.sin(6.2831853f * (float) ring[i]);
+        }
+        return h * 0.055f * Math.min(1f, bt / 0.004f + 0.2f);
     }
 
     private void start(int k) {
@@ -122,9 +149,14 @@ final class Synth {
 
             // rain on everything near: a hiss, single drops in it
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
-            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2);
-            out[i * 2] = clip((mid + surfL + dog * vl) * l);
-            out[i * 2 + 1] = clip((mid + surfR + dog * vr) * l);
+            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell();
+            float a1 = (mid + surfL + dog * vl) * l, a2 = (mid + surfR + dog * vr) * l;
+            // behind a wall of brick
+            in1 += (a1 - in1) * 0.045f;
+            in2 += (a2 - in2) * 0.045f;
+            near1 += (1f - inside - near1) * 0.0004f;
+            out[i * 2] = clip(a1 * near1 + in1 * 0.55f * (1f - near1));
+            out[i * 2 + 1] = clip(a2 * near1 + in2 * 0.55f * (1f - near1));
         }
     }
 

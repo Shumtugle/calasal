@@ -9,6 +9,11 @@ import android.text.TextPaint;
 
 /** Written with the phone's own type. */
 final class PhoneLetters implements Letters {
+    private static boolean plain(String s) {
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 0x24F && s.charAt(i) != 0x2019) return false;
+        return true;
+    }
+
     @Override
     public Page write(String s, float size, int wide, int hand, boolean middle) {
         TextPaint p = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
@@ -16,6 +21,11 @@ final class PhoneLetters implements Letters {
         p.setColor(0xFFFFFFFF);
         p.setTypeface(hand == BOOK ? Typeface.create(Typeface.SERIF, Typeface.NORMAL) : hand == BOLD ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.create("sans-serif", Typeface.NORMAL));
         if (hand == BOOK) p.setLetterSpacing(0.22f);
+        if (hand == HAND) {
+            // a hand with chalk: the phone's easy type where it has one for these letters
+            p.setTypeface(Typeface.create(plain(s) ? "casual" : "sans-serif-light", Typeface.NORMAL));
+            p.setFakeBoldText(true);
+        }
         StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), p, wide).setAlignment(middle ? Layout.Alignment.ALIGN_CENTER : Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(0f, 1.18f).setIncludePad(false).build();
         int h = Math.max(1, l.getHeight());

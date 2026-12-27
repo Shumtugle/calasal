@@ -34,6 +34,8 @@ final class Sound {
         synth.yaps = w.tale.yaps;
         synth.whines = w.tale.whines;
         synth.thunders = w.tale.thunders;
+        synth.bells = w.tale.bells;
+        synth.inside = w.room.open ? 1f : 0f;
         synth.loud = on ? 0.8f : 0f;
     }
 

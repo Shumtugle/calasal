@@ -12,10 +12,13 @@ the roofs; a machine that drives and floats; and the prologue, a puppy gone into
 - One finger does it. On foot: held, go; aside, turn; pulled down, stop; flicked up, or a second
   finger's tap, jump, and again in the air for higher, and again to beat the arms. Ladders are
   climbed by walking into them. Riding: held, gas; aside, steer; pulled down, brake, then back.
-- Buttons, from the right: the weather, the picture's quality, the sound, down from the machine or
-  up on it, past the prologue or into it again. At the left, frames a second, and how large the
-  picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late.
-- The words are in `assets/lang`, a file a language, chosen by the phone's list of languages.
+- Buttons, from the right: all stands still; down from the machine or up on it. The first opens the
+  room behind the brow, where a slate has the rest: go on, about the job, skip it, the hour, the
+  sound, the picture's quality, the language. The phone's back does the same.
+- It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
+- The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
+  large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late.
+- The words are in `assets/lang`, a file a language, chosen by the phone's list of languages, or on the slate.
 
 ## Building
 

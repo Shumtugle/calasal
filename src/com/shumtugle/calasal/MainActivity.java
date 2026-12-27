@@ -91,6 +91,10 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Back is into the room behind the brow, and out of it; the game is left by the way home. */
+    @Override
+    public void onBackPressed() { view.back(); }
+
     @Override
     protected void onResume() {
         super.onResume();
