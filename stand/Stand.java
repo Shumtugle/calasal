@@ -116,6 +116,10 @@ public final class Stand {
                 world.tale.touch();
             } else if (c[0].equals("slide")) {
                 world.feet.slide();
+            } else if (c[0].equals("lift")) {
+                // lift seconds: the finger lifted, and so long on
+                world.lift();
+                for (int i = 0, n = Math.round(f(c[1]) / dt); i < n; i++) world.update(dt);
             } else if (c[0].equals("jump")) {
                 world.jump();
             } else if (c[0].equals("ride")) {

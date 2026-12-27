@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.5";
+    static final String VERSION = "0.6";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
@@ -497,7 +497,7 @@ final class World {
     private void look(float dt) {
         lamp += ((!foot && mood == NIGHT ? 1f : 0f) - lamp) * Math.min(1f, dt * 4f);
         if (foot) {
-            if (brum != null) feet.pose(brum);
+            if (brum != null) feet.pose(brum, dt);
             M4.place(place, leftX, leftY, leftZ, leftYaw, leftPitch, leftRoll);
             float[] straight = new float[16];
             M4.place(straight, 0f, Rig.BAR_Y, Rig.BAR_Z, 0.3f, 0f, 0f);

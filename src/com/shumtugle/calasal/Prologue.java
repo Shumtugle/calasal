@@ -517,7 +517,7 @@ final class Prologue {
         p.wet = Math.max(0f, p.wet - dt * 0.02f);
         p.leap = p.crouch = 0f;
         drop();
-        float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = 1.9f;
+        float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = 2.4f;
         boolean go = shook > 1.3f && crumbs > 0 && (p.run > 0.05f ? d > near : d > near + 1.4f);
         if (go) {
             // the last of them it can go straight to, among the next few

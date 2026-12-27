@@ -26,7 +26,7 @@ final class Foot {
     /** How long in this state; how high over what is below; how hard the last landing was, fading. */
     float since, above, landed;
     boolean gliding;
-    private float vy, stepT, jog, sprint, jumpFrom, offEdge = 9f, beatAt = 9f, strokes, pulls, landT = 9f;
+    private float vy, stepT, jumpFrom, offEdge = 9f, beatAt = 9f, strokes, pulls, landT = 9f;
     private boolean boosted;
     private int beats;
     private float[] ladder;
@@ -42,7 +42,7 @@ final class Foot {
 
     /** Set down here, still. */
     void place() {
-        vy = jog = sprint = spin = landed = 0f;
+        vy = spin = landed = 0f;
         slides = upFor = 9f;
         wasYaw = w.yaw;
         gliding = boosted = false;
@@ -255,10 +255,9 @@ final class Foot {
             return;
         }
         w.y += (g - w.y) * Math.min(1f, dt * 16f);
-        jog += ((w.speed > 2.9f ? 1f : 0f) - jog) * Math.min(1f, dt * 4f);
-        sprint += ((w.speed > 6f ? 1f : 0f) - sprint) * Math.min(1f, dt * 4f);
-        // the feet keep to the ground: the step's pace goes with the way made
-        stepT += dt * (w.speed < 2.9f ? w.speed / 1.75f : w.speed < 6f ? w.speed / 4.6f : w.speed / 6.6f);
+        // the feet keep to the ground: the step's pace goes with the way made; the last one is finished, not left in the air
+        float step = 1.7f + 2.6f * ease(1.9f, 3.4f, w.speed) + 2.3f * ease(4.8f, 7.6f, w.speed);
+        stepT += dt * Math.max(w.speed / step, 1.15f * gait * (1f - ease(0.8f, 2f, w.speed)));
     }
 
     private void down(int s) {
@@ -309,43 +308,95 @@ final class Foot {
 
     private static float wrap(float a) { return (float) Math.IEEEremainder(a, 2 * Math.PI); }
 
-    /** The figure as it is now. */
-    void pose(Brum b) {
+    // the gait as it is seen: the pace it goes by, how much of it there is over standing; what the last pose was of
+    private float pace, gait, wasPace;
+    private int seen = -1;
+    // the weight thrown about: forward, aside, the arms; each on its own spring
+    private float bow, bowV, sway, swayV, reach, reachV, push;
+
+    private static float ease(float a, float b, float x) {
+        x = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+        return x * x * (3f - 2f * x);
+    }
+
+    /** What is heavy goes on when the feet have stopped, and comes back past where it was. */
+    private void weigh(float dt) {
+        float speed = state == GROUND || state == AIR ? w.speed : 0f, a = Math.max(-14f, Math.min(9f, (speed - wasPace) / Math.max(dt, 1e-3f)));
+        wasPace = speed;
+        push += (a - push) * Math.min(1f, dt * 14f);
+        float on = state == GROUND && slides > SLIDE_LONG ? 1f : 0f, round = wrap(w.yaw - bent) / Math.max(dt, 1e-3f);
+        bent = w.yaw;
+        roundV += (Math.max(-3f, Math.min(3f, round)) - roundV) * Math.min(1f, dt * 8f);
+        // slowing, it leans back against it; stopped, it nods forward, and stands
+        float wantBow = on * (push < 0f ? 0.0165f : 0.010f) * push, wantSway = on * roundV * Math.min(1f, w.speed / 8f) * 0.06f, wantReach = on * Math.max(0f, -push) * 0.022f;
+        float h = Math.min(dt, 0.05f) / 2f;
+        for (int k = 0; k < 2; k++) {
+            bowV += ((wantBow - bow) * 74f - bowV * 7.6f) * h;
+            bow += bowV * h;
+            swayV += ((wantSway - sway) * 60f - swayV * 10f) * h;
+            sway += swayV * h;
+            reachV += ((wantReach - reach) * 46f - reachV * 5.2f) * h;
+            reach += reachV * h;
+        }
+    }
+
+    private float bent, roundV, beatSeen, spread;
+
+    /** The figure as it is now, so long after it was last asked. */
+    void pose(Brum b, float dt) {
         Moves v = b.moves;
+        weigh(dt);
+        b.bow = b.sway = b.reach = 0f;
+        int what = state == GROUND && slides < SLIDE_LONG ? 9 : state;
+        if (what == AIR && seen == AIR && beatAt < beatSeen) b.part(0.14f);
+        beatSeen = beatAt;
+        if (what != seen) {
+            // into the water and the air it goes quickly, out of them with weight
+            if (seen >= 0) b.part(what == AIR ? 0.13f : what == 9 ? 0.2f : 0.24f);
+            seen = what;
+        }
         if (state == SWIM) {
             Poses.swim(v, strokes, b.q, b.p);
-            b.set(w.x, w.y, w.z, w.yaw);
+            b.done(w.x, w.y, w.z, w.yaw, dt);
             return;
         }
         if (state == CLIMB) {
             Poses.pull(v, pulls, b.q, b.p);
-            b.set(w.x, w.y - 0.15f, w.z, w.yaw);
+            b.done(w.x, w.y - 0.15f, w.z, w.yaw, dt);
             return;
         }
-        int idle = v.motion("idle"), walk = v.motion("walk"), run = v.motion("jog");
+        if (state != AIR) spread = 0f;
+        int idle = v.motion("idle"), walk = v.motion("walk"), run = v.motion("jog"), sprint = v.motion("sprint");
         if (state == AIR) {
             int air = v.motion("leap_air"), out = v.motion("jump_air");
             float wide = gliding ? Math.min(1f, Math.max(0f, 1f - vy / 3f)) * Math.min(1f, beatAt * 3f) : 0f;
-            if (since < 0.16f) b.stand(w.x, w.y, w.z, w.yaw, w.speed > 1f ? run : idle, stepT * v.length(run), air, 0.3f + since * 1.4f, since / 0.16f);
-            else b.stand(w.x, w.y, w.z, w.yaw, air, 0.3f + Math.min(beatAt, since) * 1.4f, out, 1.2f + 0.05f * M4.sin(w.time * 1.7f), wide);
+            spread += (wide - spread) * Math.min(1f, dt * 9f);
+            b.stand(air, 0.3f + Math.min(beatAt, since) * 1.4f, out, 1.2f + 0.05f * M4.sin(w.time * 1.7f), spread);
+            b.done(w.x, w.y, w.z, w.yaw, dt);
             return;
         }
-        if (slides < SLIDE_LONG + 0.18f) {
+        if (what == 9) {
             int in = v.motion("slide_start"), on = v.motion("slide"), up = v.motion("slide_end");
             float t = slides;
-            if (t < 0.12f) b.stand(w.x, w.y, w.z, w.yaw, v.motion("sprint"), stepT * v.length(v.motion("sprint")), in, t * 2.4f, t / 0.12f);
-            else if (t < 0.3f) b.stand(w.x, w.y, w.z, w.yaw, in, t * 2.4f, on, t, Math.max(0f, (t - 0.2f) * 10f));
-            else if (t < 0.7f) b.stand(w.x, w.y, w.z, w.yaw, on, t, up, 0f, Math.max(0f, (t - 0.6f) * 10f));
-            else b.stand(w.x, w.y, w.z, w.yaw, up, (t - 0.7f) * 2.2f, run, stepT * v.length(run), Math.max(0f, Math.min(1f, (t - SLIDE_LONG) / 0.18f)));
+            if (t < 0.45f) b.stand(in, t * 1.7f, on, t, ease(0.12f, 0.40f, t));
+            else b.stand(on, t, up, Math.max(0f, t - 0.55f) * 1.4f, ease(0.52f, 0.86f, t));
+            b.done(w.x, w.y, w.z, w.yaw, dt);
             return;
         }
-        float m = Math.max(Math.min(1f, w.speed / 1.2f), 0.75f * spin), t = stepT;
-        if (landT < 0.4f && w.speed < 2.5f) {
-            b.stand(w.x, w.y, w.z, w.yaw, v.motion("jump_land"), 0.08f + landT * 1.3f, idle, w.time, Math.max(0f, landT / 0.4f * 1.4f - 0.4f));
-            return;
-        }
-        if (sprint > 0.02f) b.stand(w.x, w.y, w.z, w.yaw, run, t * v.length(run), v.motion("sprint"), t * v.length(v.motion("sprint")), sprint);
-        else if (jog > 0.02f) b.stand(w.x, w.y, w.z, w.yaw, walk, t * v.length(walk), run, t * v.length(run), jog);
-        else b.stand(w.x, w.y, w.z, w.yaw, idle, w.time, walk, t * v.length(walk), m);
+        // on its feet: which gait is the pace's own affair; from it to standing it takes as long as a last step
+        pace += (w.speed - pace) * Math.min(1f, dt * 9f);
+        float want = Math.max(ease(0.1f, 1.5f, pace), 0.75f * spin);
+        gait += (want - gait) * Math.min(1f, dt * (want > gait ? 11f : 6.5f));
+        float t = stepT;
+        if (pace < 3.4f) b.stand(walk, t * v.length(walk), run, t * v.length(run), ease(1.9f, 3.4f, pace));
+        else b.stand(run, t * v.length(run), sprint, t * v.length(sprint), ease(4.8f, 7.6f, pace));
+        b.over(idle, w.time, 1f - gait);
+        // down from a height, or from a run: into the knees, and up
+        float land = landT < 0.45f ? (1f - ease(0.2f, 0.45f, landT)) * (1f - ease(1.5f, 4.5f, w.speed)) : 0f;
+        b.over(v.motion("jump_land"), 0.08f + landT * 1.3f, land);
+        b.bow = bow;
+        b.sway = sway;
+        b.reach = reach;
+        b.done(w.x, w.y, w.z, w.yaw, dt);
     }
 }

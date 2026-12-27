@@ -32,6 +32,7 @@ the roofs; a water scooter by the pier's landing; and the prologue, a puppy gone
 `stand/run.sh <scene> <folder> [width height]` plays a scene on a computer with the phone's own
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
-prologue through by itself; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets.
+prologue through by itself; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.
