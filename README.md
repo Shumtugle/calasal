@@ -2,7 +2,7 @@
 
 A game for Android: an old southern town by the sea, and those who live in it, people and brums.
 A brum is a giant of brick and stone, put together in a workshop, with a mind of its own. Freedie
-is one, and does the jobs nobody else can. The town is Calasal; the game has no name of its own yet.
+is one, and does the jobs nobody else can. The town and the game share a name.
 
 What there is so far: the shore, with its beach, street, pier and headland; Freedie on foot and on
 the roofs; a machine that drives and floats; and the prologue, a puppy gone into the sea in a storm.

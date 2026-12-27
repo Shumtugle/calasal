@@ -21,6 +21,8 @@ final class Prologue {
     float t, dark, flash, written;
     /** The film's camera: x, y, z, yaw, pitch; null, the operator's own. */
     float[] cam;
+    /** The film's lens: how much of the usual width it takes in. */
+    float lens = 1f;
     float ballX, ballY, ballZ, ballTurn, ballYaw;
     boolean carried, ballKept;
     /** What is to be heard now: a yap, a whine, thunder; taken by whoever plays it. */
@@ -301,35 +303,27 @@ final class Prologue {
 
     private void film() {
         Pup p = pup;
-        float g;
-        if (t < 3.9f) {
-            // low on the sand by the way they come: the ball goes past, then the puppy
-            float k = ease(t / 3.9f);
-            float tx = Noise.mix(ballX, p.x, ease((t - 1.6f) / 1.0f)), tz = Noise.mix(ballZ, p.z, ease((t - 1.6f) / 1.0f));
-            at(62.4f - 0.9f * k, Land.ground(62f, -32.0f) + 0.30f + 0.1f * k, -31.9f, tx, Land.ground(tx, tz) + 0.34f, tz);
-        } else if (t < 7.6f) {
-            // beside it, as fast as it
-            float k = (t - 3.9f) / 3.7f;
-            g = Land.ground(p.x, p.z + 2.2f);
-            at(p.x - 0.75f + 0.6f * k, g + 0.38f, p.z + 1.35f - 0.25f * k, p.x - 0.30f, Land.ground(p.x, p.z) + 0.30f, p.z);
-        } else if (t < 10.9f) {
-            // behind it: the ball, the waves, how large they are
-            float k = ease((t - 7.6f) / 3.3f);
-            g = Land.ground(p.x + 2f, p.z + 1.3f);
-            float ax = Noise.mix(p.x, ballX, 0.55f), az = Noise.mix(p.z, ballZ, 0.55f);
-            at(p.x + 1.25f - 0.3f * k, g + 0.52f + 0.22f * k, p.z + 0.95f + 0.35f * k, ax, Land.ground(p.x, p.z) + 0.42f, az);
-        } else if (t < JUMP - 0.1f) {
-            // its face, from over the water
-            float k = (t - 10.9f) / (JUMP - 11f), fx = M4.sin(p.yaw), fz = -M4.cos(p.yaw), d = 1.05f - 0.25f * k;
-            at(p.x + fx * d - fz * 0.30f, p.y + 0.42f, p.z + fz * d + fx * 0.30f, p.x + fx * 0.1f, p.y + 0.39f, p.z + fz * 0.1f);
-        } else if (t < JUMP + 1.75f) {
-            // from the side, along the foam: it goes in
-            float k = (t - JUMP) / 1.75f;
-            at(STOP_X + 1.9f, 0.85f + 0.1f * k, STOP_Z - 0.8f - 2.6f * k, p.x, Math.max(0.35f, p.y + 0.2f), p.z);
+        // always from some way off: a small thing on a wide shore, never a face
+        if (t < 4.7f) {
+            // on the sand, the ball bowls by; far behind it something comes running
+            lens = 0.62f;
+            float k = ease(t / 4.7f), tx = Noise.mix(ballX, p.x, 0.35f + 0.25f * k), tz = Noise.mix(ballZ, p.z, 0.35f + 0.25f * k);
+            at(51.5f - 1.2f * k, Land.ground(51f, -29.6f) + 0.62f + 0.25f * k, -29.6f, tx, Land.ground(tx, tz) + 0.45f, tz);
+        } else if (t < 9.6f) {
+            // from up by the balustrade: both of them along the edge of the surf
+            lens = 0.50f;
+            float k = ease((t - 4.7f) / 4.9f), tx = Noise.mix(ballX, p.x, 0.5f), tz = Noise.mix(ballZ, p.z, 0.5f);
+            at(47.5f - 5.5f * k, Land.WALK + 2.9f - 0.5f * k, -17.0f, tx, 0.3f, tz - 1.5f);
+        } else if (t < JUMP - 0.2f) {
+            // from behind, from up the beach: it has stopped, the sea goes on
+            lens = 0.68f;
+            float k = ease((t - 9.6f) / (JUMP - 9.8f));
+            at(STOP_X + 5.2f - 0.9f * k, 1.75f - 0.15f * k, STOP_Z + 9.0f - 1.0f * k, STOP_X - 0.6f, 0.75f, STOP_Z - 2.5f);
         } else {
-            // and up, and back: so small a head, so much sea
-            float k = ease((t - JUMP - 1.75f) / 6.2f);
-            at(p.x + 1.9f + 3.6f * k, p.y + 1.0f + 3.6f * k, p.z + 1.6f + 4.6f * k, Noise.mix(p.x, p.x - 3f, k), 0.3f, Noise.mix(p.z, p.z - 9f * k, k));
+            // from the side: in it goes; and up, and back: so small a head, so much sea
+            lens = 0.66f;
+            float k = ease((t - JUMP + 0.2f) / 7.6f);
+            at(STOP_X + 7.0f + 3.0f * k, 1.35f + 4.6f * k, STOP_Z + 3.4f + 2.2f * k, Noise.mix(STOP_X - 1.5f, p.x - 1.0f, k), 0.5f - 0.2f * k, Noise.mix(STOP_Z - 2.0f, p.z - 2.0f, k));
         }
         // held in the hand, in a wind
         film[3] += 0.006f * M4.sin(t * 2.3f) + 0.003f * M4.sin(t * 5.9f);

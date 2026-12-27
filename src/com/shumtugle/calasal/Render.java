@@ -64,7 +64,7 @@ final class Render {
     private final float[] view = new float[16], proj = new float[16], vp = new float[16], back = new float[16], wasVP = new float[16], flip = new float[16], mirrorVP = new float[16];
     private final float[] right = new float[3], up = new float[3], behind = new float[3];
     private final float[] ONE = new float[16];
-    private float tanY, aspect, lastX, lastY, lastZ;
+    private float wasOpen, tanY, aspect, lastX, lastY, lastZ;
     private boolean first = true;
     private int stage;
     private String fault;
@@ -694,7 +694,7 @@ final class Render {
         if (d == null || w.tale.step == Prologue.TITLE) return;
         float dx = d.put[0][12] - w.eyeX, dy = d.put[0][13] - w.eyeY, dz = d.put[0][14] - w.eyeZ, far = dx * dx + dy * dy + dz * dz;
         if (far > 220f * 220f) return;
-        boolean bare = plain || far > 16f * 16f;
+        boolean bare = plain || far > 24f * 24f;
         p.set("uWet", d.wet);
         for (int i = 0; i < Pup.PARTS; i++) {
             p.matrix("uPut", d.put[i]);
@@ -805,7 +805,7 @@ final class Render {
     private void eye() {
         aspect = sw / (float) sh;
         float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
-        tanY = (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open;
+        tanY = (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open * (w.tale.cam != null ? w.tale.lens : 1f);
         float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (aspect > 1f ? 0f : 0.10f), cp = M4.cos(pitch), sp = M4.sin(pitch);
         float[] put = new float[16];
         M4.place(put, 0f, 0f, 0f, w.eyeYaw, pitch, w.eyeRoll);
@@ -826,7 +826,9 @@ final class Render {
         M4.invert(back, vp);
         // a cut in the film is a cut: nothing smears across it
         float mx = w.eyeX - lastX, my = w.eyeY - lastY, mz = w.eyeZ - lastZ;
-        if (first || mx * mx + my * my + mz * mz > 1.7f * 1.7f) System.arraycopy(vp, 0, wasVP, 0, 16);
+        boolean cut = tanY != wasOpen && w.tale.filmed();
+        wasOpen = tanY;
+        if (first || cut || mx * mx + my * my + mz * mz > 1.7f * 1.7f) System.arraycopy(vp, 0, wasVP, 0, 16);
         lastX = w.eyeX;
         lastY = w.eyeY;
         lastZ = w.eyeZ;
