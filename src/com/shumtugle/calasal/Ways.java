@@ -2,18 +2,20 @@ package com.shumtugle.calasal;
 
 /**
  * The streets of the town as lines, and the hill it stands on. An avenue goes up from the sea, two
- * streets cross it, a lane of long steps joins them; none of them straight. How near a street's
+ * streets cross it, a lane of long steps joins them, another runs behind the shore's row; none of them straight. How near a street's
  * middle a place is decides what is laid there: asphalt, a kerb, a pavement, a yard.
  */
 final class Ways {
-    static final int AVENUE = 0, SECOND = 1, THIRD = 2, LANE = 3;
+    static final int AVENUE = 0, SECOND = 1, THIRD = 2, LANE = 3, BACK = 4;
     /** Half the roadway of each; from its middle to the houses' fronts. */
-    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f};
+    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f};
     private static final float[][] MARKS = {
             {-1.0f, -8f, -1.0f, 14f, -4f, 34f, -14f, 70f, -26f, 108f, -36f, 142f, -46f, 172f, -60f, 208f},
             {-172f, 84f, -142f, 87f, -112f, 87f, -80f, 83f, -46f, 76f, -14f, 70f, 16f, 62f, 40f, 59f, 66f, 60f},
             {-176f, 158f, -148f, 163f, -120f, 162f, -92f, 156f, -64f, 149f, -36f, 142f, -8f, 134f, 18f, 130f, 44f, 131f, 68f, 134f},
-            {-60f, 79f, -64f, 96f, -72f, 116f, -76f, 134f, -80f, 153f}};
+            {-60f, 79f, -64f, 96f, -72f, 116f, -76f, 134f, -80f, 153f},
+            // behind the shore's row, paved from wall to wall
+            {-237f, 29.7f, -180f, 29.9f, -120f, 30.6f, -60f, 30.2f, 0f, 30f, 60f, 30.5f, 100f, 30.1f, 127.6f, 29.8f}};
     /** Each line, close-set: x, z, the way along it, how far along; five numbers a point, a meter and a half or so apart. */
     static final float[][] LINE = new float[MARKS.length][];
     /** How far one may go: as far as the streets are done. */

@@ -11,16 +11,24 @@ final class Folk extends Figure {
     private final int who;
     private Mesh m;
     float x, y, z, yaw, stoop;
+    /** Where it stood at first. */
+    float x0, z0;
+    /** Indoors, not to be seen; how fast it walks, how far through its steps it is; the post that stands where it stands. */
+    boolean gone;
+    float pace, steps;
+    float[] post;
     private float time;
     private static final int LEG_L = 15, LEG_R = 19;
 
     Folk(Moves moves, int who) {
         super(moves, who == VET ? 1.0f : 0.95f);
         this.who = who;
+        every = true;
         legs();
         body();
         arms();
         head();
+        sew();
         time = who * 1.7f;
         for (Mesh x : on) if (x != null) x.trim();
     }
@@ -61,20 +69,9 @@ final class Folk extends Figure {
     private static float[] at(float... f) { return f; }
 
     private void legs() {
-        int cloth = who == VET ? TEAL : JEANS;
         for (int s = -1; s <= 1; s += 2) {
-            String side = s < 0 ? "_l" : "_r";
             float x = s * 0.089f;
-            bone("thigh" + side);
-            m.of(Mesh.PLASTER, cloth, 0.95f, Mesh.CLOTH);
-            tube(1, 5, 0.03f, 20, at(0.49f, x, 0f, 0.02f, 0.02f), at(0.505f, x, 0f, 0.055f, 0.058f), at(0.62f, x, -0.004f, 0.064f, 0.070f), at(0.80f, x * 1.03f, 0f, 0.080f, 0.086f), at(0.95f, x * 1.02f, 0.006f, 0.084f, 0.092f), at(1.0f, x, 0.006f, 0.05f, 0.05f));
-            bone("calf" + side);
-            m.of(Mesh.PLASTER, cloth, 0.95f, Mesh.CLOTH);
-            tube(1, 4, 0.035f, 20, at(0.085f, x, 0.022f, 0.052f, 0.058f), at(0.12f, x, 0.018f, 0.055f, 0.060f), at(0.33f, x, 0.014f, 0.056f, 0.062f), at(0.50f, x, 0f, 0.056f, 0.060f), at(0.565f, x, 0f, 0.03f, 0.03f));
-            if (who == OWNER) {
-                m.of(Mesh.PLASTER, BOOT, 0.25f, Mesh.PAINT);
-                tube(1, 0, 0f, 22, at(0.07f, x, 0.022f, 0.052f, 0.056f), at(0.10f, x, 0.022f, 0.057f, 0.064f), at(0.25f, x, 0.016f, 0.064f, 0.072f), at(0.36f, x, 0.012f, 0.070f, 0.076f), at(0.372f, x, 0.012f, 0.071f, 0.077f), at(0.365f, x, 0.012f, 0.060f, 0.064f));
-            }
+            String side = s < 0 ? "_l" : "_r";
             bone("foot" + side);
             if (who == OWNER) m.of(Mesh.PLASTER, BOOT, 0.25f, Mesh.PAINT);
             else m.of(Mesh.PLASTER, 0xEDEDEA, 0.6f, Mesh.DULL);
@@ -84,78 +81,128 @@ final class Folk extends Figure {
         }
     }
 
+    /** All that is sewn, in one: the trousers, the coat with its sleeves, what is under the chin. */
+    private void sew() {
+        m = new Mesh();
+        boolean vet = who == VET;
+        for (int s = -1; s <= 1; s += 2) {
+            float x = s * 0.089f;
+            m.of(Mesh.PLASTER, vet ? TEAL : JEANS, 0.95f, Mesh.CLOTH);
+            tube(1, 5, 0.022f, 22, at(0.08f, x, 0.022f, 0.052f, 0.058f), at(0.12f, x, 0.018f, 0.056f, 0.062f), at(0.25f, x, 0.015f, 0.056f, 0.063f), at(0.40f, x, 0.008f, 0.057f, 0.063f), at(0.53f, x, -0.002f, 0.059f, 0.064f), at(0.66f, x, -0.003f, 0.066f, 0.072f), at(0.80f, x, 0f, 0.078f, 0.085f), at(0.95f, x, 0.004f, 0.082f, 0.090f), at(1.0f, x, 0.004f, 0.05f, 0.05f));
+            if (!vet) {
+                m.of(Mesh.PLASTER, BOOT, 0.25f, Mesh.PAINT);
+                tube(1, 0, 0f, 22, at(0.06f, x, 0.022f, 0.052f, 0.056f), at(0.10f, x, 0.022f, 0.059f, 0.066f), at(0.25f, x, 0.016f, 0.066f, 0.074f), at(0.36f, x, 0.012f, 0.072f, 0.078f), at(0.372f, x, 0.012f, 0.073f, 0.079f), at(0.365f, x, 0.012f, 0.060f, 0.064f));
+            }
+        }
+        final int coat = m.verts;
+        // the coat: from the hem up, falling free of the waist, closing at the neck
+        int c = vet ? COAT : RAIN, how = vet ? Mesh.CLOTH : Mesh.PAINT;
+        float rough = vet ? 0.9f : 0.42f, low = vet ? 0.52f : 0.62f;
+        m.of(Mesh.PLASTER, c, rough, how);
+        tube(1, 7, vet ? 0.014f : 0.016f, 64, at(low + 0.014f, 0f, 0.002f, 0.232f, 0.182f), at(low, 0f, 0.002f, 0.242f, 0.192f), at(low + 0.10f, 0f, 0.002f, 0.230f, 0.180f), at(0.80f, 0f, 0.004f, 0.212f, 0.162f), at(0.95f, 0f, 0.006f, 0.194f, 0.144f),
+                at(1.08f, 0f, 0.006f, 0.180f, 0.131f), at(1.20f, 0f, 0.004f, 0.176f, 0.127f), at(1.31f, 0f, 0.004f, 0.183f, 0.126f), at(1.395f, 0f, 0.008f, 0.190f, 0.113f), at(1.450f, 0f, 0.012f, 0.166f, 0.092f), at(1.488f, 0f, 0.014f, 0.116f, 0.076f), at(1.512f, 0f, 0.014f, 0.078f, 0.068f), at(1.535f, 0f, 0.013f, 0.068f, 0.066f));
+        final int sleeves = m.verts;
+        for (int s = -1; s <= 1; s += 2) along(s, new float[][]{at(0.085f, 0.038f, 1.425f, 0.052f, 0.050f), at(0.13f, 0.044f, 1.430f, 0.066f, 0.066f), at(0.19f, 0.056f, 1.436f, 0.066f, 0.069f), at(0.28f, 0.065f, 1.440f, 0.060f, 0.064f), at(0.38f, 0.069f, 1.441f, 0.056f, 0.059f), at(0.47f, 0.070f, 1.441f, 0.054f, 0.056f),
+                at(0.58f, 0.069f, 1.441f, 0.052f, 0.053f), at(0.69f, 0.066f, 1.441f, 0.052f, 0.051f), at(0.722f, 0.066f, 1.441f, 0.053f, 0.052f), at(0.716f, 0.066f, 1.441f, 0.038f, 0.036f)}, 5, 0.022f);
+        final int seam = m.verts;
+        // the seam it closes by
+        m.of(Mesh.PLASTER, vet ? 0xD9D5CB : 0xC99410, 0.8f, Mesh.CLOTH);
+        int n = 16;
+        for (int k = 0; k < n; k++) {
+            float y0 = low + (1.40f - low) * k / n, y1 = low + (1.40f - low) * (k + 1) / n;
+            m.quad(0.006f, y0, before(y0, low), -0.003f, y0, before(y0, low), -0.003f, y1, before(y1, low), 0.006f, y1, before(y1, low));
+        }
+        final int throat = m.verts;
+        if (!vet) {
+            // under the hood, drawn round the neck
+            m.of(Mesh.PLASTER, c, rough, how);
+            tube(1, 5, 0.02f, 34, at(1.455f, 0f, 0.012f, 0.128f, 0.092f), at(1.485f, 0f, 0.013f, 0.112f, 0.088f), at(1.52f, 0f, 0.014f, 0.092f, 0.087f), at(1.56f, 0f, 0.016f, 0.090f, 0.094f), at(1.60f, 0f, 0.016f, 0.080f, 0.088f));
+        } else {
+            m.of(Mesh.PLASTER, skin(), 0.62f, Mesh.CLOTH);
+            tube(1, 0, 0f, 18, at(1.47f, 0f, 0.012f, 0.056f, 0.056f), at(1.52f, 0f, 0.008f, 0.050f, 0.052f), at(1.60f, 0f, 0.004f, 0.050f, 0.052f));
+        }
+        final int pelvis = moves.bone("pelvis"), sp1 = moves.bone("spine_01"), sp2 = moves.bone("spine_02"), sp3 = moves.bone("spine_03"), head = moves.bone("Head"), neck = moves.bone("neck_01");
+        final int[] cl = {moves.bone("clavicle_l"), moves.bone("clavicle_r")}, up = {moves.bone("upperarm_l"), moves.bone("upperarm_r")}, fore = {moves.bone("lowerarm_l"), moves.bone("lowerarm_r")};
+        final int[] th = {moves.bone("thigh_l"), moves.bone("thigh_r")}, ca = {moves.bone("calf_l"), moves.bone("calf_r")}, fo = {moves.bone("foot_l"), moves.bone("foot_r")};
+        cloth = new Cloth(m, moves.bone.length, new Cloth.Hang() {
+            public void on(int i, float x, float y, float z, float[] w) {
+                int s = x < 0f ? 0 : 1;
+                float ax = Math.abs(x);
+                if (i < coat) {
+                    // a leg
+                    float knee = Noise.step(0.60f, 0.46f, y), hip = Noise.step(0.86f, 0.98f, y), foot = Noise.step(0.13f, 0.07f, y);
+                    w[pelvis] = hip;
+                    w[ca[s]] = (1f - hip) * knee * (1f - 0.6f * foot);
+                    w[fo[s]] = (1f - hip) * knee * 0.6f * foot;
+                    w[th[s]] = (1f - hip) * (1f - knee);
+                } else if (i >= sleeves && i < seam) {
+                    // a sleeve: from the collar bone to the arm, and round the elbow
+                    float out = Noise.step(0.095f, 0.225f, ax), bend = Noise.step(0.405f, 0.53f, ax);
+                    w[fore[s]] = out * bend;
+                    w[up[s]] = out * (1f - bend);
+                    w[cl[s]] = (1f - out) * 0.6f;
+                    w[sp3] = (1f - out) * 0.4f;
+                } else if (i < throat && y < 1.0f) {
+                    // the skirts go with the thighs, the lower the more, the middle with both
+                    float down = 0.62f * Noise.step(1.0f, 0.68f, y), right = Noise.step(-0.17f, 0.17f, x);
+                    w[th[0]] = down * (1f - right);
+                    w[th[1]] = down * right;
+                    w[pelvis] = 1f - down;
+                } else {
+                    float to = i < throat ? 0.55f * Noise.step(0.09f, 0.18f, ax) * Noise.step(1.33f, 1.43f, y) : 0f;
+                    w[cl[s]] = to;
+                    spine(y, w, 1f - to);
+                }
+            }
+
+            private void spine(float y, float[] w, float all) {
+                int[] b = {pelvis, sp1, sp2, sp3, neck, head};
+                float[] at = {0.96f, 1.08f, 1.20f, 1.36f, 1.53f, 1.59f};
+                int k = 0;
+                while (k < 4 && y > at[k + 1]) k++;
+                float u = Noise.step(at[k], at[k + 1], y);
+                w[b[k]] += all * (1f - u);
+                w[b[k + 1]] += all * u;
+            }
+        });
+    }
+
+    /** The sewn part, over the bones. */
+    Cloth cloth;
+
+    /** Where the coat's front is at a height. */
+    private static float before(float y, float low) {
+        float[] h = {low, low + 0.10f, 0.80f, 0.95f, 1.08f, 1.20f, 1.31f, 1.395f, 1.45f}, z = {-0.190f, -0.178f, -0.158f, -0.138f, -0.125f, -0.123f, -0.122f, -0.105f, -0.080f};
+        int k = 0;
+        while (k < h.length - 2 && y > h[k + 1]) k++;
+        float u = Math.max(0f, Math.min(1f, (y - h[k]) / (h[k + 1] - h[k])));
+        return z[k] + (z[k + 1] - z[k]) * u - 0.006f;
+    }
+
+    /** What is stiff on the chest and the hips: a collar, buttons, pockets, what one listens to hearts with. */
     private void body() {
         boolean vet = who == VET;
-        int c = vet ? COAT : RAIN;
-        float rough = vet ? 0.9f : 0.35f;
-        int how = vet ? Mesh.CLOTH : Mesh.PAINT;
-        bone("pelvis");
-        m.of(Mesh.PLASTER, vet ? TEAL : JEANS, 0.95f, Mesh.CLOTH);
-        tube(1, 0, 0f, 24, at(0.80f, 0f, 0.0f, 0.10f, 0.06f), at(0.86f, 0f, 0.008f, 0.155f, 0.105f), at(0.96f, 0f, 0.010f, 0.158f, 0.108f), at(1.04f, 0f, 0.010f, 0.14f, 0.098f));
-        // the skirts of the coat
-        m.of(Mesh.PLASTER, c, rough, how);
-        float low = vet ? 0.54f : 0.70f;
-        tube(1, 9, vet ? 0.022f : 0.012f, 56, at(low + 0.012f, 0f, -0.006f, 0.212f, 0.192f), at(low, 0f, -0.006f, 0.222f, 0.202f), at((0.88f + low) / 2, 0f, -0.004f, 0.206f, 0.184f), at(0.88f, 0f, 0.004f, 0.186f, 0.154f), at(1.0f, 0f, 0.010f, 0.163f, 0.122f), at(1.09f, 0f, 0.008f, 0.146f, 0.106f));
-        // where it is buttoned
-        m.of(Mesh.PLASTER, vet ? 0xD9D5CB : 0xC08E12, 0.8f, Mesh.CLOTH);
-        for (int k = 0; k < 6; k++) {
-            float y0 = 1.02f - (1.02f - low) * k / 6f, y1 = 1.02f - (1.02f - low) * (k + 1) / 6f, z0 = skirt(y0, low), z1 = skirt(y1, low);
-            m.quad(0.006f, y1, z1, -0.002f, y1, z1, -0.002f, y0, z0, 0.006f, y0, z0);
-        }
-        for (int s = -1; s <= 1; s += 2) {
-            // pockets
-            float y = vet ? 0.86f : 0.88f;
-            m.of(Mesh.PLASTER, vet ? 0xE6E2D8 : 0xDDA417, rough, how);
-            m.stone(s * 0.115f, y, -0.122f, 0.05f, 0.055f, 0.022f, 6f, 0f, 1, 8);
-        }
-        bone("spine_01");
-        m.of(Mesh.PLASTER, c, rough, how);
-        tube(1, 5, 0.012f, 30, at(1.00f, 0f, 0.010f, 0.150f, 0.108f), at(1.06f, 0f, 0.008f, 0.147f, 0.106f), at(1.14f, 0f, 0.004f, 0.150f, 0.106f), at(1.20f, 0f, 0.002f, 0.145f, 0.10f));
-        if (vet) {
-            m.of(Mesh.PLASTER, TEAL, 0.9f, Mesh.CLOTH);
-            tube(1, 0, 0f, 30, at(1.045f, 0f, 0.008f, 0.151f, 0.110f), at(1.06f, 0f, 0.008f, 0.153f, 0.112f), at(1.075f, 0f, 0.008f, 0.151f, 0.110f));
-        }
-        bone("spine_02");
-        m.of(Mesh.PLASTER, c, rough, how);
-        tube(1, 5, 0.012f, 30, at(1.12f, 0f, 0.004f, 0.146f, 0.103f), at(1.20f, 0f, 0f, 0.158f, 0.112f), at(1.30f, 0f, 0f, 0.166f, 0.118f), at(1.35f, 0f, 0f, 0.15f, 0.10f));
         bone("spine_03");
-        m.of(Mesh.PLASTER, c, rough, how);
-        tube(1, 0, 0f, 34, at(1.24f, 0f, 0f, 0.150f, 0.103f), at(1.31f, 0f, 0f, 0.167f, 0.118f), at(1.39f, 0f, 0.004f, 0.182f, 0.114f), at(1.45f, 0f, 0.010f, 0.176f, 0.092f), at(1.492f, 0f, 0.014f, 0.125f, 0.072f), at(1.515f, 0f, 0.014f, 0.072f, 0.062f), at(1.52f, 0f, 0.014f, 0.05f, 0.05f));
         if (vet) {
-            // the shirt in the opening, its lapels, what one listens to hearts with, the badge
             m.of(Mesh.PLASTER, TEAL, 0.9f, Mesh.CLOTH);
-            tri(0f, 1.27f, -0.1235f, 0.052f, 1.475f, -0.082f, -0.052f, 1.475f, -0.082f);
+            tri(0f, 1.29f, -0.1315f, 0.050f, 1.475f, -0.088f, -0.050f, 1.475f, -0.088f);
             m.of(Mesh.PLASTER, 0xFFFFFF, 0.9f, Mesh.CLOTH);
             for (int s = -1; s <= 1; s += 2) {
-                tri(0f, 1.262f, -0.127f, s * 0.050f, 1.480f, -0.088f, s * 0.094f, 1.385f, -0.112f);
-                tri(s * 0.050f, 1.480f, -0.088f, s * 0.098f, 1.455f, -0.082f, s * 0.094f, 1.385f, -0.112f);
+                tri(0f, 1.282f, -0.135f, s * 0.048f, 1.482f, -0.092f, s * 0.090f, 1.395f, -0.122f);
+                tri(s * 0.048f, 1.482f, -0.092f, s * 0.094f, 1.460f, -0.092f, s * 0.090f, 1.395f, -0.122f);
             }
             m.of(Mesh.PLASTER, 0x23282B, 0.45f, Mesh.PAINT);
-            m.pipe(new float[]{0.062f, 1.30f, -0.133f, 0.0055f, 0.075f, 1.40f, -0.122f, 0.0055f, 0.074f, 1.485f, -0.075f, 0.0055f, 0.060f, 1.528f, 0.0f, 0.0055f, 0.035f, 1.532f, 0.066f, 0.0055f, 0f, 1.530f, 0.080f, 0.0055f,
-                    -0.035f, 1.532f, 0.066f, 0.0055f, -0.060f, 1.528f, 0.0f, 0.0055f, -0.074f, 1.485f, -0.075f, 0.0055f, -0.070f, 1.40f, -0.122f, 0.0055f, -0.050f, 1.32f, -0.132f, 0.0055f}, 8);
+            m.pipe(new float[]{0.062f, 1.30f, -0.139f, 0.0055f, 0.075f, 1.40f, -0.130f, 0.0055f, 0.078f, 1.485f, -0.085f, 0.0055f, 0.074f, 1.530f, 0.0f, 0.0055f, 0.045f, 1.540f, 0.078f, 0.0055f, 0f, 1.538f, 0.090f, 0.0055f,
+                    -0.045f, 1.540f, 0.078f, 0.0055f, -0.074f, 1.530f, 0.0f, 0.0055f, -0.078f, 1.485f, -0.085f, 0.0055f, -0.070f, 1.40f, -0.130f, 0.0055f, -0.050f, 1.32f, -0.139f, 0.0055f}, 8);
             m.of(Mesh.PLASTER, 0xC9CED0, 0.25f, Mesh.METAL);
-            m.stone(0.062f, 1.285f, -0.134f, 0.017f, 0.017f, 0.007f, 2.4f, 0f, 1, 10);
-            m.of(Mesh.PLASTER, Town.TURQUOISE, 0.4f, Mesh.PAINT);
-            m.stone(-0.112f, 1.345f, -0.098f, 0.017f, 0.017f, 0.006f, 2.4f, 0f, 1, 10);
+            m.stone(0.062f, 1.285f, -0.140f, 0.017f, 0.017f, 0.007f, 2.4f, 0f, 1, 10);
         } else {
             m.of(Mesh.PLASTER, 0xC08E12, 0.4f, Mesh.PAINT);
-            for (int k = 0; k < 3; k++) m.stone(0.004f, 1.27f + 0.075f * k, -0.121f + 0.006f * k * k, 0.009f, 0.009f, 0.005f, 2.4f, 0f, 1, 8);
-        }
-        bone("neck_01");
-        m.of(Mesh.PLASTER, skin(), 0.62f, Mesh.CLOTH);
-        if (vet) tube(1, 0, 0f, 18, at(1.47f, 0f, 0.012f, 0.056f, 0.056f), at(1.52f, 0f, 0.008f, 0.050f, 0.052f), at(1.60f, 0f, 0.004f, 0.050f, 0.052f));
-        else {
-            m.of(Mesh.PLASTER, RAIN, 0.35f, Mesh.PAINT);
-            tube(1, 4, 0.03f, 26, at(1.47f, 0f, 0.014f, 0.095f, 0.076f), at(1.52f, 0f, 0.012f, 0.082f, 0.080f), at(1.57f, 0f, 0.014f, 0.086f, 0.092f), at(1.60f, 0f, 0.016f, 0.07f, 0.08f));
+            for (int k = 0; k < 2; k++) m.stone(0.0015f, 1.30f + 0.09f * k, before(1.30f + 0.09f * k, 0.62f) - 0.002f, 0.010f, 0.010f, 0.005f, 2.4f, 0f, 1, 8);
         }
     }
 
     private int skin() { return who == VET ? SKIN : SKIN2; }
-
-    private static float skirt(float y, float low) {
-        float t = (1.09f - y) / (1.09f - low);
-        return 0.008f - 0.014f * t - (0.106f + 0.096f * (float) Math.pow(t, 0.75)) - 0.010f;
-    }
 
     private void tri(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz) {
         int a = m.corner(ax, ay, az, 0f, 0.1f, -1f, 0f, 0f), b = m.corner(bx, by, bz, 0.3f * Math.signum(bx), 0.4f, -1f, 0.1f, 0.2f), c = m.corner(cx, cy, cz, 0.3f * Math.signum(cx), 0.4f, -1f, 0.2f, 0.2f);
@@ -164,21 +211,8 @@ final class Folk extends Figure {
     }
 
     private void arms() {
-        int c = who == VET ? COAT : RAIN, how = who == VET ? Mesh.CLOTH : Mesh.PAINT;
-        float rough = who == VET ? 0.9f : 0.35f;
         for (int s = -1; s <= 1; s += 2) {
-            String side = s < 0 ? "_l" : "_r";
-            bone("clavicle" + side);
-            m.of(Mesh.PLASTER, c, rough, how);
-            m.stone(s * 0.160f, 1.436f, 0.040f, 0.066f, 0.050f, 0.056f, 2.3f, 0f, 1, 14);
-            bone("upperarm" + side);
-            m.of(Mesh.PLASTER, c, rough, how);
-            float[][] r = {at(0.145f, 0.055f, 1.441f, 0.03f, 0.03f), at(0.165f, 0.062f, 1.441f, 0.056f, 0.060f), at(0.25f, 0.066f, 1.441f, 0.055f, 0.058f), at(0.38f, 0.069f, 1.441f, 0.049f, 0.051f), at(0.47f, 0.070f, 1.441f, 0.046f, 0.047f), at(0.50f, 0.070f, 1.441f, 0.02f, 0.02f)};
-            along(s, r, 4, 0.03f);
-            bone("lowerarm" + side);
-            m.of(Mesh.PLASTER, c, rough, how);
-            along(s, new float[][]{at(0.43f, 0.070f, 1.441f, 0.02f, 0.02f), at(0.445f, 0.070f, 1.441f, 0.045f, 0.046f), at(0.56f, 0.069f, 1.441f, 0.045f, 0.046f), at(0.70f, 0.066f, 1.441f, 0.044f, 0.043f), at(0.712f, 0.066f, 1.441f, 0.045f, 0.044f), at(0.708f, 0.066f, 1.441f, 0.034f, 0.032f)}, 5, 0.035f);
-            bone("hand" + side);
+            bone(s < 0 ? "hand_l" : "hand_r");
             m.of(Mesh.PLASTER, skin(), 0.62f, Mesh.CLOTH);
             along(s, new float[][]{at(0.69f, 0.065f, 1.441f, 0.026f, 0.022f), at(0.735f, 0.063f, 1.441f, 0.030f, 0.020f), at(0.79f, 0.060f, 1.440f, 0.040f, 0.017f), at(0.82f, 0.058f, 1.438f, 0.038f, 0.014f), at(0.828f, 0.058f, 1.437f, 0.03f, 0.01f)}, 0, 0f);
             // the fingers, a little bent; the thumb
@@ -198,7 +232,7 @@ final class Folk extends Figure {
             a[0] *= s;
             o[i] = a;
         }
-        tube(0, folds, deep, 20, o);
+        tube(0, folds, deep, 24, o);
     }
 
     private void head() {
@@ -260,13 +294,34 @@ final class Folk extends Figure {
 
     /** Where it stands and whom it looks at; time goes on by so much. Down on its heels as far as it stoops. */
     void live(float dt, float toX, float toZ) {
-        time += dt;
         float want = (float) Math.atan2(toX - x, -(toZ - z));
-        float by = (float) Math.IEEEremainder(want - yaw, 2 * Math.PI);
-        yaw += by * Math.min(1f, dt * 2.6f);
-        stand(moves.motion("idle"), time * 0.9f, moves.motion("crouch"), time * 0.6f, stoop);
+        yaw += (float) Math.IEEEremainder(want - yaw, 2 * Math.PI) * Math.min(1f, dt * 2.6f);
+        pace += (0f - pace) * Math.min(1f, dt * 6f);
+        pose(dt);
+    }
+
+    /** A step on toward a place at so many meters a second. True, it is there. */
+    boolean walk(float dt, float toX, float toZ, float fast) {
+        float dx = toX - x, dz = toZ - z, d = (float) Math.sqrt(dx * dx + dz * dz);
+        pace += (fast - pace) * Math.min(1f, dt * 5f);
+        stoop += (0f - stoop) * Math.min(1f, dt * 4f);
+        if (d > 0.02f) yaw += (float) Math.IEEEremainder((float) Math.atan2(dx, -dz) - yaw, 2 * Math.PI) * Math.min(1f, dt * 6f);
+        float go = Math.min(d, pace * (1f - 0.8f * stoop) * dt);
+        x += dx / Math.max(d, 1e-4f) * go;
+        z += dz / Math.max(d, 1e-4f) * go;
+        steps += go / 1.32f;
+        pose(dt);
+        return d < 0.1f;
+    }
+
+    private void pose(float dt) {
+        time += dt;
+        int idle = moves.motion("idle"), walk = moves.motion("walk");
+        stand(idle, time * 0.9f, moves.motion("crouch"), time * 0.6f, stoop);
+        float on = Math.min(1f, pace / 0.9f) * (1f - stoop);
+        over(walk, steps * moves.length(walk), on);
         // the feet closer together than a giant's
-        float in = 0.17f * (1f - stoop);
+        float in = 0.17f * (1f - stoop) * (1f - on);
         swing(LEG_L, LEG_L + 3, LEG_L, 0f, -in);
         swing(LEG_R, LEG_R + 3, LEG_R, 0f, in);
         // the head up again to see, the hands held out
@@ -274,5 +329,6 @@ final class Folk extends Figure {
         reach = 0.55f * stoop;
         bow = 0.16f * stoop;
         done(x, y, z, yaw, dt);
+        cloth.lay(put);
     }
 }

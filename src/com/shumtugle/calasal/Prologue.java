@@ -49,6 +49,7 @@ final class Prologue {
         w.release();
         w.stand(-52f, -9.5f, -0.62f);
         carried = ballKept = mounted = home = false;
+        if (pup != null) waiting();
         moved = ridden = 0f;
         shook = 9f;
         to(TITLE);
@@ -254,8 +255,7 @@ final class Prologue {
             }
             if (step == OVER && !set) { if (home) { settle(); set = true; } else beside(); }
             if (step == HAND) hand(dt);
-            else if (home) stays(dt);
-            else if (step >= ASHORE) {
+            else if (step >= ASHORE && !home) {
                 follow(dt);
                 if ((step == WAY || step == OVER) && arrived()) to(HAND);
             }
@@ -627,32 +627,52 @@ final class Prologue {
 
     // ---- at the vets' ----
 
-    private static final float HAND_LONG = 9.2f, CUT = 0.45f;
+    private static final float HAND_LONG = 18f, CUT = 0.45f;
+    // from where they wait to the door and in: so far out from it, so far aside
+    private static final float[][] VET_IN = {{1.9f, -0.35f}, {0.9f, 0f}, {-2.7f, 0f}}, OWNER_IN = {{2.2f, 0.25f}, {0.9f, 0f}, {-2.7f, 0f}};
     private final float[] o2 = new float[2];
-    private int greeted;
+    private int greeted, vetAt, ownAt;
+    private float there, shutAt;
+    /** How far the vets' door stands open, 0 to 1. */
+    float door;
 
-    /** Whether the brum is at the vets' door, on its feet, the puppy with it. */
+    /** Whether the brum is before the vets' door, on its feet, the puppy with it. */
     private boolean arrived() {
         if (w.folk == null || !w.foot || w.feet.state != Foot.GROUND || !free()) return false;
         Quarter.before(2.6f, 0f, o2);
         float dx = w.x - o2[0], dz = w.z - o2[1];
-        return dx * dx + dz * dz < 4.6f * 4.6f && Math.abs(w.y - w.folk[0].y) < 1.2f;
+        return dx * dx + dz * dz < 7f * 7f && Math.abs(w.y - w.folk[0].y) < 1.4f;
     }
 
-    /** Those by the door: they look down the street; at whoever comes near. */
+    /** Those by the door look out for it up and down the street, not at whoever comes: small figures in the rain. */
     private void wait(float dt) {
         for (int i = 0; i < 2; i++) {
             Folk f = w.folk[i];
-            float dx = w.x - f.x, dz = w.z - f.z, ex = f.x - w.eyeX, ez = f.z - w.eyeZ;
-            if (ex * ex + ez * ez > 90f * 90f) continue;
-            boolean near = dx * dx + dz * dz < 12f * 12f;
+            float ex = f.x - w.eyeX, ez = f.z - w.eyeZ;
+            if (f.gone || ex * ex + ez * ez > 90f * 90f) continue;
             f.stoop += (0f - f.stoop) * Math.min(1f, dt * 3f);
-            float a = Quarter.vetsYaw + (i == 0 ? 0.12f : 0.75f * M4.sin(w.time * 0.21f));
-            if (near) f.live(dt, w.x, w.z); else f.live(dt, f.x + M4.sin(a) * 5f, f.z - M4.cos(a) * 5f);
+            float a = Quarter.vetsYaw + (i == 0 ? -1.25f + 0.2f * M4.sin(w.time * 0.17f) : 1.25f + 0.45f * M4.sin(w.time * 0.23f));
+            f.live(dt, f.x + M4.sin(a) * 5f, f.z - M4.cos(a) * 5f);
         }
     }
 
-    /** Filmed: a cut; the puppy off to its own, who is down on her heels to meet it; the brum stands by, and nods. */
+    /** How high the ground, the steps and the floor within are there. */
+    private float under(Folk f, float x, float z) {
+        float out = (x - Quarter.vetsX) * M4.sin(Quarter.vetsYaw) - (z - Quarter.vetsZ) * M4.cos(Quarter.vetsYaw);
+        return out < 0.12f ? Quarter.vetsY : Solid.floor(x, z, f.y + 0.5f);
+    }
+
+    private int goes(Folk f, float[][] way, int at, float dt, float fast) {
+        Quarter.before(way[at][0], way[at][1], o2);
+        if (f.walk(dt, o2[0], o2[1], fast) && at < way.length - 1) at++;
+        f.y += (under(f, f.x, f.z) - f.y) * Math.min(1f, dt * 9f);
+        return at;
+    }
+
+    /**
+     * Filmed: a cut; the puppy off to its own, who is down to meet it. Then up, the vet holds the
+     * door, and all of them go in, seen from behind; it closes on them. The brum stands by, and nods.
+     */
     private void hand(float dt) {
         Pup p = pup;
         Folk vet = w.folk[0], own = w.folk[1];
@@ -660,13 +680,14 @@ final class Prologue {
             dark = Math.max(dark, Math.min(1f, t / (CUT - 0.1f)));
             wait(dt);
             follow(dt);
-            greeted = 0;
+            greeted = vetAt = ownAt = 0;
+            shutAt = 0f;
             return;
         }
         if (greeted == 0) {
             greeted = 1;
             Quarter.before(5.6f, -0.55f, o2);
-            w.put(o2[0], o2[1], Quarter.vetsYaw + 3.1416f + 0.22f);
+            w.put(o2[0], o2[1], Quarter.vetsYaw + 3.1416f + 0.12f);
             w.feet.place();
             Quarter.before(8.2f, 1.5f, o2);
             p.x = o2[0];
@@ -678,15 +699,21 @@ final class Prologue {
             pace = 5f;
         }
         dark = Math.max(0f, 1f - (t - CUT) / 0.45f);
-        // the puppy: straight to her, a leap at the last of it, round her knees, then down on its tail
-        Quarter.before(3.62f, 0.86f, o2);
-        float dx = o2[0] - p.x, dz = o2[1] - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), s = t - CUT;
-        float want = d > 0.25f ? Math.min(5.2f, 1.1f + d * 2.2f) : 0f;
+        float with = greeted >= 2 ? t - there : 0f, s = t - CUT;
+        boolean in = with > 3.3f;
+        // straight to its own, a leap at the last of it; then in at the heels
+        if (in) {
+            o2[0] = own.x - M4.sin(own.yaw) * 0.85f + M4.cos(own.yaw) * 0.22f;
+            o2[1] = own.z + M4.cos(own.yaw) * 0.85f + M4.sin(own.yaw) * 0.22f;
+        } else Quarter.before(3.62f, 0.86f, o2);
+        float dx = o2[0] - p.x, dz = o2[1] - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = in ? 0.12f : 0.25f;
+        float want = d > near ? Math.min(5.2f, (in ? 0.7f : 1.1f) + d * 2.2f) : 0f;
         pace += (want - pace) * Math.min(1f, dt * 7f);
-        float look = d > 0.3f ? (float) Math.atan2(dx, -dz) : (float) Math.atan2(own.x - p.x, -(own.z - p.z));
+        float look = d > 0.3f ? (float) Math.atan2(dx, -dz) : in ? own.yaw : (float) Math.atan2(own.x - p.x, -(own.z - p.z));
         p.yaw += (float) Math.IEEEremainder(look - p.yaw, 2 * Math.PI) * Math.min(1f, dt * 7f);
-        p.x += M4.sin(p.yaw) * pace * dt * (d > 0.25f ? 1f : 0f);
-        p.z -= M4.cos(p.yaw) * pace * dt * (d > 0.25f ? 1f : 0f);
+        float go = d > near ? Math.min(d, pace * dt) : 0f;
+        p.x += (in ? dx / Math.max(d, 1e-3f) : M4.sin(p.yaw)) * go;
+        p.z += (in ? dz / Math.max(d, 1e-3f) : -M4.cos(p.yaw)) * go;
         if (d < 0.35f && greeted == 1) {
             greeted = 2;
             there = t;
@@ -694,58 +721,68 @@ final class Prologue {
             w.hearts.add(liked ? 0 : 50000, 60);
             liked = true;
         }
-        float with = greeted >= 2 ? t - there : 0f, hop = with > 0f && with < 1.5f ? Math.abs(M4.sin(with * 6.28f)) : 0f;
-        p.y = Land.drive(p.x, p.z) + 0.16f * hop;
+        float hop = with > 0f && with < 1.5f ? Math.abs(M4.sin(with * 6.28f)) : 0f;
+        float ground = in ? own.y + (under(own, p.x, p.z) - own.y) : Land.drive(p.x, p.z);
+        p.y += (ground - p.y) * Math.min(1f, dt * 14f);
+        float low = p.y;
+        p.y += 0.16f * hop;
         p.leap = 0.5f * hop;
         p.run += (Math.min(1f, pace / 2.6f) - p.run) * Math.min(1f, dt * 8f);
         p.phase += dt * (7f + 3f * pace) * (pace > 0.25f ? 1f : 0f);
-        p.sit += ((with > 2.1f ? 1f : 0f) - p.sit) * Math.min(1f, dt * 4f);
+        p.sit += ((with > 2.0f && !in ? 1f : 0f) - p.sit) * Math.min(1f, dt * 5f);
         p.wag = 1f;
-        p.nod += ((with > 0f ? 0.42f : 0f) - p.nod) * Math.min(1f, dt * 4f);
-        p.look = with > 2.6f ? 0.5f * M4.sin(with * 1.3f) : 0f;
-        p.shake = p.crouch = p.swim = p.pitch = p.roll = 0f;
+        p.nod += ((with > 0f && !in ? 0.42f : 0f) - p.nod) * Math.min(1f, dt * 4f);
+        p.look = p.shake = p.crouch = p.swim = p.pitch = p.roll = 0f;
         p.blown = 0.2f;
         p.pose();
+        p.y = low;
         next -= dt;
         if (next < 0f) { next = 1.3f; if (with < 3f) voice(0, p.x, p.z, 0.8f); }
-        // she goes down to it; the vet turns to look
-        own.stoop += ((s > 0.25f && t < HAND_LONG + 1f ? 0.92f : 0f) - own.stoop) * Math.min(1f, dt * 3.2f);
-        own.live(dt, p.x, p.z);
-        vet.live(dt, with > 1.2f && with < 4.6f ? p.x : w.x, with > 1.2f && with < 4.6f ? p.z : w.z);
-        if (greeted == 2 && with > 3.4f) { greeted = 3; w.feet.nod(); }
-        shot(s);
-        if (t > HAND_LONG) {
+        // down to meet it; up; and in, after the vet
+        if (with < 2.7f) {
+            own.stoop += ((s > 0.25f ? 0.92f : 0f) - own.stoop) * Math.min(1f, dt * 3.2f);
+            own.live(dt, p.x, p.z);
+        } else if (with < 3.3f) {
+            own.stoop += (0f - own.stoop) * Math.min(1f, dt * 4.5f);
+            Quarter.before(0f, 0f, o2);
+            own.live(dt, o2[0], o2[1]);
+        } else ownAt = goes(own, OWNER_IN, ownAt, dt, 1.35f);
+        if (with < 1.7f) vet.live(dt, own.x, own.z); else vetAt = goes(vet, VET_IN, vetAt, dt, 1.3f);
+        boolean all = ownAt == 2 && Math.hypot(p.x - Quarter.vetsX, p.z - Quarter.vetsZ) > 1.7 && inside(p.x, p.z) && inside(own.x, own.z);
+        if (all && shutAt == 0f) shutAt = t;
+        door += ((shutAt > 0f ? 0f : with > 1.7f ? 1f : 0f) - door) * Math.min(1f, dt * (shutAt > 0f ? 4.5f : 3f));
+        if (greeted == 2 && with > 4.6f) { greeted = 3; w.feet.nod(); }
+        shot(s, with);
+        if (t > HAND_LONG || shutAt > 0f && t > shutAt + 1.7f) {
             if (greeted < 2) {
                 // touched past the best of it: it has been done all the same
                 w.hearts.add(liked ? 0 : 50000, 60);
                 liked = true;
-                settle();
             }
-            home = true;
-            cam = null;
+            settle();
             to(GIVEN);
         }
     }
 
-    private float there;
+    private static boolean inside(float x, float z) { return (x - Quarter.vetsX) * M4.sin(Quarter.vetsYaw) - (z - Quarter.vetsZ) * M4.cos(Quarter.vetsYaw) < -1.0f; }
 
-    /** The camera of it: from down the street, all of them before the white house; then from beside the door, past her, the giant over them. */
-    private void shot(float s) {
-        float y = w.folk[0].y, k;
-        if (s < 4.3f) {
+    /** The camera of it: from down the street, all of them before the white house; then from behind the giant, who sees them in. */
+    private void shot(float s, float with) {
+        float y = w.folk[0].post[3] + 0.5f, k;
+        if (with < 2.6f) {
             k = ease(s / 4.6f);
-            lens = 0.70f;
-            Quarter.before(8.9f - 0.7f * k, 5.3f - 1.0f * k, o2);
+            lens = 0.72f;
+            Quarter.before(9.3f - 0.7f * k, 5.0f - 1.0f * k, o2);
             float x = o2[0], z = o2[1];
             Quarter.before(4.15f, -0.1f, o2);
-            look(x, y + 1.35f, z, o2[0], y + 1.85f, o2[1]);
+            look(x, y + 1.45f, z, o2[0], y + 1.85f, o2[1]);
         } else {
-            k = ease((s - 4.3f) / 4.6f);
-            lens = 0.72f;
-            Quarter.before(1.3f, 4.6f - 0.5f * k, o2);
+            k = ease((with - 2.6f) / 8f);
+            lens = 0.74f - 0.06f * k;
+            Quarter.before(11.0f - 0.9f * k, 1.35f - 0.3f * k, o2);
             float x = o2[0], z = o2[1];
-            Quarter.before(4.2f, 0.1f, o2);
-            look(x, y + 1.15f + 0.25f * k, z, o2[0], y + 1.75f, o2[1]);
+            Quarter.before(1.0f, 0.15f, o2);
+            look(x, y + 2.3f + 0.25f * k, z, o2[0], y + 1.75f, o2[1]);
         }
         film[3] += 0.004f * M4.sin(t * 1.7f);
         film[4] += 0.003f * M4.sin(t * 1.3f + 1f);
@@ -761,34 +798,31 @@ final class Prologue {
         film[4] = (float) Math.atan2(ty - film[1], Math.sqrt(dx * dx + dz * dz)) - 0.10f;
     }
 
-    /** Everyone where the end of it leaves them. */
+    /** Indoors, all three, the door shut. */
     private void settle() {
         home = true;
         cam = null;
-        dark = 0f;
-        Quarter.before(3.62f, 0.86f, o2);
-        pup.x = o2[0];
-        pup.z = o2[1];
-        pup.y = Land.drive(pup.x, pup.z);
-        pup.run = pup.leap = 0f;
-        pup.sit = 1f;
+        dark = door = 0f;
+        pup.away = true;
+        for (int i = 0; w.folk != null && i < 2; i++) {
+            w.folk[i].gone = true;
+            w.folk[i].post[4] = -99f;
+        }
     }
 
-    /** The puppy with its own: sits by the door, looks at who comes, is glad of the brum. */
-    private void stays(float dt) {
-        Pup p = pup;
-        float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz);
-        float turn = (float) Math.IEEEremainder((d < 14f ? (float) Math.atan2(dx, -dz) : Quarter.vetsYaw) - p.yaw, 2 * Math.PI);
-        if (Math.abs(turn) > 0.8f) p.yaw += turn * Math.min(1f, dt * 1.6f);
-        p.look += (Math.max(-1f, Math.min(1f, turn)) - p.look) * Math.min(1f, dt * 3f);
-        p.nod += ((d < 5f ? 0.3f : 0.05f) - p.nod) * Math.min(1f, dt * 3f);
-        p.wag = d < 9f ? 0.9f : 0.2f;
-        p.sit += (1f - p.sit) * Math.min(1f, dt * 3f);
-        p.run = p.leap = p.crouch = p.swim = p.pitch = p.roll = p.shake = 0f;
-        p.blown = 0.1f;
-        p.wet = Math.max(0f, p.wet - dt * 0.02f);
-        p.y = Land.drive(p.x, p.z);
-        p.pose();
+    /** As it was: they wait at the door again. */
+    private void waiting() {
+        door = 0f;
+        pup.away = false;
+        for (int i = 0; w.folk != null && i < 2; i++) {
+            Folk f = w.folk[i];
+            f.gone = false;
+            f.x = f.x0;
+            f.z = f.z0;
+            f.y = Land.drive(f.x, f.z);
+            f.stoop = 0f;
+            f.post[4] = f.y + 1.7f;
+        }
     }
 
     /** The ball: after the film, out beyond the puppy, up and down with the waves. */

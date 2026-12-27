@@ -26,6 +26,8 @@ final class Place {
     Brum brum, brumFar;
     /** Who waits at the vets' door: the vet, the puppy's own. */
     final Folk[] folk = new Folk[2];
+    /** The vets' door: its two leaves. */
+    final Mesh[] leaf = {Town.leaf(1f), Town.leaf(-1f)};
     Pup pup;
     private final float[] spot = new float[2];
     volatile boolean done;
@@ -74,12 +76,13 @@ final class Place {
             for (int i = 0; i < 2; i++) {
                 Folk f = folk[i] = new Folk(moves, i);
                 Quarter.before(i == 0 ? 2.5f : 2.9f, i == 0 ? -1.15f : 0.95f, spot);
-                f.x = spot[0];
-                f.z = spot[1];
+                f.x = f.x0 = spot[0];
+                f.z = f.z0 = spot[1];
                 f.y = Land.drive(f.x, f.z);
                 f.yaw = Quarter.vetsYaw;
                 f.live(0f, f.x + M4.sin(f.yaw), f.z - M4.cos(f.yaw));
                 Solid.post(f.x, f.z, 0.24f, f.y - 0.5f, f.y + 1.7f);
+                f.post = Solid.POSTS.get(Solid.POSTS.size() - 1);
             }
         }
         part = 4;

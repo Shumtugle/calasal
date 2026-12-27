@@ -262,13 +262,14 @@ final class Render {
         glDeleteFramebuffers(2, new int[]{f, g}, 0);
     }
 
+    private int bLast;
     private static final int PIECE = 1 << 20;
     private ByteBuffer bPiece;
 
     private int put(Mesh m, float[] many) {
         int v = array();
         glBindVertexArray(v);
-        glBindBuffer(GL_ARRAY_BUFFER, one(3));
+        glBindBuffer(GL_ARRAY_BUFFER, bLast = one(3));
         // handed over a piece at a time: there is no room for the whole of the town twice
         glBufferData(GL_ARRAY_BUFFER, m.verts * Mesh.BYTES, null, GL_STATIC_DRAW);
         if (bPiece == null) bPiece = ByteBuffer.allocateDirect(PIECE).order(ByteOrder.nativeOrder());
@@ -453,7 +454,10 @@ final class Render {
             for (int k = 0; k < 2; k++) {
                 vFolk[k] = new int[place.folk[k].on.length];
                 for (int i = 0; i < vFolk[k].length; i++) if (place.folk[k].on[i] != null) vFolk[k][i] = put(place.folk[k].on[i], null);
+                vCloth[k] = put(place.folk[k].cloth.mesh, null);
+                bCloth[k] = bLast;
             }
+            for (int k = 0; k < 2; k++) vLeaf[k] = put(place.leaf[k], null);
             w.folk = place.folk;
         }
         bush = new Kind(place.bush, place.bushes);
@@ -745,7 +749,7 @@ final class Render {
     /** The puppy, and its ball: with its coat near by, bare far off. */
     private void pup(Program p, boolean plain) {
         Pup d = place.pup;
-        if (d == null || w.tale.step == Prologue.TITLE) return;
+        if (d == null || d.away && !w.tale.filmed() || w.tale.step == Prologue.TITLE) return;
         float dx = d.put[0][12] - w.eyeX, dy = d.put[0][13] - w.eyeY, dz = d.put[0][14] - w.eyeZ, far = dx * dx + dy * dy + dz * dz;
         if (far > 220f * 220f) return;
         boolean bare = plain || far > 24f * 24f;
@@ -761,6 +765,8 @@ final class Render {
     }
 
     private final int[][] vFolk = new int[2][];
+    private final int[] vCloth = new int[2], bCloth = new int[2], vLeaf = new int[2];
+    private final float[] leafPut = new float[16], doorAt = new float[2];
     private boolean bySide;
 
     /** Those who stand by the vets' door. */
@@ -769,11 +775,32 @@ final class Render {
         for (int k = 0; k < 2; k++) {
             Folk f = place.folk[k];
             float dx = f.x - w.eyeX, dz = f.z - w.eyeZ;
-            if (dx * dx + dz * dz > 90f * 90f || !seen(f.x, f.y + 0.9f, f.z, 1.2f)) continue;
+            if (f.gone || dx * dx + dz * dz > 90f * 90f || p != pDepth && !seen(f.x, f.y + 0.9f, f.z, 1.2f)) continue;
+            // the cloth as it hangs in this frame
+            glBindBuffer(GL_ARRAY_BUFFER, bCloth[k]);
+            f.cloth.now.clear();
+            if (p == pDepth || !bySide) glBufferSubData(GL_ARRAY_BUFFER, 0, f.cloth.mesh.verts * Mesh.BYTES, f.cloth.now);
+            p.matrix("uPut", ONE);
+            draw(vCloth[k], f.cloth.mesh.count);
             for (int i = 0; i < vFolk[k].length; i++) if (f.on[i] != null) {
                 p.matrix("uPut", f.put[i]);
                 draw(vFolk[k][i], f.on[i].count);
             }
+        }
+        p.matrix("uPut", ONE);
+    }
+
+    /** The two leaves of the vets' door, as far open as they are. */
+    private void leaves(Program p) {
+        if (vLeaf[0] == 0) return;
+        float dx = Quarter.vetsX - w.eyeX, dz = Quarter.vetsZ - w.eyeZ;
+        if (dx * dx + dz * dz > 200f * 200f || !seen(Quarter.vetsX, Quarter.vetsY + 1f, Quarter.vetsZ, 2f)) return;
+        for (int k = 0; k < 2; k++) {
+            float way = k == 0 ? 1f : -1f;
+            Quarter.before(-0.30f, -0.70f * way, doorAt);
+            M4.place(leafPut, doorAt[0], Quarter.vetsY, doorAt[1], Quarter.vetsYaw + way * 1.75f * w.tale.door, 0f, 0f);
+            p.matrix("uPut", leafPut);
+            draw(vLeaf[k], place.leaf[k].count);
         }
         p.matrix("uPut", ONE);
     }
@@ -859,7 +886,10 @@ final class Render {
         scene(pBuoy, eyeVP, clip);
         draw(vBuoy, place.buoy.count, w.buoys.length / 8);
         pup(scene(pSolid, eyeVP, clip).set("uNear", 0f), clip != 0f);
-        if (clip == 0f) folk(pSolid);
+        if (clip == 0f) {
+            folk(pSolid);
+            leaves(pSolid);
+        }
     }
 
     /** Whether any of the sea may be in the picture: from up in the town, only looking down toward it. */
@@ -1062,7 +1092,7 @@ final class Render {
         bySide = false;
         if (place.folk[0] != null && !w.room.open && !w.tale.filmed()) for (int n = 0; n < 2; n++) {
             Folk f = place.folk[n];
-            if (Math.abs(f.x - w.x) > 8f || Math.abs(f.z - w.z) > 8f) continue;
+            if (f.gone || Math.abs(f.x - w.x) > 8f || Math.abs(f.z - w.z) > 8f) continue;
             bySide = true;
             lo[0] = Math.min(lo[0], f.x - 0.9f); hi[0] = Math.max(hi[0], f.x + 0.9f);
             lo[2] = Math.min(lo[2], f.z - 0.9f); hi[2] = Math.max(hi[2], f.z + 0.9f);

@@ -41,6 +41,7 @@ final class Quarter {
         along(Ways.THIRD, 1f, 0f, 2, 4, 0.25f);
         along(Ways.SECOND, 1f, 0f, 3, 4, 0.4f);
         along(Ways.SECOND, -1f, 0f, 3, 4, 0.4f);
+        back();
         along(Ways.LANE, 1f, 8f, 2, 3, 0f);
         along(Ways.LANE, -1f, 8f, 2, 3, 0f);
         yards();
@@ -89,7 +90,7 @@ final class Quarter {
         for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++) {
             if (i > 0 && i < nx && j > 0 && j < nz) continue;
             float x = wx(a, a.wide * i / nx, a.deep * j / nz), z = wz(a, a.wide * i / nx, a.deep * j / nz);
-            if (z < Land.YARD + 1.6f || Ways.front(x, z) < by) return false;
+            if (z < Land.FRONT + Town.DEEP + 8f || Ways.front(x, z) < by) return false;
         }
         return true;
     }
@@ -110,8 +111,18 @@ final class Quarter {
     }
 
     /** Houses side by side along one side of a street, now and then a passage between them. */
-    private void along(int line, float side, float from, int least, int most, float shops) {
-        float all = Ways.length(line), w = Ways.WIDE[line], s = from;
+    private void along(int line, float side, float from, int least, int most, float shops) { along(line, side, from, Ways.length(line), least, most, shops, 4); }
+
+    /** The far side of the lane behind the shore's row. Where the quarter ends it is shut: house by house, no way between. */
+    private void back() {
+        float west = Ways.WEST + 236f + 4f, east = Ways.EAST + 237f - 4f;
+        along(Ways.BACK, 1f, 0f, east, 2, 3, 0.1f, 99);
+        along(Ways.BACK, 1f, east, west, 2, 4, 0.2f, 3);
+        along(Ways.BACK, 1f, west, Ways.length(Ways.BACK), 2, 3, 0.1f, 99);
+    }
+
+    private void along(int line, float side, float from, float all, int least, int most, float shops, int row0) {
+        float w = Ways.WIDE[line], s = from;
         Lot last = null;
         int row = 0;
         while (s < all - 6f) {
@@ -131,7 +142,7 @@ final class Quarter {
                 if (e >= all) continue;
                 // its front looks at the street: the way there, square to the front
                 float dx = (bx - ax) / wide, dz = (bz - az) / wide, fx = side * dz, fz = -side * dx;
-                for (float deep = line == Ways.LANE ? 9f : 11.5f; deep > 6.9f && a == null; deep -= 1.5f) {
+                for (float deep = line == Ways.LANE ? 9f : line == Ways.BACK ? 10f : 11.5f; deep > 6.9f && a == null; deep -= 1.5f) {
                     Lot h = new Lot();
                     h.yaw = (float) Math.atan2(fx, -fz);
                     // across the front from its own left: x grows that way
@@ -148,7 +159,7 @@ final class Quarter {
                     h.seed = lots.size();
                     a = h;
                     next = e;
-                    if (last != null && row % 4 == 0 && row > 0) {
+                    if (last != null && row % row0 == 0 && row > 0) {
                         // a passage was left before this one: a way up to the roofs from it
                         if (fwd) h.climbLeft = true; else h.climbRight = true;
                     }
@@ -163,7 +174,7 @@ final class Quarter {
             lots.add(a);
             last = a;
             row++;
-            s = next + (row % 4 == 0 ? 3.4f : 0.02f);
+            s = next + (row % row0 == 0 ? 3.4f : 0.02f);
         }
     }
 
@@ -300,7 +311,7 @@ final class Quarter {
             float z = z0 + j * step;
             for (int i = 0; i <= nx; i++) {
                 float x = x0 + i * step;
-                boolean by = x > -190f && x < 90f || z < 12f;
+                boolean by = x > -190f && x < 90f || z < 56f;
                 road[nx + 1 + i] = by ? Ways.road(x, z) : 9f;
                 yard[nx + 1 + i] = z < Land.FRONT + 6f ? -9f : by ? Math.min(z - Land.FRONT - 6f, Math.min(Ways.front(x, z) - 0.4f, court(x, z))) : 9f;
             }
@@ -436,11 +447,12 @@ final class Quarter {
 
     private void lamps() {
         ArrayList<float[]> l = new ArrayList<float[]>();
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k <= Ways.BACK; k++) {
+            if (k == Ways.LANE) continue;
             float all = Ways.length(k), side = 1f;
-            for (float s = k == Ways.AVENUE ? 40f : 8f; s < all - 2f; s += k == Ways.AVENUE ? 15f : 17f, side = -side) {
+            for (float s = k == Ways.AVENUE ? 40f : 8f; s < all - 2f; s += k == Ways.AVENUE ? 15f : k == Ways.BACK ? 26f : 17f, side = -side) {
                 Ways.at(k, s, p);
-                float d = Ways.HALF[k] + 0.55f, x = p[0] - side * p[3] * d, z = p[1] + side * p[2] * d;
+                float d = k == Ways.BACK ? Ways.WIDE[k] - 0.55f : Ways.HALF[k] + 0.55f, x = p[0] - side * p[3] * d, z = p[1] + side * p[2] * d;
                 if (Ways.road(x, z) < 0.35f) continue;
                 float y = Ways.hill(x, z);
                 t.lampAt(x, y, z);
@@ -466,7 +478,7 @@ final class Quarter {
     /** Across the narrow streets, from house to house: a line, and what was washed. */
     private void washing() {
         int[] colors = {0xF1EBDD, 0xD8E2E4, 0xC8503C, 0xF1EBDD, 0x4A7FA0, 0xE8B64C, 0xEDE4D0, 0x6E9A8C};
-        for (int k = Ways.SECOND; k <= Ways.LANE; k++) for (float s = 22f; s < Ways.length(k) - 12f; s += k == Ways.LANE ? 19f : 31f + 8f * r.nextFloat()) {
+        for (int k = Ways.SECOND; k <= Ways.BACK; k++) for (float s = 22f; s < Ways.length(k) - 12f; s += k == Ways.LANE ? 19f : 31f + 8f * r.nextFloat()) {
             Ways.at(k, s, p);
             float w = Ways.WIDE[k] - 0.1f, ax = p[0] - p[3] * w, az = p[1] + p[2] * w, bx = p[0] + p[3] * w, bz = p[1] - p[2] * w;
             // a house to tie it to on either side

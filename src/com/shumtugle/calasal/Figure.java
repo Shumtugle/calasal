@@ -118,13 +118,16 @@ class Figure {
         set(x, y, z, yaw);
     }
 
+    /** Every bone is wanted, not only those something hangs on. */
+    boolean every;
+
     /** What hangs on the bones put where the pose in q and p has them, the figure there and turned so. */
     void set(float x, float y, float z, float yaw) {
         int n = on.length;
         M4.place(world, x, y, z, yaw, 0f, 0f);
         for (int i = 0; i < 12; i++) world[i] *= size;
         for (int i = 0; i < n; i++) {
-            if (on[i] == null) continue;
+            if (on[i] == null && !every) continue;
             turn(now, q, i * 4, p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
             turn(rest, moves.restQ, i * 4, moves.restP[i * 3], moves.restP[i * 3 + 1], moves.restP[i * 3 + 2]);
             M4.invert(rest, rest);

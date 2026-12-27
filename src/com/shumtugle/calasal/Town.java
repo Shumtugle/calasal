@@ -337,6 +337,15 @@ final class Town {
         m.of(Mesh.WOOD, mix(color, 0x3A2A1E, 0.35f), 0.55f, Mesh.DULL);
         float a = z + deep - 0.06f, b = z + deep + 0.02f;
         m.box(x0, l - 0.05f, a - 0.02f, x1, l + 0.05f, b);
+        if (paint != 0) {
+            // the vets': the leaves are hung apart, to be opened (see leaf); behind them a passage, light at its end
+            m.of(Mesh.PLASTER, 0xF6E4C4, 0.8f, Mesh.CLOTH);
+            hole(x0, y, x1, l - 0.05f, z + deep, 3.2f);
+            m.of(Mesh.PLASTER, 0xFFDFAE, 0.3f, Mesh.LAMP);
+            front(x0, y, x1, l - 0.05f, z + deep + 3.2f);
+            steps(x0 - 0.3f, x1 + 0.3f, y, z);
+            return;
+        }
         for (int k = 0; k < 2; k++) {
             float p = k == 0 ? x0 : mid + 0.008f, q = k == 0 ? mid - 0.008f : x1;
             m.box(p, y, a, q, l, b);
@@ -348,6 +357,21 @@ final class Town {
         m.of(Mesh.PLASTER, 0xB08A48, 0.35f, Mesh.METAL);
         m.box(mid + 0.05f, y + 0.94f, a - 0.09f, mid + 0.08f, y + 1.16f, a - 0.02f);
         steps(x0 - 0.3f, x1 + 0.3f, y, z);
+    }
+
+    /** A leaf of the vets' door, about its hinge at 0, the door's width to the way it is given: its face looks along -z. */
+    static Mesh leaf(float way) {
+        Mesh m = new Mesh();
+        m.of(Mesh.WOOD, mix(TURQUOISE, 0x3A2A1E, 0.25f), 0.55f, Mesh.DULL);
+        float p = Math.min(0f, way * 0.692f), q = Math.max(0f, way * 0.692f), l = 2.095f;
+        m.box(p, 0f, -0.06f, q, l, 0f);
+        m.shade(1.12f);
+        m.box(p + 0.1f, 0.16f, -0.085f, q - 0.1f, 0.92f, 0.012f);
+        m.box(p + 0.1f, 1.06f, -0.085f, q - 0.1f, l - 0.14f, 0.012f);
+        m.of(Mesh.PLASTER, 0xB08A48, 0.35f, Mesh.METAL);
+        float h = way * 0.63f;
+        m.box(h - 0.015f, 0.94f, -0.12f, h + 0.015f, 1.16f, -0.03f);
+        return m.trim();
     }
 
     /** Steps from a sill down to the ground before it. */
@@ -420,30 +444,18 @@ final class Town {
         m.lathe(wall - way * 0.3f, z + 0.75f, new float[]{0.0f, y2 + 3.36f, 0.07f, y2 + 3.4f, 0.08f, y2 + 3.52f}, 10);
     }
 
-    /** Where the place ends: a wall across the street at either end, a garden wall along the lane behind. */
+    /** Where the place ends: a wall across the street at either end; behind, only houses. */
     private void ends() {
-        float n = Land.YARD, w = Land.EAST - 1f, e = Land.STREET_END - 0.2f, up = 90f;
+        float n = Land.YARD, f = n + 7.2f, w = Land.EAST - 1f, e = Land.STREET_END - 0.2f, up = 90f;
         wallAcross(w, Land.PARAPET, Land.FRONT);
         wallAcross(w, Land.FRONT + DEEP, n);
         wallAcross(e, Land.PARAPET, n);
-        // along the lane behind the row a garden wall; open where the avenue goes up
-        float[] g = {w, -11.8f, 3.2f, e};
-        for (int k = 0; k < 4; k += 2) {
-            for (float x = g[k]; x < g[k + 1]; x += 8f) {
-                float x1 = Math.min(x + 8f, g[k + 1]);
-                m.of(Mesh.ROCK, 0xCDB994, 0.9f, Mesh.DULL);
-                m.box(x, Land.STREET - 0.4f, n, x1, Land.WALK + 2.9f, n + 0.45f);
-                m.of(Mesh.TILES, 0xC9694A, 0.8f, Mesh.DULL);
-                m.box(x, Land.WALK + 2.9f, n - 0.12f, x1, Land.WALK + 3.02f, n + 0.57f);
-            }
-            Solid.block(g[k], n, g[k + 1], n + 0.5f, Land.WALK - 2f, Land.WALK + 3f);
-        }
         // past where the streets are done no one goes: what stands there is only to be looked at
-        Solid.veil(w - 60f, n + 0.3f, Ways.EAST, Ways.NORTH + 40f, Land.WALK - 2f, up);
-        Solid.veil(Ways.WEST, n + 0.3f, e + 90f, Ways.NORTH + 40f, Land.WALK - 2f, up);
+        Solid.veil(w - 60f, f, Ways.EAST, Ways.NORTH + 40f, Land.WALK - 2f, up);
+        Solid.veil(Ways.WEST, f, e + 90f, Ways.NORTH + 40f, Land.WALK - 2f, up);
         Solid.veil(Ways.EAST - 1f, Ways.NORTH, Ways.WEST + 1f, Ways.NORTH + 40f, Land.WALK - 2f, up);
-        Solid.veil(w - 60f, Land.PARAPET, w - 0.7f, n + 1.3f, Land.WALK - 2f, up);
-        Solid.veil(e + 0.3f, Land.PARAPET, e + 90f, n + 1.3f, Land.WALK - 2f, up);
+        Solid.veil(w - 60f, Land.PARAPET, w - 0.7f, f + 1f, Land.WALK - 2f, up);
+        Solid.veil(e + 0.3f, Land.PARAPET, e + 90f, f + 1f, Land.WALK - 2f, up);
     }
 
     private void wallAcross(float x, float z0, float z1) {

@@ -17,6 +17,8 @@ final class Pup {
 
     // how it is now: where, which way; how much of each thing it is doing; how wet
     float x, y, z, yaw, pitch, roll;
+    /** Indoors, not to be seen. */
+    boolean away;
     float run, sit, swim, crouch, shake, wag = 0.4f, wet;
     /** Its legs' place in their round; the head's turn and nod; how far the ears are blown back. */
     float phase, look, nod, blown;
