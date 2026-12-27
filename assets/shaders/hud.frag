@@ -115,6 +115,16 @@ void main() {
             float d = seg(vec2(abs(p.x), p.y), vec2(0.23, -0.52), vec2(0.23, 0.52)) - 0.055;
             for (int i = 0; i < 4; i++) d = min(d, seg(vec2(abs(p.x), p.y), vec2(0.0, -0.345 + 0.23 * float(i)), vec2(0.23, -0.345 + 0.23 * float(i))) - 0.04);
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 4 && uWhat == 6) {
+            // a pickup: its cab, its bed, two wheels
+            float d = max(abs(p.x - 0.02) - 0.50, abs(p.y + 0.10) - 0.10);
+            d = min(d, max(abs(p.x + 0.12) - 0.17, abs(p.y - 0.13) - 0.17));
+            d = max(d, -max(abs(p.x + 0.13) - 0.09, abs(p.y - 0.15) - 0.075));
+            for (int i = 0; i < 2; i++) {
+                float l = length(p - vec2(i == 0 ? -0.29 : 0.31, -0.23));
+                d = min(max(d, 0.165 - l), l - 0.115);
+            }
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 2 && uWhat == 6) {
             // the shore: a house over a wave
             float d = max(abs(p.x) - 0.26, abs(p.y - 0.04) - 0.17);

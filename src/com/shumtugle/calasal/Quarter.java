@@ -577,7 +577,7 @@ final class Quarter {
         }
         // the gardens' walls along the street, open before each house's door
         gardens(Ways.BRIDGE, quay1 + 6f, Ways.length(Ways.BRIDGE) - 7f);
-        gardens(Ways.HOME, 7f, Ways.length(Ways.HOME) - 9f);
+        gardens(Ways.HOME, 7f, Ways.ROUNDEL_AT - 8.5f);
     }
 
     private void gardens(int line, float s0, float s1) {

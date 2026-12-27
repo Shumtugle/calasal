@@ -69,6 +69,15 @@ final class Foot {
         }
     }
 
+    /** Carried, sitting: nothing of its own is done. */
+    static final int SITS = 5;
+
+    void sits() {
+        ledTo = null;
+        ladder = null;
+        to(SITS);
+    }
+
     /** The roof last stood on, before the leap; -1 none. */
     private int from = -1;
 
@@ -110,7 +119,7 @@ final class Foot {
 
     /** Up; in the air, on up; that spent, a beat of the arms. */
     void jump() {
-        if (state == LIFT) return;
+        if (state == LIFT || state == SITS) return;
         if (state == SWIM) {
             // out of the water as far as the waist: enough for a low edge
             to(AIR);
@@ -197,6 +206,7 @@ final class Foot {
         w.rev = 0f;
         w.pitch = w.roll = 0f;
 
+        if (state == SITS) return;
         if (state == CLIMB) {
             // up of itself; pulled down and held, down
             climb(dt, w.down && w.atY - w.downY > 0.35f * w.unit ? -1f : 1f);
@@ -534,6 +544,8 @@ final class Foot {
 
     private float bent, roundV, beatSeen, spread;
 
+    private static final float[] SEAT_L = {-0.46f, 0.06f, -0.02f}, SEAT_R = {0.17f, 0.10f, -0.40f};
+
     /** The figure as it is now, so long after it was last asked. */
     void pose(Brum b, float dt) {
         Moves v = b.moves;
@@ -550,6 +562,14 @@ final class Foot {
         if (state == SWIM) {
             Poses.swim(v, strokes, b.q, b.p);
             b.done(w.x, w.y, w.z, w.yaw, dt);
+            return;
+        }
+        if (state == SITS) {
+            b.hung(true, dt);
+            float a = 0.05f * M4.sin(w.time * 0.9f);
+            Poses.sit(v, -0.05f + 0.03f * M4.sin(w.time * 1.3f), 1.25f, 1.05f, 0.35f * M4.sin(w.time * 0.43f), 0.05f, SEAT_L, SEAT_R, b.q, b.p);
+            b.sway = a;
+            b.done(w.x, w.y + 0.10f, w.z, w.yaw, dt);
             return;
         }
         if (state == CLIMB) {

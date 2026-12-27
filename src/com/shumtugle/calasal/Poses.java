@@ -154,6 +154,42 @@ final class Poses {
     }
 
     /**
+     * Sitting, the pelvis at the figure's origin: the back so far forward, the knees so high, the
+     * shins so far under; the head turned and bent; each hand where it is asked to be, from the pelvis.
+     */
+    static void sit(Moves mv, float lean, float knees, float shins, float look, float nod, float[] left, float[] right, float[] q, float[] p) {
+        int n = mv.bone.length;
+        if (turn == null || turn.length != n * 4) {
+            turn = new float[n * 4];
+            g = new float[n * 4];
+            pos = new float[n * 3];
+        }
+        for (int b = 0; b < n; b++) set(b, 0f, 0f, 0f, 1f);
+        axis(SPINE2, 1f, 0f, 0f, -lean * 0.5f);
+        axis(SPINE3, 1f, 0f, 0f, -lean * 0.5f);
+        axis(NECK, 0f, 1f, 0f, look * 0.4f);
+        axis(HEAD, 0f, 1f, 0f, look * 0.6f);
+        then(HEAD, 1f, 0f, 0f, nod);
+        for (int e = 0; e < 2; e++) {
+            int thigh = e == 0 ? THIGH_L : THIGH_R, calf = e == 0 ? CALF_L : CALF_R, foot = e == 0 ? FOOT_L : FOOT_R;
+            axis(thigh, 1f, 0f, 0f, knees);
+            then(thigh, 0f, 0f, 1f, (e == 0 ? 1f : -1f) * 0.10f);
+            axis(calf, 1f, 0f, 0f, -shins);
+            axis(foot, 1f, 0f, 0f, shins - knees);
+        }
+        chain(mv, 0f);
+        float py = pos[PELVIS * 3 + 1], pz = pos[PELVIS * 3 + 2];
+        reach(mv, ARM_L, FORE_L, HAND_L, -1f, left[0], left[1] + py, left[2] + pz);
+        reach(mv, ARM_R, FORE_R, HAND_R, 1f, right[0], right[1] + py, right[2] + pz);
+        for (int b = 0; b < n; b++) {
+            mul(g, b, mv.restQ, b, q, b);
+            p[b * 3] = pos[b * 3];
+            p[b * 3 + 1] = pos[b * 3 + 1] - py;
+            p[b * 3 + 2] = pos[b * 3 + 2] - pz;
+        }
+    }
+
+    /**
      * An arm (side -1 left, 1 right) reaching to its hold, high (1, over the head) or low (0, at
      * the chest): the shoulder where the body put it, the hand at the hold or as near as the arm
      * reaches, the elbow bent out and down; the upper arm and forearm turned from rest to point so.

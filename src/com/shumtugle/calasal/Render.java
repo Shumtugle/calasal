@@ -600,6 +600,11 @@ final class Render {
         for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
         vArm = put(place.arm, null);
         vPost = put(place.post, null);
+        if (place.driver != null) {
+            vDriver = new int[place.driver.on.length];
+            for (int i = 0; i < vDriver.length; i++) if (place.driver.on[i] != null) vDriver[i] = put(place.driver.on[i], null);
+            vDriverFar = put(place.driverFar, null);
+        }
         vCage = put(place.cage, null);
         vGate = put(place.gate, null);
         for (int i = 0; i < Pup.PARTS; i++) {
@@ -905,12 +910,26 @@ final class Render {
         p.set("uIn", 0f, 0f);
     }
 
-    /** The puppy, and its ball: with its coat near by, bare far off. */
+    /** The ball, wherever the waves have it. */
+    private void ball(Program p) {
+        Prologue q = w.tale;
+        float dx = q.ballX - w.eyeX, dz = q.ballZ - w.eyeZ;
+        if (place.pup == null || q.step == Prologue.TITLE || p != pDepth && (dx * dx + dz * dz > 160f * 160f || !seen(q.ballX, q.ballY, q.ballZ, 0.6f))) return;
+        M4.place(ballPut, q.ballX, q.ballY, q.ballZ, q.ballYaw, -q.ballTurn, 0.4f);
+        p.matrix("uPut", ballPut);
+        draw(vBall, place.ball.count);
+        p.matrix("uPut", ONE);
+    }
+
+    /** The puppy: with its coat near by, bare far off. */
     private void pup(Program p, boolean plain) {
+        if (p != pDepth || w.tale.filmed()) ball(p);
         Pup d = place.pup;
         if (d == null || d.away && !w.tale.filmed() || w.tale.step == Prologue.TITLE) return;
         float dx = d.put[0][12] - w.eyeX, dy = d.put[0][13] - w.eyeY, dz = d.put[0][14] - w.eyeZ, far = dx * dx + dy * dy + dz * dz;
-        if (far > 220f * 220f) return;
+        // fifteen pieces: only where there is something to see of them
+        if (p == pDepth && !w.tale.filmed() && Math.abs(d.put[0][12] - w.x) + Math.abs(d.put[0][14] - w.z) > 14f) return;
+        if (p != pDepth && (far > 120f * 120f || !seen(d.x, d.y + 0.4f, d.z, 1.2f)) && !w.tale.filmed()) return;
         boolean bare = plain || far > 24f * 24f;
         inside(p, d.put[0][12], d.put[0][13], d.put[0][14]);
         p.set("uWet", d.wet);
@@ -919,9 +938,6 @@ final class Render {
             draw(bare ? vPupBare[i] : vPup[i], (bare ? d.bare[i] : d.on[i]).count);
         }
         p.set("uWet", 0f).set("uIn", 0f, 0f);
-        M4.place(ballPut, w.tale.ballX, w.tale.ballY, w.tale.ballZ, w.tale.ballYaw, -w.tale.ballTurn, 0.4f);
-        p.matrix("uPut", ballPut);
-        draw(vBall, place.ball.count);
     }
 
     private final int[][] vFolk = new int[2][];
@@ -990,7 +1006,8 @@ final class Render {
     }
 
     private final int[] vCar = new int[Cars.KINDS.length], vCarFar = new int[Cars.KINDS.length], vWheel = new int[Carriage.DIMS.length * 2];
-    private int vArm, vPost;
+    private int vArm, vPost, vDriverFar;
+    private int[] vDriver;
     private final float[] carPut = new float[16], wheelPut = new float[16], onePut = new float[16];
 
     /** The cars, their wheels; the barriers they go through. Into the brum's shadows, only those beside it. */
@@ -1006,7 +1023,24 @@ final class Render {
             M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, slope + c.pitch, c.roll);
             p.matrix("uPut", carPut);
             draw((near ? vCar : vCarFar)[c.look], (near ? place.car : place.carFar)[c.look].count);
-            if (d > 110f * 110f) continue;
+            if (c.duty && vDriver != null) {
+                boolean fine = d < 60f * 60f && !shade;
+                if (fine) {
+                    // who sits at its wheel, moving
+                    w.cars.duty.pose(place.driver);
+                    p.set("uNear", d < 26f * 26f ? 1f : 0f);
+                    for (int k = 0; k < vDriver.length; k++) if (place.driver.on[k] != null) {
+                        p.matrix("uPut", place.driver.put[k]);
+                        draw(vDriver[k], place.driver.on[k].count);
+                    }
+                    p.set("uNear", 0f);
+                } else {
+                    p.matrix("uPut", carPut);
+                    draw(vDriverFar, place.driverFar.count);
+                }
+            }
+            // farther off its wheels are of one piece with it
+            if (!near) continue;
             M4.place(carPut, c.x, c.y, c.z, c.yaw, slope, 0f);
             float[] m = Carriage.DIMS[c.kind];
             for (int k = 0; k < 4; k++) {
@@ -1574,7 +1608,7 @@ final class Render {
         pFinal.set("uTime", w.time).set("uExpose", m[9]).set("uSmear", first ? 0f : near).set("uDrops", Math.max(w.wetGlass, mood == World.STORM ? w.room.open ? 0f : w.tale.filmed() ? 0.08f : w.foot ? 0.2f : 0.34f : 0f));
         pFinal.set("uCalm", CALM[mood]).set("uStorm", m[6]).set("uWarm", m[16], m[17], m[18]).set("uAspect", aspect).set("uSharp", 0.12f).set("uKeep", 1f / W, 1f / H, 0f, 0f);
         float beam = w.time * 0.42f;
-        pFinal.set("uCurtain", w.room.open ? 1f - w.room.in : w.tale.dark, w.tale.flash);
+        pFinal.set("uCurtain", w.room.open ? 1f - w.room.in : w.cars != null && w.cars.duty.white > 0f ? -w.cars.duty.white : w.tale.dark, w.tale.flash);
         pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), w.room.open ? 0f : BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
         full();
         hud();
@@ -1789,7 +1823,7 @@ final class Render {
         pText.use();
         float left = slateX0 + 0.10f * px, wide = slateX1 - slateX0 - 0.20f * px, size = Math.min(Math.min(u * 0.80f, high / 11.5f), wide / 12.3f);
         boolean job = w.tale.step != Prologue.OVER;
-        String head = job ? "call.head" : "slate.walk";
+        String head = w.tale.head();
         int[] h = page(head, size * 1.12f, Math.round(wide), Letters.HAND, false);
         chalk(h, left, top + high * 0.055f, 1.0f, 0.88f, 0.60f, a);
         float y = top + high * 0.055f + h[2] + high * 0.012f;

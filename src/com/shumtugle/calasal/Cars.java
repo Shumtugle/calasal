@@ -8,7 +8,12 @@ package com.shumtugle.calasal;
 final class Cars {
     static final int EACH = 9;
     private static final float CRUISE = 10.5f, SLOW = 4.2f, PICK = 2.2f, BRAKE = 5.5f, SEE = 26f;
-    static final int[][] KINDS = {{Carriage.SEDAN, 0xB5352C}, {Carriage.SMALL, 0x9DD1B8}, {Carriage.VAN, 0xF1EFE8}, {Carriage.HATCH, 0x2D3A57}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xE9B63A}, {Carriage.HATCH, 0xE9E1CB}, {Carriage.SEDAN, 0x6E9DB0}, {Carriage.SMALL, 0xD9473A}};
+    /** The colour of the one on duty. */
+    static final int DUTY = 0xE2A233;
+    /** A kind, a colour, whose clay sits at a pickup's wheel. */
+    static final int[][] KINDS = {{Carriage.SEDAN, 0xB5352C}, {Carriage.SMALL, 0x9DD1B8}, {Carriage.VAN, 0xF1EFE8}, {Carriage.HATCH, 0x2D3A57}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xE9B63A}, {Carriage.HATCH, 0xE9E1CB}, {Carriage.SEDAN, 0x6E9DB0}, {Carriage.SMALL, 0xD9473A}, {Carriage.PICKUP, 0x5F8291, Brum.OCHRE}, {Carriage.PICKUP, 0x8E5140, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.GREEN}};
+    /** How many of those are in the traffic; the last is the one on duty, by itself. */
+    static final int LOOKS = KINDS.length - 1;
 
     /** One of the two ways round: a place every meter, closed; how fast one may go there. */
     static final class Ring {
@@ -29,20 +34,26 @@ final class Cars {
 
     static final class Car {
         Ring ring;
+        /** Goes its own way, not with the traffic. */
+        boolean duty;
         int kind, look;
         /** Where it is, how it lies; its wheels' turn, how far they are turned aside. */
         float x, y, z, yaw, pitch, roll, spin, steer;
         float s, v, aside, dip;
-        private float wantAside, wait, horned, dipV, was;
+        float wantAside;
+        private float wait, horned, dipV, was;
         private boolean trodden;
-        final float[][] solid = {{0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}};
+        final float[][] solid = {{0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}};
     }
 
     final Ring[] rings = new Ring[2];
-    final Car[] all = new Car[EACH * 2];
+    /** All of them; the last is the one on duty. */
+    final Car[] all = new Car[EACH * 2 + 1];
+    static final int MANY = EACH * 2;
     /** The barriers cars alone go through: x, y, z, the way across the road, half its breadth; how far each is up. */
     static final float[][] BARS = new float[2][];
     final float[] up = new float[2];
+    final Duty duty;
     /** For the ear: the nearest one's noise, from which side; how many times a horn was sounded. */
     float loud, pan;
     int horns;
@@ -54,15 +65,17 @@ final class Cars {
     Cars() {
         rings[0] = ring(false);
         rings[1] = ring(true);
-        for (int i = 0; i < all.length; i++) {
+        for (int i = 0; i < MANY; i++) {
             Car c = all[i] = new Car();
             c.ring = rings[i / EACH];
-            c.look = (i * 4 + i / EACH) % KINDS.length;
+            c.look = (i * 4 + i / EACH) % LOOKS;
             c.kind = KINDS[c.look][0];
             c.s = c.ring.n * ((i % EACH) + 0.35f * Noise.hash(i, 3, 5)) / EACH;
             c.v = 8f;
             place(c, 0.02f);
         }
+        all[MANY] = new Car();
+        duty = new Duty(this, all[MANY]);
         float[] p = new float[4];
         BARS[0] = new float[]{Land.EAST - 1f, Land.STREET, 0f, 1.5708f, Land.ROAD};
         Ways.at(Ways.DOWN, 38.8f, p);
@@ -124,7 +137,11 @@ final class Cars {
                 l.add(new float[]{v * v * e[0] + 2 * u * v * mx + u * u * f[0], v * v * e[1] + 2 * u * v * mz + u * u * f[1]});
             }
         }
-        // laid out anew, a place every meter
+        return lay(l, 0f);
+    }
+
+    /** A closed way through some places, laid out anew, a place every meter; no faster on it than so, 0, as cars go. */
+    static Ring lay(java.util.ArrayList<float[]> l, float most) {
         int m = l.size();
         float all = 0f;
         float[] at = new float[m + 1];
@@ -164,7 +181,7 @@ final class Cars {
         }
         for (int i = 0; i < g.n; i++) {
             float bend = Math.abs((float) Math.IEEEremainder(g.yaw[(i + 3) % g.n] - g.yaw[(i + g.n - 3) % g.n], 2 * Math.PI)) / 6f;
-            g.fast[i] = Math.max(SLOW, Math.min(CRUISE, (float) Math.sqrt(2.4f / Math.max(bend, 1e-3f))));
+            g.fast[i] = Math.max(SLOW, Math.min(most > 0f ? most : CRUISE, (float) Math.sqrt(2.4f / Math.max(bend, 1e-3f))));
         }
         // slowed for a bend before it, not in it
         for (int i = 2 * g.n - 1; i >= 0; i--) {
@@ -187,7 +204,8 @@ final class Cars {
             if (Math.abs(c.x - px) + Math.abs(c.z - pz) > 7f) continue;
             float dx = px - c.x, dz = pz - c.z, u = dx * M4.cos(c.yaw) + dz * M4.sin(c.yaw), v = dz * M4.cos(c.yaw) - dx * M4.sin(c.yaw);
             float[] d = Carriage.DIMS[c.kind];
-            if (Math.abs(u) < d[1] + 0.15f && Math.abs(v) < d[0] + 0.15f && py - c.y > d[2] - 0.25f && py - c.y < d[3] + 0.25f) {
+            boolean bed = c.kind == Carriage.PICKUP && Math.abs(u) < 0.95f && v > Carriage.BED_FROM - 0.2f && v < Carriage.BED_TO + 0.2f && py - c.y > Carriage.BED - 0.2f && py - c.y < Carriage.BED + 0.6f;
+            if (bed || Math.abs(u) < d[1] + 0.15f && Math.abs(v) < d[0] + 0.15f && py - c.y > d[2] - 0.25f && py - c.y < d[3] + 0.25f) {
                 under = c;
                 lu = u;
                 lv = v;
@@ -195,7 +213,7 @@ final class Cars {
             }
         }
         loud *= (float) Math.exp(-dt * 4f);
-        for (int i = 0; i < all.length; i++) {
+        for (int i = 0; i < MANY; i++) {
             Car c = all[i], next = all[i / EACH * EACH + (i + 1) % EACH];
             Ring r = c.ring;
             float want = r.fast[(int) c.s % r.n] * (storm ? 0.82f : 1f), gap = ((next.s - c.s) % r.n + r.n) % r.n - Carriage.DIMS[c.kind][0] - Carriage.DIMS[next.kind][0];
@@ -209,6 +227,17 @@ final class Cars {
                 float d = clear(c, w.tale.pup.x, w.tale.pup.y, w.tale.pup.z, 0.35f);
                 if (d < stop) { stop = d - 3.6f; blocked = d < 8f; }
             }
+            Car y = duty.car;
+            if (Math.abs(y.x - c.x) + Math.abs(y.z - c.z) < 44f) for (int e = -1; e <= 1; e++) {
+                float d = clear(c, y.x + 1.9f * e * M4.sin(y.yaw), y.y, y.z - 1.9f * e * M4.cos(y.yaw), 1.0f);
+                if (d < stop) stop = d - 2.6f;
+            }
+            if (y.v > 1f) {
+                // where the three streets meet, it goes first
+                float mx = c.x - duty.crossX, mz = c.z - duty.crossZ, hx = y.x - duty.crossX, hz = y.z - duty.crossZ, mine = (float) Math.sqrt(mx * mx + mz * mz);
+                if (mine > 10f && mine < 30f && hx * hx + hz * hz < 30f * 30f && mx * M4.sin(c.yaw) - mz * M4.cos(c.yaw) < 0f) stop = Math.min(stop, mine - 11f);
+            }
+            float back = duty.waited > 1.2f && c.v < 0.1f && Math.abs(y.x - c.x) + Math.abs(y.z - c.z) < 9f ? 1.3f : 0f;
             if (blocked && c.v < 0.4f) c.wait += dt; else if (!blocked) c.wait = Math.max(0f, c.wait - dt * 2f);
             c.horned += dt;
             // no barrier is raised for one with a rider on the roof
@@ -230,7 +259,8 @@ final class Cars {
             float v0 = c.v;
             c.v = want > c.v ? Math.min(want, c.v + PICK * dt) : Math.max(want, c.v - BRAKE * dt);
             c.aside += Math.max(-1.7f * dt, Math.min(1.7f * dt, c.wantAside - c.aside)) * Math.min(1f, c.v);
-            c.s = (c.s + c.v * dt) % r.n;
+            // nose to nose with it: a little back
+            c.s = (c.s + c.v * dt - back * dt + r.n) % r.n;
             // what is on it presses it down on its springs; braking, it nods
             float load = c == under ? 0.075f : 0f;
             if (c == under && !c.trodden) { c.dipV -= 0.9f; c.trodden = true; if (c.horned > 2f) { c.horned = 0f; horns++; } }
@@ -241,15 +271,10 @@ final class Cars {
             c.pitch += (0.0065f * acc - c.pitch) * Math.min(1f, dt * 5f);
             c.spin += c.v * dt / Carriage.DIMS[c.kind][5];
             place(c, dt);
-            if (far < 60f * 60f) {
-                float n = (0.25f + c.v / CRUISE) / (1f + (float) Math.sqrt(far) / 9f);
-                if (n > loud) {
-                    loud += (n - loud) * Math.min(1f, dt * 8f);
-                    float d = (float) Math.sqrt(far) + 0.1f;
-                    pan = (dx * M4.cos(w.eyeYaw) + dz * M4.sin(w.eyeYaw)) / d;
-                }
-            }
+            heard(c, dx, dz, far, dt);
         }
+        duty.update(dt);
+        heard(duty.car, duty.car.x - w.eyeX, duty.car.z - w.eyeZ, (duty.car.x - w.eyeX) * (duty.car.x - w.eyeX) + (duty.car.z - w.eyeZ) * (duty.car.z - w.eyeZ), dt);
         if (under != null) {
             float turn = (float) Math.IEEEremainder(under.yaw - was, 2 * Math.PI);
             w.x = under.x + lu * M4.cos(under.yaw) - lv * M4.sin(under.yaw);
@@ -261,10 +286,21 @@ final class Cars {
         riding = under;
         for (int k = 0; k < 2; k++) {
             boolean one = false;
-            for (int i = 0; i < all.length && !one; i++) one = all[i] != under && Math.abs(all[i].x - BARS[k][0]) + Math.abs(all[i].z - BARS[k][2]) < 17f;
+            for (int i = 0; i < MANY && !one; i++) one = all[i] != under && Math.abs(all[i].x - BARS[k][0]) + Math.abs(all[i].z - BARS[k][2]) < 17f;
             up[k] += Math.max(-0.7f * dt, Math.min(1.1f * dt, (one ? 1f : 0f) - up[k]));
         }
         movers();
+    }
+
+    private void heard(Car c, float dx, float dz, float far, float dt) {
+        if (far < 60f * 60f) {
+            float n = (0.25f + c.v / CRUISE) / (1f + (float) Math.sqrt(far) / 9f);
+            if (n > loud) {
+                loud += (n - loud) * Math.min(1f, dt * 8f);
+                float d = (float) Math.sqrt(far) + 0.1f;
+                pan = (dx * M4.cos(w.eyeYaw) + dz * M4.sin(w.eyeYaw)) / d;
+            }
+        }
     }
 
     /** The one whose roof is stood on; null, none. */
@@ -275,7 +311,7 @@ final class Cars {
     /** What of it is solid now, for those close by. */
     private void movers() {
         int n = 0;
-        for (int i = 0; i < all.length; i++) if (Math.abs(all[i].x - w.x) + Math.abs(all[i].z - w.z) < 30f) n += 2;
+        for (int i = 0; i < all.length; i++) if (Math.abs(all[i].x - w.x) + Math.abs(all[i].z - w.z) < 30f) n += all[i].kind == Carriage.PICKUP ? 3 : 2;
         float[][] l = Solid.MOVERS.length == n ? Solid.MOVERS : new float[n][];
         n = 0;
         for (int i = 0; i < all.length; i++) {
@@ -283,11 +319,12 @@ final class Cars {
             if (Math.abs(c.x - w.x) + Math.abs(c.z - w.z) >= 30f) continue;
             l[n++] = c.solid[0];
             l[n++] = c.solid[1];
+            if (c.kind == Carriage.PICKUP) l[n++] = c.solid[2];
         }
         Solid.MOVERS = l;
     }
 
-    private void place(Car c, float dt) {
+    void place(Car c, float dt) {
         Ring r = c.ring;
         float a = Carriage.DIMS[c.kind][4];
         r.at(c.s + a, c.aside, o);
@@ -302,14 +339,20 @@ final class Cars {
         c.yaw = yaw;
         c.was = (float) Math.atan2(fy - o[1], 2f * a);
         float[] d = Carriage.DIMS[c.kind];
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < 3; k++) {
             float[] b = c.solid[k];
-            // the body, as high as its belt; the cabin on it
+            // the body, as high as its belt; the cabin on it; of a pickup, the frame with its bed, the cab, the bonnet
             b[0] = -(b[2] = d[1] * (k == 0 ? 0.98f : 0.80f));
             b[1] = k == 0 ? -d[0] : c.kind == Carriage.VAN ? -1.2f : -0.5f;
             b[3] = k == 0 ? d[0] : c.kind == Carriage.VAN ? d[0] : 1.25f;
             b[4] = c.y;
             b[5] = c.y + (k == 0 ? d[2] : d[3]) + c.dip;
+            if (c.kind == Carriage.PICKUP) {
+                b[0] = -(b[2] = k == 2 ? 0.66f : 0.92f);
+                b[1] = k == 1 ? -1.10f : -d[0];
+                b[3] = k == 0 ? d[0] : k == 1 ? Carriage.BED_FROM : -1.10f;
+                b[5] = c.y + (k == 0 ? Carriage.BED : k == 1 ? d[3] : 1.20f) + c.dip;
+            }
             b[7] = M4.cos(yaw);
             b[8] = M4.sin(yaw);
             b[9] = c.x;
@@ -321,7 +364,7 @@ final class Cars {
     static float slope(Car c) { return c.was; }
 
     /** How far it may go before it touches one so wide, there; far, if it would not. */
-    private float clear(Car c, float px, float py, float pz, float r) {
+    float clear(Car c, float px, float py, float pz, float r) {
         if (Math.abs(c.x - px) + Math.abs(c.z - pz) > SEE + 14f || py > c.y + 2.3f || py < c.y - 1.5f) return 99f;
         float half = Carriage.DIMS[c.kind][0], wide = Carriage.DIMS[c.kind][1] + r + 0.12f;
         for (float a = half * 0.4f; a < SEE; a += 1f) {
@@ -333,7 +376,7 @@ final class Cars {
     }
 
     /** Whether it would pass so far aside in its own lane. */
-    private boolean room(Car c, float aside, float px, float py, float pz) {
+    boolean room(Car c, float aside, float px, float py, float pz) {
         float keep = c.wantAside;
         c.wantAside = aside;
         boolean open = clear(c, px, py, pz, 0.7f) > 90f;
@@ -342,9 +385,9 @@ final class Cars {
     }
 
     /** Whether it is still beside one it goes round. */
-    private boolean by(Car c, float px, float pz) {
+    boolean by(Car c, float px, float pz) {
         c.ring.at(c.s - 1.5f, 0f, o);
-        for (float a = -5f; a < 7f; a += 1f) {
+        for (float a = -3f - Carriage.DIMS[c.kind][0]; a < 6f + Carriage.DIMS[c.kind][0]; a += 1f) {
             c.ring.at(c.s + a, 0f, o);
             float dx = px - o[0], dz = pz - o[2];
             if (dx * dx + dz * dz < 2.4f * 2.4f) return true;

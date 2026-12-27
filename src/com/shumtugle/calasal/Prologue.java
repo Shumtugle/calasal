@@ -8,9 +8,11 @@ package com.shumtugle.calasal;
  * All of it may be skipped at any moment; the puppy then goes where the brum goes, until it is home.
  */
 final class Prologue {
-    static final int TITLE = 0, CHASE = 1, CALL = 2, GO = 3, BACK = 4, ASHORE = 5, WAY = 6, HAND = 7, GIVEN = 8, OVER = 9;
+    static final int TITLE = 0, CHASE = 1, CALL = 2, GO = 3, BACK = 4, ASHORE = 5, WAY = 6, HAND = 7, GIVEN = 8, OVER = 9, CALLED = 10, RIDE = 11, HOME = 12;
     /** The town calls: the bell, and the camera looks where the trouble is, so long before the words. */
     static final float LOOK = 5.2f;
+    /** The one on duty sounds its horn, and the camera looks there, so long; by the last house, a look back. */
+    private static final float HORN = 2.8f, GAZE = 2.1f;
     private static final float TITLE_LONG = 4.2f, CHASE_LONG = 21.5f;
     // the ball's way over the sand and into the sea: when, x, z
     private static final float[][] BALL_WAY = {{-2f, 90f, -26f}, {0f, 78f, -27f}, {2.5f, 66.5f, -29f}, {5f, 55f, -32.5f}, {7.5f, 45.5f, -37f}, {9f, 41f, -40.6f}, {10.2f, 38.6f, -44.6f}, {12f, 36.5f, -50f}, {16f, 31.5f, -59f}, {24f, 25f, -76f}};
@@ -36,6 +38,8 @@ final class Prologue {
     boolean liked;
     /** The puppy is with its own, and stays there. */
     boolean home;
+    /** Taken home once, or got there by itself. */
+    boolean rode;
     private boolean paid;
     float heardPan, heardLoud;
     private float next, moved, wasX, wasZ, ridden, bolt = 6f, shook = 9f, wander;
@@ -48,7 +52,7 @@ final class Prologue {
         w.mood(World.STORM);
         w.release();
         w.stand(-52f, -9.5f, -0.62f);
-        carried = ballKept = mounted = home = false;
+        carried = ballKept = mounted = home = rode = false;
         if (pup != null) waiting();
         moved = ridden = 0f;
         shook = 9f;
@@ -60,7 +64,7 @@ final class Prologue {
         t = 0f;
         written = 0f;
         cam = null;
-        if (s == CALL || s == ASHORE || s == HAND || s == GIVEN) w.release();
+        if (s == CALL || s == ASHORE || s == HAND || s == GIVEN || s >= CALLED) w.release();
         if (s == CALL) w.eye.cut();
         if (s == GO) {
             wasX = w.x;
@@ -73,6 +77,11 @@ final class Prologue {
 
     /** Whether it is being filmed: nothing but the picture. */
     boolean filmed() { return step == TITLE || step == CHASE; }
+
+    private Duty duty() { return w.cars == null ? null : w.cars.duty; }
+
+    /** Whether the one on duty waits to take the brum home. */
+    private boolean waits() { return step == OVER && home && !rode && duty() != null && duty().state == Duty.STANDS; }
 
     /** A touch when it is not the brum's to hear: on with it. */
     void touch() {
@@ -87,9 +96,12 @@ final class Prologue {
         else if (step == HAND) {
             // on to its end, everyone where they would be
             if (t < HAND_LONG - 0.4f) t = Math.max(t, HAND_LONG - 0.4f);
-        } else if (step == CALL || step == ASHORE || step == GIVEN) {
+        } else if (step == CALLED && t < HORN) t = HORN;
+        else if (step == HOME && t < GAZE) t = GAZE;
+        else if (step == RIDE) { if (t > 0.6f) { duty().skip(); dark = 0.7f; } }
+        else if (step == CALL || step == ASHORE || step == GIVEN || step == CALLED || step == HOME) {
             if (written < 1f) written = 1f;
-            else to(step == CALL ? GO : step == ASHORE ? WAY : OVER);
+            else to(step == CALL ? GO : step == ASHORE ? WAY : step == GIVEN && !rode && duty() != null && duty().state == Duty.STANDS ? CALLED : OVER);
         }
     }
 
@@ -98,6 +110,8 @@ final class Prologue {
         if (step == OVER) { begin(); return; }
         if (step < GO) { to(GO); dark = 0f; return; }
         if (step == HAND || step == GIVEN) { settle(); to(OVER); return; }
+        if (step == CALLED || step == HOME) { to(OVER); return; }
+        if (step == RIDE) { duty().skip(); return; }
         if (step >= ASHORE) { to(OVER); return; }
         carried = false;
         if (!w.foot || w.feet.state != Foot.GROUND) w.landing();
@@ -106,7 +120,10 @@ final class Prologue {
     }
 
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return reading ? about() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : null; }
+    String card() { return reading ? about() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : step == CALLED && t > HORN ? "pickup" : step == HOME && t > GAZE ? "there" : null; }
+
+    /** What the slate has at its head. */
+    String head() { return step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
 
     /** Whether the puppy is still to be brought to the vets': on the job, or after, on a walk. */
     private boolean leads() { return step == WAY || step == OVER && !home && w.folk != null; }
@@ -136,11 +153,11 @@ final class Prologue {
     }
 
     /** What the job is now, by its text's name. */
-    String about() { return step >= ASHORE ? "ashore" : "call"; }
+    String about() { return step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
 
     /** The sign over the goal touched: what the job is, once more. */
     void again() {
-        if (step != GO && step != BACK && !leads() || reading) return;
+        if (step != GO && step != BACK && !leads() && !waits() || reading) return;
         reading = true;
         written = 1f;
         w.release();
@@ -162,6 +179,11 @@ final class Prologue {
             if (t < 7f) return step == WAY ? "hint.way" : "hint.vets";
             float dx = w.x + 35f, dz = w.z - 138f;
             return dx * dx + dz * dz < 22f * 22f ? "hint.turn" : null;
+        }
+        if (waits() && t < 7f) return "hint.pickup";
+        if (step == OVER && home && duty() != null && duty().state == Duty.STANDS && w.foot) {
+            float dx = w.x - duty().car.x, dz = w.z - duty().car.z;
+            if (dx * dx + dz * dz < 64f) return "hint.bed";
         }
         if (step != BACK) return null;
         if (!w.foot && Math.abs(w.x - Land.MOOR_X) < 7f && Math.abs(w.z - Land.MOOR_Z) < 8f) return "hint.leave";
@@ -188,6 +210,18 @@ final class Prologue {
             toVets();
             System.arraycopy(led, 0, o, 0, 3);
             return 0;
+        }
+        if (waits()) {
+            Cars.Car c = duty().car;
+            float dx = c.x - w.x, dz = c.z - w.z;
+            if (dx * dx + dz * dz > 50f * 50f) {
+                // far off: along the streets, as before
+                toVets();
+                System.arraycopy(led, 0, o, 0, 3);
+                return 4;
+            }
+            o[0] = c.x; o[1] = c.y + 3.3f; o[2] = c.z;
+            return 4;
         }
         return -1;
     }
@@ -242,7 +276,16 @@ final class Prologue {
         } else {
             dark = Math.max(0f, dark - dt * 0.9f);
             if (step == CALL) call(dt);
-            if (step == CALL && t > LOOK || step == ASHORE || step == GIVEN) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.6f));
+            if (step == CALLED) called(dt);
+            if (step == RIDE) ride(dt);
+            if (step == HOME) arrived(dt);
+            if (step == OVER && home && duty() != null) {
+                if (free() && duty().boarded(dt)) { duty().take(); to(RIDE); dark = 0.8f; }
+                // there by its own feet: that is as good
+                float hx = w.x - Quarter.homeX, hz = w.z - Quarter.homeZ;
+                if (!rode && hx * hx + hz * hz < 17f * 17f) rode = true;
+            }
+            if (step == CALLED && t > HORN || step == HOME && t > GAZE || step == CALL && t > LOOK || step == ASHORE || step == GIVEN) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.6f));
             if (step == GO) go(dt);
             else if (step == CALL) adrift(dt);
             if (carried) aboard(dt);
@@ -865,6 +908,47 @@ final class Prologue {
     }
 
     private static boolean inside(float x, float z) { return (x - Quarter.vetsX) * M4.sin(Quarter.vetsYaw) - (z - Quarter.vetsZ) * M4.cos(Quarter.vetsYaw) < -1.0f; }
+
+    /** Its horn, and a look at it over the brum's shoulder. */
+    private void called(float dt) {
+        if (rang == 0 && t > 0.35f) { rang = 1; w.cars.horns++; }
+        if (rang == 1 && t > 0.95f) { rang = 2; w.cars.horns++; }
+        Cars.Car c = duty().car;
+        float k = ease(t / 6f);
+        lens = 0.80f - 0.06f * k;
+        Quarter.before(8.3f - 0.5f * k, 3.4f - 0.9f * k, o2);
+        look(o2[0], w.folk[0].post[3] + 0.5f > -90f ? Quarter.vetsY + 1.35f : c.y + 1.7f, o2[1], c.x, c.y + 1.25f, c.z);
+        cam = film;
+        if (t > HORN + 0.1f && written >= 1f) rang = 0;
+    }
+
+    private int rang;
+
+    private void ride(float dt) {
+        Duty d = duty();
+        w.hearts.drift(0.45f);
+        if (d.state == Duty.TAKES) {
+            float[] c = d.film();
+            System.arraycopy(c, 0, film, 0, 5);
+            lens = d.lens;
+            cam = film;
+            return;
+        }
+        d.off();
+        w.hearts.add(rode ? 0 : 20000, 40);
+        rode = true;
+        dark = Math.max(dark, 0.6f);
+        to(HOME);
+        arrived(dt);
+    }
+
+    /** By the last house: a look from the one who drove. */
+    private void arrived(float dt) {
+        float[] c = duty().window();
+        System.arraycopy(c, 0, film, 0, 5);
+        lens = duty().lens;
+        cam = film;
+    }
 
     /** The camera of it: from down the street, all of them before the white house; then from behind the giant, who sees them in. */
     private void shot(float s, float with) {

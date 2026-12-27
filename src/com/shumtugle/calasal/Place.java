@@ -35,6 +35,10 @@ final class Place {
     Cars cars;
     final Mesh[] car = new Mesh[Cars.KINDS.length], carFar = new Mesh[Cars.KINDS.length], wheel = new Mesh[Carriage.DIMS.length * 2];
     Mesh arm, post;
+    /** Who drives the one on duty, and the same of one piece for afar; those who drive the other pickups. */
+    Brum driver;
+    Mesh driverFar;
+    private final Mesh[][] atWheel = new Mesh[Cars.KINDS.length][];
     private final float[] spot = new float[2];
     volatile boolean done;
     /** How much of it is ready, 0 to 1. */
@@ -62,6 +66,18 @@ final class Place {
         }
     }
 
+    /** A car with its wheels on, all of one piece: for afar. */
+    private Mesh shod(Mesh body, int kind) {
+        float[] m = Carriage.DIMS[kind];
+        Mesh[] all = {body, null, null, null, null};
+        for (int k = 0; k < 4; k++) {
+            float[] at = new float[16];
+            M4.place(at, (k % 2 == 0 ? 1f : -1f) * (m[1] - 0.115f), m[5], k < 2 ? -m[4] : m[4], 0f, 0f, 0f);
+            all[k + 1] = Carriage.wheel(m[5], k % 2 == 0 ? 1 : -1, false).put(at);
+        }
+        return Mesh.join(all);
+    }
+
     private synchronized void ready(float much) { part += much; }
 
     void build() {
@@ -87,6 +103,17 @@ final class Place {
                     brum = new Brum(moves, 0.8f);
                     brumFar = new Brum(moves, 0.42f);
                     for (int i = 0; i < 2; i++) folk[i] = new Folk(moves, i);
+                    driver = new Brum(moves, 0.5f, 1f, Brum.GREEN);
+                    for (int i = 0; i < Cars.KINDS.length; i++) if (Cars.KINDS[i].length > 2) {
+                        Mesh[] two = {null, Brum.far(Cars.KINDS[i][2])};
+                        if (i != Cars.LOOKS) {
+                            Brum b = new Brum(moves, 0.12f, 1f, Cars.KINDS[i][2]);
+                            Duty.sit(moves, 0f, 0f, 0f, 0f, b.q, b.p);
+                            b.set(Carriage.SEAT_X, Carriage.SEAT_Y, Carriage.SEAT_Z, 0f);
+                            two[0] = b.whole();
+                        }
+                        if (i == Cars.LOOKS) driverFar = two[1]; else atWheel[i] = two;
+                    }
                 }
                 ready(0.15f);
             }
@@ -102,6 +129,7 @@ final class Place {
                     carFar[i] = Carriage.build(Cars.KINDS[i][0], Cars.KINDS[i][1], false);
                 }
                 for (int i = 0; i < wheel.length; i++) wheel[i] = Carriage.wheel(Carriage.DIMS[i / 2][5], i % 2 == 0 ? 1 : -1);
+                for (int i = 0; i < car.length; i++) carFar[i] = shod(carFar[i], Cars.KINDS[i][0]);
                 arm = Carriage.arm();
                 post = Carriage.post();
                 cars = new Cars();
@@ -178,6 +206,10 @@ final class Place {
         }
         rock.done();
         rest.done();
+        for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {
+            car[i] = Mesh.join(new Mesh[]{car[i], atWheel[i][0]});
+            carFar[i] = Mesh.join(new Mesh[]{carFar[i], atWheel[i][1]});
+        }
         took = (System.nanoTime() - from) / 1e9f;
         done = true;
     }
@@ -241,6 +273,15 @@ final class Place {
             on[j * (n + 1) + i] = Ways.laid(x, z) && Ways.laid(x - 2f, z) && Ways.laid(x + 2f, z) && Ways.laid(x, z - 2f) && Ways.laid(x, z + 2f);
             float by = Ways.beside(x, z);
             if (by < 60f || x > -204f && z < 222f) y -= 0.12f;
+            // along its edge it keeps to the coarse net's straight lines, so that no light comes through between the two
+            if (j == h) {
+                float a = -1500f + 25f * (float) Math.floor((x + 1500.001f) / 25f), k = (x - a) / 25f;
+                y = country(a, z) * (1f - k) + country(a + 25f, z) * k;
+            } else if (i == 0 || i == n) {
+                int row = Math.min(20, (int) (44f * (float) Math.sqrt((z - 47.5f) / 1500f) + 0.001f));
+                float z0 = 47.5f + 1500f * row * row / 1936f, z1 = 47.5f + 1500f * (row + 1) * (row + 1) / 1936f, k = (z - z0) / (z1 - z0);
+                y = country(x, z0) * (1f - k) + country(x, z1) * k;
+            }
             m.corner(x, y, z, country(x - 3f, z) - country(x + 3f, z), 6f, country(x, z - 3f) - country(x, z + 3f), x, z);
         }
         for (int j = 0; j < h; j++) for (int i = 0; i < n; i++) {

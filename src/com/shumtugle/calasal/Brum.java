@@ -17,13 +17,23 @@ final class Brum extends Figure {
     private int seed = 1;
 
     private final float thin;
+    /** Whose it is: Freedie's bricks and dress, or another's: green, slate, ochre, in a belt and a scarf. */
+    static final int FREEDIE = 0, GREEN = 1, SLATE = 2, OCHRE = 3;
+    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x66727C, 0x525C66, 0xA83A2C}, {0xC08A44, 0x9C6E38, 0x2F5D73}};
+    private final int look, brick, dark;
 
     /** How finely it is cut: 1, for near by. */
-    Brum(Moves moves, float thin) {
-        super(moves, SIZE);
+    Brum(Moves moves, float thin) { this(moves, thin, SIZE, FREEDIE); }
+
+    Brum(Moves moves, float thin, float size, int look) {
+        super(moves, size);
         this.thin = thin;
+        this.look = look;
+        brick = CLAY[look][0];
+        dark = CLAY[look][1];
+        seed = 1 + look * 911;
         legs();
-        dress();
+        if (look == FREEDIE) dress(); else belt();
         body();
         arms();
         head();
@@ -178,17 +188,17 @@ final class Brum extends Figure {
             String side = s < 0 ? "_l" : "_r";
             bone("foot" + side);
             at(s * 0.1f, 0.066f, -0.035f);
-            masonry(0.112f, 0.064f, 0.152f, 2, 0.93f, BRICK, 0.115f);
+            masonry(0.112f, 0.064f, 0.152f, 2, 0.93f, brick, 0.115f);
             bone("calf" + side);
             rock(STONE, s * 0.095f, 0.165f, 0f, 0.104f, 0.042f, 0.106f, 5f, 0.05f, 18);
             at(s * 0.095f, 0f, 0f);
             band(0.166f, 0.106f, 0.108f, 0.013f, 8);
             at(s * 0.095f, 0.362f, 0f);
-            masonry(0.102f, 0.168f, 0.104f, 5, 1.05f, BRICK_DARK, 0.105f);
+            masonry(0.102f, 0.168f, 0.104f, 5, 1.05f, dark, 0.105f);
             bone("thigh" + side);
             rock(STONE_DARK, s * 0.098f, 0.545f, 0f, 0.092f, 0.055f, 0.094f, 3f, 0.05f, 16);
             at(s * 0.1f, 0.74f, 0f);
-            masonry(0.098f, 0.17f, 0.100f, 5, 1.02f, BRICK_DARK, 0.102f);
+            masonry(0.098f, 0.17f, 0.100f, 5, 1.02f, dark, 0.102f);
         }
     }
 
@@ -296,8 +306,13 @@ final class Brum extends Figure {
         // the waist, the sash round it, its bow behind
         bone("spine_01");
         at(0f, 1.075f, 0.004f);
-        masonry(0.190f, 0.064f, 0.142f, 2, 1.04f, BRICK, 0.118f);
+        masonry(0.190f, 0.064f, 0.142f, 2, 1.04f, brick, 0.118f);
         m.at = null;
+        if (look == FREEDIE) sash();
+        trunk();
+    }
+
+    private void sash() {
         m.of(Mesh.PLASTER, WHITE, 0.92f, Mesh.CLOTH);
         m.skin(new Mesh.Surf() {
             public void at(float u, float w, float[] p) {
@@ -330,14 +345,17 @@ final class Brum extends Figure {
         }
         m.of(Mesh.PLASTER, WHITE, 0.92f, Mesh.CLOTH);
         m.stone(0f, 1.03f, 0.186f, 0.022f, 0.024f, 0.018f, 2.6f, 0.06f, 3, 10);
+    }
+
+    private void trunk() {
         bone("spine_02");
         at(0f, 1.20f, 0.004f);
-        masonry(0.212f, 0.078f, 0.152f, 2, 1.06f, BRICK, 0.124f);
+        masonry(0.212f, 0.078f, 0.152f, 2, 1.06f, brick, 0.124f);
         bone("spine_03");
         at(0f, 1.375f, 0.004f);
-        masonry(0.250f, 0.105f, 0.167f, 3, 0.98f, BRICK, 0.128f);
+        masonry(0.250f, 0.105f, 0.167f, 3, 0.98f, brick, 0.128f);
         at(0f, 1.508f, 0.004f);
-        masonry(0.196f, 0.032f, 0.130f, 1, 0.80f, BRICK, 0.12f);
+        masonry(0.196f, 0.032f, 0.130f, 1, 0.80f, brick, 0.12f);
         m.at = null;
         rock(STONE, 0f, 1.545f, -0.004f, 0.088f, 0.030f, 0.076f, 3f, 0.06f, 16);
         m.at = null;
@@ -348,6 +366,63 @@ final class Brum extends Figure {
             m.of(Mesh.GRANITE, IRON, 0.45f, Mesh.METAL);
             for (int e = -1; e <= 1; e += 2) m.stone(e * 0.226f, y, f * 0.200f, 0.0095f, 0.0095f, 0.006f, 2.2f, 0f, 1, 8);
         }
+        if (look == FREEDIE) bib(); else scarf();
+        stakes();
+    }
+
+    /** What the others wear instead: bricks down to the hips, a leather belt with a buckle, a mason's apron before. */
+    private void belt() {
+        bone("pelvis");
+        at(0f, 0.945f, 0.004f);
+        masonry(0.186f, 0.066f, 0.140f, 2, 1.0f, dark, 0.118f);
+        at(0f, 0f, 0.004f);
+        m.of(Mesh.PLASTER, 0x5A3A22, 0.6f, Mesh.CLOTH);
+        m.skin(new Mesh.Surf() {
+            final float[] o = new float[4];
+            public void at(float u, float w, float[] p) {
+                round(-u, 0.196f, 0.150f, 0.42f, o);
+                double t = 2 * Math.PI * w;
+                p[0] = o[0] + o[2] * 0.008f * sq(Math.cos(t), 0.5);
+                p[1] = 1.012f + 0.022f * sq(Math.sin(t), 0.35);
+                p[2] = o[1] + o[3] * 0.008f * sq(Math.cos(t), 0.5);
+            }
+        }, 40, 8, 1f, 0.1f);
+        m.of(Mesh.GRANITE, 0xC8A050, 0.35f, Mesh.METAL);
+        m.stone(0f, 1.012f, -0.164f, 0.030f, 0.024f, 0.006f, 4f, 0f, 1, 10);
+        m.of(Mesh.PLASTER, 0x7A5231, 0.75f, Mesh.CLOTH);
+        m.skin(new Mesh.Surf() {
+            public void at(float u, float w, float[] p) {
+                double t = u * 2 - 1;
+                p[0] = (float) (-t * (0.125 + 0.02 * w));
+                p[1] = (float) (1.000 - 0.215 * w);
+                p[2] = (float) (-0.158 - 0.030 * w - 0.004 * Math.cos(t * 7) * w);
+            }
+        }, 14, 10, 0.3f, 0.3f);
+        m.at = null;
+    }
+
+    /** A scarf round the neck, its end over the chest. */
+    private void scarf() {
+        m.of(Mesh.PLASTER, CLAY[look][2], 0.92f, Mesh.CLOTH);
+        m.skin(new Mesh.Surf() {
+            public void at(float u, float w, float[] p) {
+                double a = 2 * Math.PI * u, t = 2 * Math.PI * w, r = 0.030 + 0.005 * Math.cos(a * 7 + 2 * w);
+                p[0] = (float) (-Math.sin(a) * (0.120 + r * Math.cos(t)));
+                p[1] = (float) (1.556 - 0.018 * Math.cos(a) + r * 0.85 * Math.sin(t));
+                p[2] = (float) (-Math.cos(a) * (0.108 + r * Math.cos(t)) - 0.006);
+            }
+        }, 30, 10, 0.6f, 0.2f);
+        m.skin(new Mesh.Surf() {
+            public void at(float u, float w, float[] p) {
+                double t = u * 2 - 1;
+                p[0] = (float) (0.055 - t * (0.030 + 0.012 * w) + 0.03 * w);
+                p[1] = (float) (1.545 - 0.20 * w);
+                p[2] = (float) (-0.140 - 0.066 * Math.min(1, w * 1.7) - 0.004 * Math.cos(t * 5 + 3 * w));
+            }
+        }, 8, 14, 0.1f, 0.3f);
+    }
+
+    private void bib() {
         // the straps crossing behind
         for (int s = -1; s <= 1; s += 2) strap(s * 0.135f, 1.045f, -s * 0.150f, 1.515f, 0.040f, 0.010f + s * 0.0025f, WHITE);
         // the bib, its buttons, its lace, the bow at the collar
@@ -387,6 +462,9 @@ final class Brum extends Figure {
                 }
             }, 20, 10, 0.2f, 0.1f);
         }
+    }
+
+    private void stakes() {
         // two stakes up behind the head
         for (int s = -1; s <= 1; s += 2) {
             at(s * 0.112f, 1.60f, 0.075f, 0f, 0f, s * 0.26f);
@@ -403,7 +481,7 @@ final class Brum extends Figure {
             at(s * 0.30f, 0f, 0.005f);
             band(1.400f, 0.131f, 0.136f, 0.013f, 10);
             at(s * 0.262f, 1.642f, 0.030f, 0f, 0f, -s * 0.05f);
-            masonry(0.090f, 0.032f, 0.084f, 1, 0.97f, BRICK, 0.13f);
+            masonry(0.090f, 0.032f, 0.084f, 1, 0.97f, brick, 0.13f);
             bone("upperarm" + side);
             rock(STONE_DARK, s * 0.335f, 1.44f, 0.065f, 0.125f, 0.064f, 0.064f, 3.2f, 0.06f, 18);
             for (int k = 0; k < 6; k++) {
@@ -421,7 +499,7 @@ final class Brum extends Figure {
             bone("lowerarm" + side);
             along(lie, s, s * 0.6f, 1.44f, 0.066f);
             m.at = lie;
-            masonry(0.112f, 0.132f, 0.112f, 4, 1.04f, BRICK, 0.112f);
+            masonry(0.112f, 0.132f, 0.112f, 4, 1.04f, brick, 0.112f);
             float[] cuff = new float[16];
             along(cuff, s, s * 0.738f, 1.44f, 0.066f);
             m.at = cuff;
@@ -454,10 +532,11 @@ final class Brum extends Figure {
 
     /** The mallet in the left fist: four baulks bound with two hoops, on an ash handle. */
     private void mallet() {
-        // on no bone of the hand: it can be hung at the hip as well (see set)
-        bone("root");
         fist = moves.bone("hand_l");
         hip = moves.bone("pelvis");
+        if (look != FREEDIE) return;
+        // on no bone of the hand: it can be hung at the hip as well (see set)
+        bone("root");
         float[] o = new float[16];
         java.util.Arrays.fill(o, 0f);
         o[0] = -1f; o[5] = 1f; o[10] = -1f; o[12] = -0.80f; o[13] = 1.44f; o[14] = 0.02f; o[15] = 1f;
@@ -498,7 +577,7 @@ final class Brum extends Figure {
     private void head() {
         bone("Head");
         at(0f, 1.602f, -0.040f);
-        masonry(0.088f, 0.036f, 0.082f, 1, 1.0f, BRICK, 0.088f);
+        masonry(0.088f, 0.036f, 0.082f, 1, 1.0f, brick, 0.088f);
         m.at = null;
         // a stone face: the cheeks, the brow over the eyes' hollows
         rock(FACE, 0f, 1.664f, -0.032f, 0.084f, 0.036f, 0.080f, 4.5f, 0.05f, 24);
@@ -514,6 +593,34 @@ final class Brum extends Figure {
         for (int k = -1; k <= 1; k++) plank(CAP, k * 0.069f, 1.730f, -0.036f + 0.004f * k, 0.0335f, 0.0125f, 0.106f);
         plank(mix(CAP, 0x40302A, 0.3f), 0f, 1.7475f, 0.030f, 0.100f, 0.0075f, 0.017f);
         rock(STONE, 0f, 1.761f, -0.040f, 0.078f, 0.0135f, 0.070f, 4f, 0.09f, 18);
+    }
+
+    /** One at a pickup's wheel as it is made out from afar: a dozen blocks. */
+    static Mesh far(int look) {
+        Mesh o = new Mesh();
+        float x = Carriage.SEAT_X, y = Carriage.SEAT_Y, z = Carriage.SEAT_Z;
+        o.of(Mesh.GRANITE, CLAY[look][0], 0.88f, Mesh.DULL);
+        o.box(x - 0.20f, y - 0.06f, z - 0.15f, x + 0.20f, y + 0.30f, z + 0.15f);
+        o.box(x - 0.25f, y + 0.28f, z - 0.17f, x + 0.25f, y + 0.56f, z + 0.17f);
+        o.box(x - 0.08f, y + 0.62f, z - 0.12f, x + 0.08f, y + 0.70f, z + 0.05f);
+        for (int s = -1; s <= 1; s += 2) {
+            o.of(Mesh.GRANITE, STONE, 0.88f, Mesh.DULL);
+            o.box(x + s * 0.31f - 0.12f, y + 0.42f, z - 0.13f, x + s * 0.31f + 0.12f, y + 0.66f, z + 0.13f);
+            o.of(Mesh.GRANITE, CLAY[look][1], 0.88f, Mesh.DULL);
+            o.pipe(new float[]{x + s * 0.34f, y + 0.46f, z - 0.04f, 0.09f, x + s * 0.36f, y + 0.22f, z - 0.16f, 0.10f, x + s * 0.17f, y + 0.26f, z - 0.44f, 0.09f}, 5);
+        }
+        o.of(Mesh.GRANITE, FACE, 0.88f, Mesh.DULL);
+        o.box(x - 0.085f, y + 0.68f, z - 0.12f, x + 0.085f, y + 0.79f, z + 0.05f);
+        o.of(Mesh.WOOD, CAP, 0.8f, Mesh.DULL);
+        o.box(x - 0.10f, y + 0.79f, z - 0.15f, x + 0.10f, y + 0.84f, z + 0.07f);
+        return o.trim();
+    }
+
+    /** All of it as it sits or stands now, one piece. */
+    Mesh whole() {
+        java.util.ArrayList<Mesh> l = new java.util.ArrayList<Mesh>();
+        for (int i = 0; i < on.length; i++) if (on[i] != null) l.add(on[i].put(put[i]));
+        return Mesh.join(l.toArray(new Mesh[0]));
     }
 
     static final int EMBER = 8;

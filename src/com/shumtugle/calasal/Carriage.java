@@ -6,9 +6,11 @@ package com.shumtugle.calasal;
  * its nose to -z.
  */
 final class Carriage {
-    static final int SEDAN = 0, HATCH = 1, SMALL = 2, TAXI = 3, VAN = 4;
+    static final int SEDAN = 0, HATCH = 1, SMALL = 2, TAXI = 3, VAN = 4, PICKUP = 5;
     /** Half the length, half the width, the belt under the windows, the roof, a wheel's place and radius. */
-    static final float[][] DIMS = {{2.25f, 0.90f, 0.86f, 1.36f, 1.38f, 0.33f}, {1.98f, 0.88f, 0.87f, 1.40f, 1.22f, 0.32f}, {1.68f, 0.80f, 0.84f, 1.50f, 1.05f, 0.29f}, {2.25f, 0.90f, 0.86f, 1.36f, 1.38f, 0.33f}, {2.42f, 0.95f, 1.08f, 2.06f, 1.60f, 0.34f}};
+    static final float[][] DIMS = {{2.25f, 0.90f, 0.86f, 1.36f, 1.38f, 0.33f}, {1.98f, 0.88f, 0.87f, 1.40f, 1.22f, 0.32f}, {1.68f, 0.80f, 0.84f, 1.50f, 1.05f, 0.29f}, {2.25f, 0.90f, 0.86f, 1.36f, 1.38f, 0.33f}, {2.42f, 0.95f, 1.08f, 2.06f, 1.60f, 0.34f}, {2.72f, 0.97f, 1.18f, 2.12f, 1.74f, 0.37f}};
+    /** The pickup's bed: its floor's height, where it begins behind the cab and ends; where who drives sits. */
+    static final float BED = 0.80f, BED_FROM = 0.52f, BED_TO = 2.60f, SEAT_X = -0.43f, SEAT_Y = 1.13f, SEAT_Z = -0.08f;
     // the cabin's foot, back and front, and its roof's, back and front; how high the bonnet stands at the nose, the boot at the tail
     private static final float[][] CAB = {{-1.42f, 1.02f, -0.88f, 0.36f}, {-1.86f, 0.98f, -1.52f, 0.34f}, {-1.52f, 0.86f, -1.18f, 0.30f}, {-1.42f, 1.02f, -0.88f, 0.36f}, {-2.38f, 1.78f, -2.34f, 1.16f}};
     private static final float[][] ENDS = {{0.70f, 0.80f}, {0.70f, 0.80f}, {0.70f, 0.80f}, {0.70f, 0.80f}, {0.88f, 1.06f}};
@@ -87,8 +89,142 @@ final class Carriage {
         }
     }
 
+    /**
+     * The pickup: a long bonnet between round wings, a high cab with no glass in it, for a brum to
+     * sit in; behind, an open bed with slatted sides, a bench across it. Nose to -z.
+     */
+    private static Mesh pickup(int color, boolean fine, boolean duty) {
+        Mesh o = new Mesh();
+        int n = fine ? 16 : 8;
+        float w = 0.90f;
+        // the frame underneath, its dark on the road
+        o.of(Mesh.PLASTER, 0x0C0C0D, 0.9f, Mesh.DULL);
+        o.open = 0.3f;
+        o.box(-0.70f, 0.24f, -2.45f, 0.70f, 0.62f, 2.55f);
+        o.open = 0.2f;
+        o.quad(-w, 0.02f, 2.55f, w, 0.02f, 2.55f, w, 0.02f, -2.5f, -w, 0.02f, -2.5f);
+        o.open = 1f;
+        o.of(Mesh.PLASTER, color, 0.24f, Mesh.PAINT);
+        // bonnet, scuttle, the cab up to its windows
+        o.stone(0f, 0.84f, -1.86f, 0.62f, 0.34f, 0.80f, 4.2f, 0f, 1, n);
+        o.stone(0f, 1.10f, -1.86f, 0.40f, 0.14f, 0.78f, 3.2f, 0f, 1, n);
+        o.stone(0f, 0.79f, -0.33f, w, 0.41f, 0.80f, 7f, 0f, 1, n);
+        for (int s = -1; s <= 1; s += 2) {
+            // the wings, a running board between them
+            o.stone(s * 0.74f, 0.62f, -DIMS[PICKUP][4], 0.225f, 0.30f, 0.66f, 2.8f, 0f, 1, n);
+            o.stone(s * 0.86f, 0.60f, DIMS[PICKUP][4], 0.13f, 0.28f, 0.62f, 2.8f, 0f, 1, n);
+            o.stone(s * 0.86f, 0.42f, -0.20f, 0.13f, 0.045f, 0.96f, 6f, 0f, 1, n);
+        }
+        // the roof on its posts
+        o.of(Mesh.PLASTER, duty ? 0xF3EAD6 : color, 0.24f, Mesh.PAINT);
+        o.stone(0f, 2.06f, -0.27f, 0.88f, 0.085f, 0.74f, 5f, 0f, 1, n);
+        o.of(Mesh.PLASTER, color, 0.24f, Mesh.PAINT);
+        for (int s = -1; s <= 1; s += 2) {
+            o.pipe(new float[]{s * 0.82f, 1.14f, -1.02f, 0.045f, s * 0.80f, 1.60f, -0.93f, 0.042f, s * 0.77f, 2.03f, -0.84f, 0.045f}, fine ? 8 : 5);
+            o.pipe(new float[]{s * 0.82f, 1.14f, 0.40f, 0.06f, s * 0.80f, 1.60f, 0.39f, 0.055f, s * 0.77f, 2.03f, 0.37f, 0.06f}, fine ? 8 : 5);
+        }
+        o.box(-0.80f, 1.14f, 0.38f, 0.80f, 1.34f, 0.44f);
+        // within: the shelf before who drives, the seat's back, the dark of the floor
+        o.of(Mesh.PLASTER, 0x17130F, 0.9f, Mesh.DULL);
+        o.box(-0.80f, 1.19f, -0.98f, 0.80f, 1.212f, 0.38f);
+        o.of(Mesh.PLASTER, 0x6A4426, 0.6f, Mesh.CLOTH);
+        o.stone(0f, 1.36f, 0.30f, 0.74f, 0.24f, 0.075f, 4f, 0f, 1, n);
+        o.of(Mesh.PLASTER, duty ? 0xF3EAD6 : 0x3A3430, 0.35f, Mesh.PAINT);
+        o.stone(0f, 1.22f, -0.86f, 0.78f, 0.075f, 0.15f, 5f, 0f, 1, n);
+        // the wheel
+        o.of(Mesh.PLASTER, 0x1C1A18, 0.45f, Mesh.PAINT);
+        ring(o, SEAT_X, 1.40f, -0.60f, 0.185f, 0.017f, 0.95f, fine ? 22 : 10);
+        o.pipe(new float[]{SEAT_X, 1.40f, -0.60f, 0.022f, SEAT_X, 1.20f, -0.85f, 0.022f}, 6);
+        o.pipe(new float[]{SEAT_X - 0.18f, 1.40f, -0.60f, 0.011f, SEAT_X + 0.18f, 1.40f, -0.60f, 0.011f}, 5);
+        // the bed: a floor of planks, slats at its sides, the bench
+        for (int k = 0; k < 6; k++) {
+            float x = -0.83f + k * 0.277f;
+            o.of(Mesh.WOOD, k % 2 == 0 ? 0x9A7148 : 0x8B6440, 0.8f, Mesh.DULL);
+            o.box(x, BED - 0.05f, BED_FROM, x + 0.268f, BED, BED_TO);
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            o.of(Mesh.PLASTER, color, 0.24f, Mesh.PAINT);
+            o.box(s < 0 ? -0.90f : 0.84f, BED - 0.16f, BED_FROM - 0.04f, s < 0 ? -0.84f : 0.90f, BED + 0.12f, BED_TO + 0.03f);
+            for (int k = 0; k < 2; k++) {
+                o.of(Mesh.WOOD, k == 0 ? 0xA67C50 : 0x94693F, 0.8f, Mesh.DULL);
+                float y = BED + 0.17f + 0.15f * k;
+                o.box(s < 0 ? -0.89f : 0.855f, y, BED_FROM - 0.02f, s < 0 ? -0.855f : 0.89f, y + 0.10f, BED_TO);
+            }
+            o.of(Mesh.PLASTER, 0x3A3430, 0.5f, Mesh.METAL);
+            for (int k = 0; k < 4; k++) {
+                float z = BED_FROM + 0.05f + k * (BED_TO - BED_FROM - 0.12f) / 3f;
+                o.box(s < 0 ? -0.905f : 0.885f, BED, z - 0.025f, s < 0 ? -0.885f : 0.905f, BED + 0.46f, z + 0.025f);
+            }
+        }
+        o.of(Mesh.PLASTER, color, 0.24f, Mesh.PAINT);
+        o.box(-0.86f, BED - 0.16f, BED_FROM - 0.06f, 0.86f, BED + 0.44f, BED_FROM);
+        // its tail let half down, striped on the one that is on duty
+        for (int k = 0; k < 8; k++) {
+            o.of(Mesh.PLASTER, !duty ? color : k % 2 == 0 ? 0x1E1C1A : 0xF0B428, 0.3f, Mesh.PAINT);
+            float x = -0.86f + k * 0.215f;
+            o.quad(x, BED - 0.14f, BED_TO + 0.05f, x + 0.215f, BED - 0.14f, BED_TO + 0.05f, x + 0.215f, BED + 0.06f, BED_TO + 0.05f, x, BED + 0.06f, BED_TO + 0.05f);
+        }
+        o.of(Mesh.PLASTER, color, 0.24f, Mesh.PAINT);
+        o.box(-0.86f, BED - 0.14f, BED_TO, 0.86f, BED + 0.06f, BED_TO + 0.045f);
+        o.of(Mesh.WOOD, 0xB08555, 0.75f, Mesh.DULL);
+        o.box(-0.80f, BED + 0.36f, BED_FROM + 0.02f, 0.80f, BED + 0.42f, BED_FROM + 0.40f);
+        for (int s = -1; s <= 1; s += 2) o.box(s * 0.62f - 0.03f, BED, BED_FROM + 0.06f, s * 0.62f + 0.03f, BED + 0.36f, BED_FROM + 0.34f);
+        // the face: a grille of bars, lamps on the wings, bumpers
+        o.of(Mesh.PLASTER, 0x141414, 0.6f, Mesh.DULL);
+        o.stone(0f, 0.86f, -2.60f, 0.40f, 0.26f, 0.07f, 4f, 0f, 1, n);
+        o.of(Mesh.PLASTER, 0xC9CED0, 0.2f, Mesh.METAL);
+        for (int k = -3; k <= 3; k++) o.box(k * 0.105f - 0.016f, 0.64f, -2.69f, k * 0.105f + 0.016f, 1.08f, -2.655f);
+        for (int s = -1; s <= 1; s += 2) {
+            o.stone(s * 0.74f, 0.86f, -2.24f, 0.135f, 0.135f, 0.17f, 2f, 0f, 1, fine ? 10 : 6);
+            o.stone(0f, 0.46f, s * 2.70f - (s < 0 ? 0.03f : 0f), 0.92f, 0.07f, 0.055f, 5f, 0f, 1, n);
+        }
+        o.of(Mesh.PLASTER, 0xFFF0CC, 0.2f, Mesh.LAMP);
+        for (int s = -1; s <= 1; s += 2) o.stone(s * 0.74f, 0.86f, -2.335f, 0.11f, 0.11f, 0.09f, 2f, 0f, 1, fine ? 10 : 6);
+        o.of(Mesh.PLASTER, 0xC01810, 0.2f, Mesh.LAMP).shade(0.6f);
+        for (int s = -1; s <= 1; s += 2) o.stone(s * 0.80f, 0.74f, 2.66f, 0.05f, 0.075f, 0.035f, 2.6f, 0f, 1, 6);
+        if (duty) {
+            // the lamp on the roof; on the shelf, a book lying open, a ribbon in it, a round button by it; in the bed, a box and a small mallet
+            o.of(Mesh.PLASTER, 0x3A3430, 0.5f, Mesh.METAL);
+            o.stone(0f, 2.15f, -0.27f, 0.12f, 0.03f, 0.12f, 3f, 0f, 1, 9);
+            o.of(Mesh.PLASTER, 0xFF9A20, 0.3f, Mesh.LAMP);
+            o.stone(0f, 2.23f, -0.27f, 0.085f, 0.085f, 0.085f, 2.4f, 0f, 1, 10);
+            for (int s = -1; s <= 1; s += 2) {
+                o.of(Mesh.PLASTER, 0x6B1F24, 0.6f, Mesh.CLOTH);
+                o.box(s < 0 ? 0.13f : 0.32f, 1.296f, -0.98f, s < 0 ? 0.32f : 0.51f, 1.306f, -0.72f);
+                o.of(Mesh.PLASTER, 0xEFE4CB, 0.9f, Mesh.CLOTH);
+                o.stone(0.32f + s * 0.087f, 1.312f, -0.85f, 0.084f, 0.017f, 0.117f, 5f, 0f, 1, 10);
+            }
+            o.of(Mesh.PLASTER, 0xD8902C, 0.8f, Mesh.CLOTH);
+            o.box(0.312f, 1.31f, -0.98f, 0.328f, 1.331f, -0.66f);
+            o.of(Mesh.PLASTER, 0xC9CED0, 0.25f, Mesh.METAL);
+            o.stone(-0.03f, 1.30f, -0.80f, 0.052f, 0.014f, 0.052f, 2.6f, 0f, 1, 10);
+            o.of(Mesh.PLASTER, 0xD03020, 0.25f, Mesh.PAINT);
+            o.stone(-0.03f, 1.318f, -0.80f, 0.036f, 0.020f, 0.036f, 2.4f, 0f, 1, 10);
+            o.of(Mesh.WOOD, 0x9A7148, 0.8f, Mesh.DULL);
+            o.box(0.42f, BED, 1.95f, 0.80f, BED + 0.26f, 2.45f);
+            o.pipe(new float[]{-0.62f, BED + 0.05f, 1.55f, 0.022f, -0.60f, BED + 0.05f, 2.15f, 0.022f}, 7);
+            o.box(-0.72f, BED, 2.12f, -0.48f, BED + 0.17f, 2.46f);
+        }
+        return o.trim();
+    }
+
+    /** A thin ring about a place, leant back so far. */
+    private static void ring(Mesh o, final float x, final float y, final float z, final float r, final float thick, final float lean, int n) {
+        final float c = (float) Math.cos(lean), s = (float) Math.sin(lean);
+        o.skin(new Mesh.Surf() {
+            public void at(float u, float w, float[] p) {
+                double a = 2 * Math.PI * u, b = 2 * Math.PI * w, d = r + thick * Math.cos(b);
+                double px = d * Math.cos(a), py = d * Math.sin(a), pz = thick * Math.sin(b);
+                p[0] = (float) (x + px);
+                p[1] = (float) (y + py * c - pz * s);
+                p[2] = (float) (z + py * s + pz * c);
+            }
+        }, n, 6, 1f, 0.1f);
+    }
+
     /** One of a kind and a colour, near (fine) or far off; without its wheels. */
     static Mesh build(final int kind, int color, boolean fine) {
+        if (kind == PICKUP) return pickup(color, fine, color == Cars.DUTY);
         final float[] m = DIMS[kind], c = CAB[kind];
         Mesh o = new Mesh();
         o.of(Mesh.PLASTER, color, 0.22f, Mesh.PAINT);
@@ -179,7 +315,9 @@ final class Carriage {
     }
 
     /** A wheel turned out of one line, its middle at 0, its outer side to x (1) or away from it (-1). */
-    static Mesh wheel(final float r, final int side) {
+    static Mesh wheel(final float r, final int side) { return wheel(r, side, true); }
+
+    static Mesh wheel(final float r, final int side, boolean fine) {
         Mesh o = new Mesh();
         final float[][] tyre = {{-0.10f, 0.80f}, {-0.095f, 0.97f}, {-0.06f, 1f}, {0.04f, 1f}, {0.078f, 0.965f}, {0.09f, 0.86f}, {0.086f, 0.70f}}, rim = {{0.086f, 0.70f}, {0.072f, 0.66f}, {0.045f, 0.62f}, {0.055f, 0.30f}, {0.068f, 0.16f}, {0.072f, 0f}};
         for (int k = 0; k < 2; k++) {
@@ -195,7 +333,8 @@ final class Carriage {
                     p[1] = rr * (float) Math.cos(a);
                     p[2] = rr * (float) Math.sin(a);
                 }
-            }, 0f, 1f, 16, 0f, 1f, n, side * 0.05f, 0f, 0f);
+            }, 0f, 1f, fine ? 16 : 9, 0f, 1f, fine ? n : k == 0 ? 3 : 1, side * 0.05f, 0f, 0f);
+            if (!fine && k == 1) return o.trim();
         }
         // five holes in the disc, so that it is seen to turn
         o.of(Mesh.PLASTER, 0x202224, 0.8f, Mesh.DULL);

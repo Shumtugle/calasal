@@ -67,6 +67,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         told = kept.getBoolean("told", false);
         world.tale.liked = kept.getBoolean("done", false);
         world.tale.home = keptHome = kept.getBoolean("home", false);
+        world.tale.rode = keptRode = kept.getBoolean("rode", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
         setEGLContextClientVersion(3);
@@ -89,7 +90,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         try { return new String(all(home.getAssets(), "lang/" + l + ".txt"), "UTF-8"); } catch (IOException e) { return null; }
     }
 
-    private boolean keptHome;
+    private boolean keptHome, keptRode;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -227,6 +228,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             if (world.tale.home != keptHome) {
                 keptHome = world.tale.home;
                 kept.edit().putBoolean("home", keptHome).apply();
+            }
+            if (world.tale.rode != keptRode) {
+                keptRode = world.tale.rode;
+                kept.edit().putBoolean("rode", keptRode).putInt("mood", world.mood).apply();
             }
             if (world.hearts.total() != keptLikes && now - likesAt > 3000000000L) {
                 keptLikes = world.hearts.total();

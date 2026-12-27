@@ -172,14 +172,29 @@ final class Ways {
     static float road(float x, float z) {
         float d = Math.abs(z) - Land.ROAD;
         for (int i = 0; i < LINE.length; i++) if (HALF[i] > 0f && off(i, x, z) - HALF[i] < d + 7f) d = less(d, from(i, x, z, null) - HALF[i], 7f);
-        return d;
+        return x < -380f ? less(d, roundel(x, z) - 6.0f, 3f) : d;
+    }
+
+    /** The round place before the last house of the road home: how far along it, how far a spot is from its middle. */
+    static final float ROUNDEL_AT = 77f;
+    private static float roundX, roundZ;
+
+    private static float roundel(float x, float z) {
+        if (roundX == 0f) {
+            float[] p = new float[4];
+            at(HOME, ROUNDEL_AT, p);
+            roundZ = p[1];
+            roundX = p[0];
+        }
+        float dx = x - roundX, dz = z - roundZ;
+        return (float) Math.sqrt(dx * dx + dz * dz);
     }
 
     /** How far from the houses' line of the nearest street; under 0, on the street. */
     static float front(float x, float z) {
         float d = 1e9f;
         for (int i = 0; i < LINE.length; i++) if (off(i, x, z) - WIDE[i] < d) d = Math.min(d, from(i, x, z, null) - WIDE[i]);
-        return d;
+        return x < -380f ? Math.min(d, roundel(x, z) - 8.0f) : d;
     }
 
     /** How far aside of the nearest roadway's middle, as on the wide shore road. */

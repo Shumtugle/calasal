@@ -112,5 +112,5 @@ void main() {
     c *= 1.0 - 0.045 * uCalm * smoothstep(0.70, 1.0, c);
     float g = hash3(ivec3(ivec2(gl_FragCoord.xy), int(uTime * 24.0))) - 0.5;
     c += g * 0.028 * (1.0 - 0.6 * l);
-    o = vec4(c * (1.0 - uCurtain.x), 1.0);
+    o = vec4(uCurtain.x < 0.0 ? mix(c, vec3(1.0, 0.99, 0.96), -uCurtain.x) : c * (1.0 - uCurtain.x), 1.0);
 }

@@ -10,7 +10,8 @@ houses and lifts in them up to the ridge; a river with its weirs, a stone bridge
 the terrace; people who come out of doors and go in at doors; cars that give way, and carry whoever
 lands on the roof; Freedie on foot; a
 water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
-brought ashore and up to the vets' white house.
+brought ashore and up to the vets' white house; and after it a ride home in the bed of the pickup
+on duty, a green brum at the wheel, over the river and out of the storm.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
@@ -46,7 +47,7 @@ brought ashore and up to the vets' white house.
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
 prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Halls.java` runs through every house that has a way
-through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.

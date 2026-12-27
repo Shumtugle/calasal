@@ -58,6 +58,25 @@ public final class Stand {
                 world.x = f(c[1]); world.z = f(c[2]); world.yaw = (float) Math.toRadians(f(c[3]));
                 world.vx = world.vy = world.vz = 0f;
                 world.put(world.x, world.z, world.yaw);
+            } else if (c[0].equals("duty")) {
+                // duty METERS: Freedie in the bed, so far along the way
+                world.tale.home = true;
+                world.tale.pup.away = true;
+                world.foot = true;
+                world.tale.step = Prologue.RIDE;
+                world.cars.update(0.001f);
+                world.cars.duty.take();
+                world.cars.duty.car.s = f(c[1]);
+                world.cars.duty.car.v = 8f;
+                world.update(0.02f);
+                world.tale.t = 1f;
+                world.tale.dark = 0f;
+            } else if (c[0].equals("step")) {
+                world.tale.home = true;
+                world.tale.pup.away = true;
+                world.tale.step = Integer.parseInt(c[1]);
+                world.tale.t = 0f;
+                world.tale.written = 0f;
             } else if (c[0].equals("heat")) {
                 // heat 0..1: how hot the phone would have the brum
                 world.heat.want = f(c[1]);

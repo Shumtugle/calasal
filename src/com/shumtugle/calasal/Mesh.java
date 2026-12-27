@@ -321,6 +321,24 @@ final class Mesh {
         }
     }
 
+    /** The same, put elsewhere: turned, carried, made larger or smaller alike all ways. */
+    Mesh put(float[] m) {
+        Mesh o = new Mesh();
+        o.verts = verts;
+        o.count = count;
+        o.idx = java.util.Arrays.copyOf(idx, count);
+        o.spots = null;
+        o.v = ByteBuffer.allocate(verts * BYTES).order(ByteOrder.nativeOrder());
+        o.v.put(v.array(), 0, verts * BYTES);
+        for (int i = 0, a = 0; i < verts; i++, a += BYTES) {
+            float x = o.v.getFloat(a), y = o.v.getFloat(a + 4), z = o.v.getFloat(a + 8), nx = o.v.get(a + 12), ny = o.v.get(a + 13), nz = o.v.get(a + 14);
+            o.v.putFloat(a, m[0] * x + m[4] * y + m[8] * z + m[12]).putFloat(a + 4, m[1] * x + m[5] * y + m[9] * z + m[13]).putFloat(a + 8, m[2] * x + m[6] * y + m[10] * z + m[14]);
+            float ax = m[0] * nx + m[4] * ny + m[8] * nz, ay = m[1] * nx + m[5] * ny + m[9] * nz, az = m[2] * nx + m[6] * ny + m[10] * nz, l = 127f / Math.max(1e-6f, (float) Math.sqrt(ax * ax + ay * ay + az * az));
+            o.v.put(a + 12, (byte) Math.round(ax * l)).put(a + 13, (byte) Math.round(ay * l)).put(a + 14, (byte) Math.round(az * l));
+        }
+        return o;
+    }
+
     /** Several in one, one after another. */
     static Mesh join(Mesh[] all) {
         Mesh o = new Mesh();
