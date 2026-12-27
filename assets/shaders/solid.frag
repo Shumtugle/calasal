@@ -9,7 +9,7 @@ uniform float uNear;                     // 1: the machine itself, still before 
 uniform float uEve;                      // how many windows are lit
 uniform float uSpeed;
 uniform float uWet;                      // a coat of hair, how wet
-uniform float uHot;                      // the brum: how its seams glow
+uniform float uHot, uClear;                      // the brum: how its seams glow
 out vec4 o;
 
 uniform sampler2D uMirror;               // the street as the mirror in it has it
@@ -121,9 +121,17 @@ void main() {
             // a window: the sky in it, a little warped; a room behind it, or a lamp
             vec3 w = vec3(vnoise(vPos * 1.3), vnoise(vPos * 1.3 + 9.0), 0.0) - 0.5;
             n = normalize(n + w * 0.05);
+            if (dot(n, v) < 0.0) n = -n;
             float nv = max(dot(n, v), 0.0), f = 0.05 + 0.95 * pow(1.0 - nv, 5.0);
             vec3 rd = reflect(-v, n);
             vec3 env = skyAt(normalize(vec3(rd.x, abs(rd.y) + 0.02, rd.z)), 1.5);
+            if (uClear > 0.5) {
+                // a car's, close by: only what it throws back and a little of its own green, over what is behind it
+                float sp = pow(max(dot(n, normalize(uSun + v)), 0.0), 700.0);
+                c = vec3(0.012, 0.016, 0.015) + env * max(f, 0.10) * 0.95 + uSunCol * sp * 9.0 * sunAt(vPos, n) + lampsOn(vPos, n, v, vec3(0.0), 0.12, 0.05);
+                o = vec4(c, clamp(0.34 + f * 0.8, 0.0, 1.0));
+                return;
+            }
             vec3 room = vec3(0.018, 0.02, 0.022) * (0.5 + vTint.g);
             if (vTint.r < uEve * 0.42) room = mix(vec3(1.0, 0.52, 0.2), vec3(1.0, 0.72, 0.42), vTint.b) * (0.35 + 0.7 * vTint.g);
             float cur = step(0.55, vTint.g) * smoothstep(0.35, 0.3, abs(fract(vUv.x * 0.5) - 0.5));
@@ -168,6 +176,8 @@ void main() {
         } else if (flag == 4) {
             // lacquer: colour under a clear coat, a fine orange peel to it
             rough = max(rough, 0.05);
+            // the lining of a wet coat, seen where it opens
+            if (uNear < 0.5 && dot(n, v) < -0.2) { n = -n; base *= 0.30; rough = 0.95; ao *= 0.5; f0 = vec3(0.02); }
             if (uNear > 0.5) {
                 vec3 pn = vec3(vnoise(vOwn * 160.0), vnoise(vOwn * 160.0 + 5.0), vnoise(vOwn * 160.0 + 9.0)) - 0.5;
                 n = normalize(n + pn * 0.010);
@@ -236,7 +246,9 @@ void main() {
         } else if (flag == 7) {
             // cloth: some light comes through it
             float sun = sunAt(vPos, uSun * 0.5);
-            float weave = 0.94 + 0.06 * vnoise(vec3(vUv * 700.0, 0.0));
+            // its other side, seen through an opening, is dark; what is worn every day is worn
+            if (uNear < 0.5 && dot(n, v) < -0.2) { n = -n; base *= 0.30; }
+            float weave = (0.94 + 0.06 * vnoise(vec3(vUv * 700.0, 0.0))) * (uNear < 0.5 ? 0.80 + 0.40 * vnoise(vec3(vUv * 9.0, 3.0)) : 1.0);
             float d = dot(n, uSun);
             vec3 amb = around(normalize(n + vec3(0.0, 0.3, 0.0)), uSkyLod - 2.0);
             c = base * weave * (uSunCol * sun * (max(d, 0.0) + 0.35 * max(-d, 0.0) + 0.06) + amb * ao) + lampsOn(vPos, n, v, base * weave, 0.95, 0.02);

@@ -33,7 +33,7 @@ final class Place {
     Crowd crowd;
     /** The traffic: how it goes, the bodies from near and from afar, the wheels of each kind for either side, a barrier's arm. */
     Cars cars;
-    final Mesh[] car = new Mesh[Cars.KINDS.length], carFar = new Mesh[Cars.KINDS.length], wheel = new Mesh[Carriage.DIMS.length * 2];
+    final Mesh[] car = new Mesh[Cars.KINDS.length], carFar = new Mesh[Cars.KINDS.length], glass = new Mesh[Carriage.DIMS.length], wheel = new Mesh[Carriage.DIMS.length * 2];
     Mesh arm, post;
     /** Who drives the one on duty, and the same of one piece for afar; those who drive the other pickups. */
     Brum driver;
@@ -72,7 +72,7 @@ final class Place {
         Mesh[] all = {body, null, null, null, null};
         for (int k = 0; k < 4; k++) {
             float[] at = new float[16];
-            M4.place(at, (k % 2 == 0 ? 1f : -1f) * (m[1] - 0.115f), m[5], k < 2 ? -m[4] : m[4], 0f, 0f, 0f);
+            M4.place(at, (k % 2 == 0 ? 1f : -1f) * Carriage.track(kind), m[5], k < 2 ? -m[4] : m[4], 0f, 0f, 0f);
             all[k + 1] = Carriage.wheel(m[5], k % 2 == 0 ? 1 : -1, false).put(at);
         }
         return Mesh.join(all);
@@ -128,6 +128,7 @@ final class Place {
                     car[i] = Carriage.build(Cars.KINDS[i][0], Cars.KINDS[i][1], true);
                     carFar[i] = Carriage.build(Cars.KINDS[i][0], Cars.KINDS[i][1], false);
                 }
+                for (int i = 0; i < glass.length; i++) glass[i] = Carriage.glass(i);
                 for (int i = 0; i < wheel.length; i++) wheel[i] = Carriage.wheel(Carriage.DIMS[i / 2][5], i % 2 == 0 ? 1 : -1);
                 for (int i = 0; i < car.length; i++) carFar[i] = shod(carFar[i], Cars.KINDS[i][0]);
                 arm = Carriage.arm();
@@ -206,6 +207,7 @@ final class Place {
         }
         rock.done();
         rest.done();
+        if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {
             car[i] = Mesh.join(new Mesh[]{car[i], atWheel[i][0]});
             carFar[i] = Mesh.join(new Mesh[]{carFar[i], atWheel[i][1]});

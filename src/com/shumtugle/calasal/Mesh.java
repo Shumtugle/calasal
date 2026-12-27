@@ -322,6 +322,18 @@ final class Mesh {
     }
 
     /** The same, put elsewhere: turned, carried, made larger or smaller alike all ways. */
+    Mesh as(ByteBuffer now) {
+        Mesh o = new Mesh();
+        o.verts = verts;
+        o.count = count;
+        o.idx = idx;
+        o.spots = null;
+        o.v = ByteBuffer.allocate(verts * BYTES).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < verts * BYTES; i++) o.v.put(i, now.get(i));
+        return o;
+    }
+
+    /** All of it put where a matrix says. */
     Mesh put(float[] m) {
         Mesh o = new Mesh();
         o.verts = verts;

@@ -9,9 +9,11 @@ final class Cars {
     static final int EACH = 9;
     private static final float CRUISE = 10.5f, SLOW = 4.2f, PICK = 2.2f, BRAKE = 5.5f, SEE = 26f;
     /** The colour of the one on duty. */
-    static final int DUTY = 0xE2A233;
+    static final int DUTY = 0xD9992E;
     /** A kind, a colour, whose clay sits at a pickup's wheel. */
-    static final int[][] KINDS = {{Carriage.SEDAN, 0xB5352C}, {Carriage.SMALL, 0x9DD1B8}, {Carriage.VAN, 0xF1EFE8}, {Carriage.HATCH, 0x2D3A57}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xE9B63A}, {Carriage.HATCH, 0xE9E1CB}, {Carriage.SEDAN, 0x6E9DB0}, {Carriage.SMALL, 0xD9473A}, {Carriage.PICKUP, 0x5F8291, Brum.OCHRE}, {Carriage.PICKUP, 0x8E5140, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.GREEN}};
+    static final int[][] KINDS = {{Carriage.SEDAN, 0x1F2C47}, {Carriage.SMALL, 0x8C9C86}, {Carriage.VAN, 0xA03A28}, {Carriage.HATCH, 0x74202A}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xC2963F}, {Carriage.HATCH, 0xC2B8A0}, {Carriage.SEDAN, 0x5B6C66}, {Carriage.SMALL, 0x9A4632}, {Carriage.PICKUP, 0x4F6874, Brum.OCHRE}, {Carriage.PICKUP, 0x75493A, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.GREEN}};
+    /** Who of the town drives the ones that are not pickups. */
+    static final int[] PEOPLE = {10, 5, 2, 8, 6, 4, 9, 11, 5};
     /** How many of those are in the traffic; the last is the one on duty, by itself. */
     static final int LOOKS = KINDS.length - 1;
 
@@ -348,10 +350,10 @@ final class Cars {
             b[4] = c.y;
             b[5] = c.y + (k == 0 ? d[2] : d[3]) + c.dip;
             if (c.kind == Carriage.PICKUP) {
-                b[0] = -(b[2] = k == 2 ? 0.66f : 0.92f);
+                b[0] = -(b[2] = k == 2 ? 0.80f : 0.97f);
                 b[1] = k == 1 ? -1.10f : -d[0];
                 b[3] = k == 0 ? d[0] : k == 1 ? Carriage.BED_FROM : -1.10f;
-                b[5] = c.y + (k == 0 ? Carriage.BED : k == 1 ? d[3] : 1.20f) + c.dip;
+                b[5] = c.y + (k == 0 ? Carriage.BED : k == 1 ? d[3] : 1.36f) + c.dip;
             }
             b[7] = M4.cos(yaw);
             b[8] = M4.sin(yaw);

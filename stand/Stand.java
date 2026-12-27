@@ -71,6 +71,38 @@ public final class Stand {
                 world.update(0.02f);
                 world.tale.t = 1f;
                 world.tale.dark = 0f;
+            } else if (c[0].equals("row")) {
+                // row X Z TURN LOOK...: cars side by side toward the west, 3.4 m apart, each turned so; till the next step they stay
+                world.cars.update(0.001f);
+                for (int i = 4, n = 0; i < c.length; i++) {
+                    int look = Integer.parseInt(c[i]);
+                    Cars.Car car = world.cars.all[look == Cars.LOOKS ? Cars.MANY : n++];
+                    car.look = look;
+                    car.kind = Cars.KINDS[look][0];
+                    car.x = f(c[1]) + 3.4f * (i - 4);
+                    car.z = f(c[2]);
+                    car.y = Land.drive(car.x, car.z);
+                    car.yaw = (float) Math.toRadians(f(c[3]));
+                    car.pitch = car.roll = car.dip = 0f;
+                }
+            } else if (c[0].equals("folk")) {
+                // folk X Z TURN LOOK...: people side by side toward the west, 0.9 m apart
+                for (int i = 4; i < c.length; i++) for (Crowd.One one : world.crowd.all) if (one.f.look == Crowd.LOOKS[Integer.parseInt(c[i])]) {
+                    Folk who = one.f;
+                    who.x = f(c[1]) + 0.9f * (i - 4);
+                    who.z = f(c[2]);
+                    who.y = Land.drive(who.x, who.z);
+                    who.gone = who.slack = false;
+                    double turn = Math.toRadians(f(c[3]));
+                    who.holds = 0f;
+                    one.open = 0f;
+                    who.yaw = (float) turn;
+                    who.pace = 0f;
+                    who.live(0.4f, who.x + 5f * (float) Math.sin(turn), who.z - 5f * (float) Math.cos(turn));
+                    break;
+                }
+            } else if (c[0].equals("still")) {
+                still = !still;
             } else if (c[0].equals("step")) {
                 world.tale.home = true;
                 world.tale.pup.away = true;
@@ -245,7 +277,7 @@ public final class Stand {
                 long t = System.nanoTime();
                 for (int i = 0; i < 2; i++) {
                     r.frame(dt);
-                    if (i < 1) world.update(dt);
+                    if (i < 1 && !still) world.update(dt);
                 }
                 save(w, h, new File(out, c[1] + ".png"), "png");
                 System.out.printf("%s %.1fs, %d thousand triangles%n", c[1], (System.nanoTime() - t) / 1e9, r.sent / 1000);
@@ -255,6 +287,7 @@ public final class Stand {
     }
 
     private static int film;
+    private static boolean still;
 
     private static void save(int w, int h, File to, String kind) throws Exception {
         ByteBuffer b = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());

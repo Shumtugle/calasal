@@ -321,18 +321,18 @@ final class Duty {
             Quarter.before(13.6f, 5.5f, p3);
             held(p3[0], Quarter.vetsY + 0.7f, p3[1], x, y, z, 0.92f);
         } else if (s < street - 6f) {
-            with(-2.9f, 2.0f + sway, 5.2f, 0f, 1.7f, 0.2f, 0.95f);
+            with(-2.9f, 2.15f + sway, 5.2f, 0f, 1.85f, 0.2f, 0.95f);
         } else if (s < river - 24f) {
-            with(-1.9f + sway, 1.75f, -6.4f, 0.1f, 1.55f, 0f, 0.80f);
+            with(-1.9f + sway, 1.75f, -6.6f, 0.1f, 1.62f, 0f, 0.80f);
         } else if (s < river + 1.5f) {
-            with(0.74f, 1.90f + 0.3f * sway, -1.34f, -0.22f, 1.58f, 0.7f, 1.12f);
+            with(0.74f, 1.92f + 0.2f * sway, -1.50f, -0.20f, 1.70f, 0.5f, 1.02f);
         } else if (s < river + 46f) {
             Ways.at(Ways.BRIDGE, 0f, o);
             Ways.from(Ways.BRIDGE, -257f, 157f, p3);
             Ways.at(Ways.BRIDGE, p3[0] + 13f, o);
             held(o[0] - o[3] * 4.6f, Ways.hill(o[0], o[1]) + 1.5f, o[1] + o[2] * 4.6f, x, y + 0.4f, z, 0.9f);
         } else if (s < hill + 38f) {
-            with(0.02f, 3.06f + sway, -0.10f, -0.16f, 2.05f, 3.6f, 1.15f);
+            with(0.02f, 3.26f + sway, -0.10f, -0.16f, 2.23f, 3.6f, 1.15f);
         } else {
             Ways.at(Ways.HOME, Ways.ROUNDEL_AT + 6.8f, o);
             held(o[0] + o[3] * 4.6f, Ways.hill(o[0], o[1]) + 2.3f, o[1] - o[2] * 4.6f, x, y, z, 0.95f);
@@ -342,7 +342,7 @@ final class Duty {
 
     /** By the driver's open window. */
     float[] window() {
-        with(Carriage.SEAT_X - 1.45f, 1.66f, -0.78f, Carriage.SEAT_X + 0.04f, 1.84f, Carriage.SEAT_Z - 0.04f, 0.56f);
+        with(Carriage.SEAT_X - 1.45f, 1.84f, -0.78f, Carriage.SEAT_X + 0.04f, 2.02f, Carriage.SEAT_Z - 0.04f, 0.56f);
         return cam;
     }
 

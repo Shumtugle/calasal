@@ -597,6 +597,7 @@ final class Render {
             vCar[i] = put(place.car[i], null);
             vCarFar[i] = put(place.carFar[i], null);
         }
+        for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
         for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
         vArm = put(place.arm, null);
         vPost = put(place.post, null);
@@ -1005,7 +1006,7 @@ final class Render {
         if (!shade) p.set("uIn", 0f, 0f);
     }
 
-    private final int[] vCar = new int[Cars.KINDS.length], vCarFar = new int[Cars.KINDS.length], vWheel = new int[Carriage.DIMS.length * 2];
+    private final int[] vCar = new int[Cars.KINDS.length], vCarFar = new int[Cars.KINDS.length], vGlass = new int[Carriage.DIMS.length], vWheel = new int[Carriage.DIMS.length * 2];
     private int vArm, vPost, vDriverFar;
     private int[] vDriver;
     private final float[] carPut = new float[16], wheelPut = new float[16], onePut = new float[16];
@@ -1018,7 +1019,7 @@ final class Render {
             Cars.Car c = w.cars.all[i];
             float dx = c.x - (shade ? w.x : w.eyeX), dz = c.z - (shade ? w.z : w.eyeZ), d = dx * dx + dz * dz;
             if (d > (shade ? 49f : 280f * 280f) || !shade && !seen(c.x, c.y + 0.8f, c.z, 2.8f)) continue;
-            boolean near = d < 42f * 42f && !shade;
+            boolean near = d < NEAR * NEAR && !shade;
             float slope = Cars.slope(c);
             M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, slope + c.pitch, c.roll);
             p.matrix("uPut", carPut);
@@ -1045,7 +1046,7 @@ final class Render {
             float[] m = Carriage.DIMS[c.kind];
             for (int k = 0; k < 4; k++) {
                 int side = k % 2;
-                M4.place(onePut, (side == 0 ? 1f : -1f) * (m[1] - 0.115f), m[5], k < 2 ? -m[4] : m[4], k < 2 ? c.steer : 0f, -c.spin % 6.28318f, 0f);
+                M4.place(onePut, (side == 0 ? 1f : -1f) * Carriage.track(c.kind), m[5], k < 2 ? -m[4] : m[4], k < 2 ? c.steer : 0f, -c.spin % 6.28318f, 0f);
                 M4.mul(wheelPut, carPut, onePut);
                 p.matrix("uPut", wheelPut);
                 draw(vWheel[c.kind * 2 + side], place.wheel[c.kind * 2 + side].count);
@@ -1070,6 +1071,33 @@ final class Render {
             }
         }
         p.matrix("uPut", ONE);
+    }
+
+    /** How near a car's own wheels turn and one sees into it. */
+    private static final float NEAR = 42f;
+
+    /** The panes of the cars close by, over all that is drawn: one sees through them. */
+    private void panes() {
+        if (w.cars == null) return;
+        Program p = null;
+        for (int i = 0; i < w.cars.all.length; i++) {
+            Cars.Car c = w.cars.all[i];
+            float dx = c.x - w.eyeX, dz = c.z - w.eyeZ;
+            if (dx * dx + dz * dz >= NEAR * NEAR || !seen(c.x, c.y + 0.8f, c.z, 2.8f)) continue;
+            if (p == null) {
+                p = scene(pSolid, vp, 0f).set("uNear", 0f).set("uClear", 1f);
+                glEnable(GL_BLEND);
+                glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+                glDepthMask(false);
+            }
+            M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, Cars.slope(c) + c.pitch, c.roll);
+            p.matrix("uPut", carPut);
+            draw(vGlass[c.kind], place.glass[c.kind].count);
+        }
+        if (p == null) return;
+        p.matrix("uPut", ONE).set("uClear", 0f);
+        glDepthMask(true);
+        glDisable(GL_BLEND);
     }
 
     /** The two leaves of the vets' door, as far open as they are. */
@@ -1533,6 +1561,7 @@ final class Render {
         if (!by) waves(mirrored);
         scene(pBack, vp, 0f).matrix("uBack", back).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
         full();
+        panes();
         glEnable(GL_BLEND);
         glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
         glDepthMask(false);

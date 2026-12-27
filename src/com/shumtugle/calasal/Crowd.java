@@ -13,15 +13,21 @@ final class Crowd {
     private static final int STANDS = 0, GOES = 1;
     private static final float SEEN = 75f;
 
-    private static final Folk.Look[] LOOKS = {
-            new Folk.Look(0x3A4E6B, 0.55f, 0x2B2D33, 0x2A2320, 0x3A2A20, 0xE0AC86, Folk.BRIM, 1.0f),
-            new Folk.Look(0x7E8B4A, 0.60f, 0x4A3B30, 0x5A2F22, 0x7A4A28, 0xF0C6A4, Folk.HOOD, 0.94f),
-            new Folk.Look(0xA23B34, 0.50f, 0x23262B, 0x1E1C1B, 0x201815, 0xB98058, Folk.BERET, 0.93f),
-            new Folk.Look(0x8C8F94, 0.66f, 0x3C5878, 0x3A2A20, 0x9A9A98, 0xE9BC98, Folk.BRIM, 0.98f),
-            new Folk.Look(0x2F6F78, 0.62f, 0x2B2D33, 0x7A2E22, 0x4A3020, 0xF0CDAE, Folk.HOOD, 0.91f),
-            new Folk.Look(0xC79A6A, 0.48f, 0x3A3A40, 0x2A2320, 0x161311, 0x7E5236, Folk.BARE, 1.02f),
-            new Folk.Look(0x5A4560, 0.44f, 0x1F2024, 0x1E1C1B, 0xB8895A, 0xEFC3A0, Folk.BERET, 0.92f),
-            new Folk.Look(0xD07A3A, 0.64f, 0x54704A, 0x3A2A20, 0x2E2118, 0xD69F7A, Folk.HOOD, 0.88f)};
+    static final Folk.Look[] LOOKS = {
+            // six who are known in the town: a lean one who mends things; one with a helmet; a big one in a bright vest; one with a paper bag, out of the rain; a stout one with a beard; a young one with a bag over the shoulder
+            new Folk.Look(1.01f, 1.0f, 0f, 0.94f).face(0xC08A66, 0x6E6660, Folk.CURLY, 0.95f, 0.8f, 1.2f).coat(0x92764F, 0.90f, 0.55f, true).legs(0x3F3E3C, 0x3B3837, 1.04f, true, 0x5E493B, 0.17f).with(Folk.GLOVES, 0x8D7C65),
+            new Folk.Look(0.96f, 0.96f, 0f, 0.93f).face(0xD8A684, 0x2A1C16, Folk.WAVY, 0.96f, 0.4f, 0.95f).coat(0x61393C, 0.92f, 0.60f, false).legs(0x343334, 0x39393B, 1.04f, true, 0x312F2D, 0.24f).with(Folk.HELMET, 0xD3CCBE),
+            new Folk.Look(1.05f, 1.17f, 0.35f, 1.14f).face(0x5A3A2A, 0x16110F, Folk.SHAVED, 1.08f, 0.5f, 1.3f).coat(-1, 0f, 0f, true).legs(0x777775, 0x383D48, 1.05f, true, 0x443930, 0.18f).vest(0xB8905D).with(Folk.RADIO, 0),
+            new Folk.Look(0.95f, 0.97f, 0.15f, 1.02f).face(0xD9AE92, 0x8E8A86, Folk.BOB, 1.0f, 1.0f, 1.1f).coat(0x353C4A, 0.40f, 0.30f, false).legs(0x483C3A, 0x353537, 1.35f, false, 0x503B32, 0.13f).wet(false).scarf(0x705549).with(Folk.PAPER, 0xB38C5E),
+            new Folk.Look(0.99f, 1.08f, 1.0f, 1.10f).face(0xCF9A78, 0x4A3222, Folk.SHORT, 1.12f, 0.6f, 1.25f).coat(0x595A47, 0.86f, 0.75f, true).legs(0x998257, 0x4A525C, 1.05f, false, 0x58493F, 0.17f).beard(),
+            new Folk.Look(0.94f, 0.94f, 0f, 0.92f).face(0x9A6444, 0x1E1412, Folk.BUN, 0.95f, 0.1f, 0.95f).coat(0x895B4B, 0.93f, 0.50f, false).legs(0xDDD8CD, 0x424347, 1.38f, false, 0x533F35, 0.13f).with(Folk.SATCHEL, 0x5F4738),
+            // and others like them
+            new Folk.Look(1.03f, 1.05f, 0.1f, 1.0f).face(0xE0B090, 0x7A5A38, Folk.SHORT, 1.0f, 0.3f, 1.05f).coat(0x454D52, 0.84f, 0f, false).legs(0x38383A, 0x4B4741, 1.06f, true, 0x3E3732, 0.18f),
+            new Folk.Look(0.92f, 1.0f, 0.45f, 1.10f).face(0xC79274, 0xA8A29A, Folk.BOB, 1.06f, 0.9f, 1.1f).coat(0x654A4F, 0.62f, 0f, false).legs(0x38383A, 0x3B393B, 1.10f, false, 0x3F332F, 0.15f).scarf(0x838067).with(Folk.PAPER, 0xB38C5E),
+            new Folk.Look(0.98f, 1.02f, 0f, 0.96f).face(0x7A4E36, 0x1A1412, Folk.CURLY, 0.98f, 0.2f, 1.1f).coat(-1, 0f, 0f, true).legs(0x7A4F48, 0x3E454F, 1.06f, false, 0x6E6763, 0.13f).with(Folk.SATCHEL, 0x4A4741),
+            new Folk.Look(0.97f, 0.98f, 0f, 0.97f).face(0xE6BC9E, 0x8A5A30, Folk.WAVY, 0.97f, 0.3f, 1.0f).coat(0x978351, 0.55f, 0f, false).legs(0x38383A, 0x414A56, 1.0f, false, 0x5F3E38, 0.36f).wet(true),
+            new Folk.Look(1.02f, 1.10f, 0.6f, 1.06f).face(0xD2A080, 0x9A9690, Folk.SHORT, 1.08f, 0.9f, 1.3f).coat(0x4A4441, 0.80f, 0.45f, false).legs(0x93968E, 0x423F3B, 1.06f, false, 0x39322C, 0.17f).beard(),
+            new Folk.Look(1.00f, 1.04f, 0f, 1.0f).face(0xA8714E, 0x201612, Folk.SHORT, 1.0f, 0.4f, 1.15f).coat(-1, 0f, 0f, true).legs(0x58645D, 0x46423E, 1.05f, true, 0x514137, 0.18f).with(Folk.GLOVES, 0x665D4F)};
     static final int[] UMBRELLAS = {0xC23A30, 0x2C6E9A, 0xE0A92E, 0x25282E, 0x3E8C62};
 
     /** One of them. */
@@ -45,7 +51,7 @@ final class Crowd {
             if (first[l] == null) first[l] = new Folk(moves, Folk.TOWN, LOOKS[l]);
             f = new Folk(first[l]);
             sway = look * 2.1f;
-            hood = LOOKS[look % LOOKS.length].head == Folk.HOOD;
+            hood = LOOKS[look % LOOKS.length].hood;
         }
     }
 
@@ -95,6 +101,12 @@ final class Crowd {
             home(o);
             all.add(o);
         }
+    }
+
+    /** One who looks so, at the wheel of a car: from near by, and from afar. */
+    Mesh[] driving(Moves moves, int look, float[] seat) {
+        if (first[look] == null) first[look] = new Folk(moves, Folk.TOWN, LOOKS[look]);
+        return new Mesh[]{first[look].seated(seat), first[look].speck(seat)};
     }
 
     private void stand(Moves moves, int look, Lot a, float u, float v) {
