@@ -64,6 +64,25 @@ final class Operator {
         rode = true;
     }
 
+    /** By the sofa: before it and to its left hand, the great window behind; round it where the finger has it. */
+    private void by(float dt) {
+        House h = w.house;
+        float k = fresh ? 1f : Math.min(1f, dt * 3f), a = 0.76f - h.round + 0.05f * M4.sin(w.time * 0.21f), u = Home.SOFA_X + 0.1f, v = Home.SOFA_Z - 0.1f, d = 4.5f;
+        // in the house's own frame, kept from its walls
+        float eu = u + d * M4.sin(a), ev = v + d * M4.cos(a);
+        eu = Math.max(0.95f, Math.min(Home.WIDE - 1.5f, eu));
+        ev = Math.max(0.75f, Math.min(Home.DEEP - 1.7f, ev));
+        float gx = House.x(eu, ev), gz = House.z(eu, ev), gy = Home.lot.floor + 2.15f;
+        x += (gx - x) * k;
+        y += (gy - y) * k;
+        z += (gz - z) * k;
+        float tu = u - 0.55f, tx = House.x(tu, v), tz = House.z(tu, v), dx = tx - x, dz = tz - z;
+        yaw = (float) Math.atan2(dx, -dz) + 0.003f * M4.sin(w.time * 0.83f);
+        pitch = (float) Math.atan2(Home.lot.floor + 1.15f - y, Math.sqrt(dx * dx + dz * dz));
+        rode = true;
+        fresh = false;
+    }
+
     /** What it was taken along by has let the brum go. */
     void turned() { after(); }
 
@@ -86,6 +105,10 @@ final class Operator {
         }
         if (w.cars != null && w.cars.fare.on()) {
             along(dt, w.cars.fare);
+            return;
+        }
+        if (w.house.sits) {
+            by(dt);
             return;
         }
         if (rode) after();
@@ -136,6 +159,12 @@ final class Operator {
             wantFar = 4.1f + 0.08f * w.speed;
             wantRise = 0.07f;
             wantLook = 1.6f;
+        }
+        if (!air && !climbs && Home.in(px, w.y, pz)) {
+            // a high hall: a little closer than out of doors, a little higher
+            wantFar = 4.7f;
+            wantRise = 0.13f;
+            wantLook = 1.65f;
         }
         boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
         idle = still ? idle + dt : 0f;

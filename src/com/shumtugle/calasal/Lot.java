@@ -7,6 +7,8 @@ final class Lot {
 
     float x, z, yaw, wide, deep, floor, low;
     int storeys, kind, seed;
+    /** The last house of the road, Freedie's own. */
+    boolean home;
     boolean left, right, climbLeft, climbRight, mirror;
     float shops;
     /** The way into it, if it has one for the tall; the street it stands on, how far along, on which side. */

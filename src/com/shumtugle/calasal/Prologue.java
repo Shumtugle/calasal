@@ -8,11 +8,11 @@ package com.shumtugle.calasal;
  * All of it may be skipped at any moment; the puppy then goes where the brum goes, until it is home.
  */
 final class Prologue {
-    static final int TITLE = 0, CHASE = 1, CALL = 2, GO = 3, BACK = 4, ASHORE = 5, WAY = 6, HAND = 7, GIVEN = 8, OVER = 9, CALLED = 10, RIDE = 11, HOME = 12;
+    static final int TITLE = 0, CHASE = 1, CALL = 2, GO = 3, BACK = 4, ASHORE = 5, WAY = 6, HAND = 7, GIVEN = 8, OVER = 9, CALLED = 10, RIDE = 11, HOME = 12, MORNING = 13, WINDOW = 14;
     /** The town calls: the bell, and the camera looks where the trouble is, so long before the words. */
     static final float LOOK = 5.2f;
     /** The one on duty sounds its horn, and the camera looks there, so long; by the last house, a look back. */
-    private static final float HORN = 2.8f, GAZE = 2.1f;
+    private static final float HORN = 2.8f, GAZE = 2.1f, LIGHT = 7.5f, OUT = 13f;
     private static final float TITLE_LONG = 4.2f, CHASE_LONG = 21.5f;
     // the ball's way over the sand and into the sea: when, x, z
     private static final float[][] BALL_WAY = {{-2f, 90f, -26f}, {0f, 78f, -27f}, {2.5f, 66.5f, -29f}, {5f, 55f, -32.5f}, {7.5f, 45.5f, -37f}, {9f, 41f, -40.6f}, {10.2f, 38.6f, -44.6f}, {12f, 36.5f, -50f}, {16f, 31.5f, -59f}, {24f, 25f, -76f}};
@@ -53,6 +53,8 @@ final class Prologue {
         w.release();
         w.stand(-52f, -9.5f, -0.62f);
         carried = ballKept = mounted = home = rode = false;
+        w.house.slept = w.house.sits = false;
+        shut = 0;
         if (pup != null) waiting();
         moved = ridden = 0f;
         shook = 9f;
@@ -73,7 +75,7 @@ final class Prologue {
     }
 
     /** Whether the one who plays has the brum in hand now. */
-    boolean free() { return !reading && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
+    boolean free() { return !reading && shut == 0 && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
 
     /** Whether it is being filmed: nothing but the picture. */
     boolean filmed() { return step == TITLE || step == CHASE; }
@@ -82,6 +84,51 @@ final class Prologue {
 
     /** Whether the one on duty waits to take the brum home. */
     private boolean waits() { return step == OVER && home && !rode && duty() != null && duty().state == Duty.STANDS; }
+
+    /** The way home is behind, and the evening not over yet: it is time to go in and sit down. */
+    private boolean tired() { return step == OVER && rode && !w.house.slept && Home.lot != null; }
+
+    /** Whether one may be at home by a word. */
+    boolean housed() { return step == OVER && w.house.slept; }
+
+    // the picture goes dark, something is done meanwhile, and it comes back: what; for how long
+    private static final int SLEEP = 1, HOUR = 2, HOMEWARD = 3;
+    private int shut;
+    private float shutT;
+
+    private void shut(int what) {
+        shut = what;
+        shutT = 0f;
+        w.release();
+    }
+
+    /** An hour or a few later, on the sofa. */
+    void later() { shut(HOUR); }
+
+    /** Home, from wherever it is. */
+    void homeward() { shut(HOMEWARD); }
+
+    /** A look out of the window. */
+    void out() {
+        w.release();
+        to(WINDOW);
+    }
+
+    private void dims(float dt) {
+        shutT += dt;
+        dark = Math.min(1f, shutT / (shut == SLEEP ? 1.1f : 0.45f));
+        if (shutT < (shut == SLEEP ? 1.7f : 0.55f)) return;
+        int what = shut;
+        shut = 0;
+        dark = 1f;
+        if (what == HOUR) { w.mood(World.AFTER[w.mood]); w.house.still = 0f; }
+        else if (what == HOMEWARD) { if (w.cars != null) w.cars.fare.clear(); w.house.put(false); }
+        else {
+            w.house.slept = true;
+            if (w.mood != World.MORNING) w.mood(World.MORNING);
+            to(MORNING);
+        }
+    }
 
     /** A touch when it is not the brum's to hear: on with it. */
     void touch() {
@@ -98,8 +145,10 @@ final class Prologue {
             if (t < HAND_LONG - 0.4f) t = Math.max(t, HAND_LONG - 0.4f);
         } else if (step == CALLED && t < HORN) t = HORN;
         else if (step == HOME && t < GAZE) t = GAZE;
+        else if (step == MORNING && t < LIGHT) t = LIGHT;
+        else if (step == WINDOW) { dark = 0.6f; to(OVER); w.eye.cut(); }
         else if (step == RIDE) { if (t > 0.6f) { duty().skip(); dark = 0.7f; } }
-        else if (step == CALL || step == ASHORE || step == GIVEN || step == CALLED || step == HOME) {
+        else if (step == CALL || step == ASHORE || step == GIVEN || step == CALLED || step == HOME || step == MORNING) {
             if (written < 1f) written = 1f;
             else to(step == CALL ? GO : step == ASHORE ? WAY : step == GIVEN && !rode && duty() != null && duty().state == Duty.STANDS ? CALLED : OVER);
         }
@@ -110,7 +159,7 @@ final class Prologue {
         if (step == OVER) { begin(); return; }
         if (step < GO) { to(GO); dark = 0f; return; }
         if (step == HAND || step == GIVEN) { settle(); to(OVER); return; }
-        if (step == CALLED || step == HOME) { to(OVER); return; }
+        if (step == CALLED || step == HOME || step == MORNING || step == WINDOW) { to(OVER); w.eye.cut(); return; }
         if (step == RIDE) { duty().skip(); return; }
         if (step >= ASHORE) { to(OVER); return; }
         carried = false;
@@ -120,7 +169,7 @@ final class Prologue {
     }
 
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return reading ? about() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : step == CALLED && t > HORN ? "pickup" : step == HOME && t > GAZE ? "there" : null; }
+    String card() { return reading ? about() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && t > GAZE ? "there" : null; }
 
     /** What the slate has at its head. */
     String head() { return step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
@@ -153,11 +202,11 @@ final class Prologue {
     }
 
     /** What the job is now, by its text's name. */
-    String about() { return step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
+    String about() { return rode && !w.house.slept ? "there" : step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
 
     /** The sign over the goal touched: what the job is, once more. */
     void again() {
-        if (step != GO && step != BACK && !leads() && !waits() || reading) return;
+        if (step != GO && step != BACK && !leads() && !waits() && !tired() || reading) return;
         reading = true;
         written = 1f;
         w.release();
@@ -188,6 +237,9 @@ final class Prologue {
             float dx = w.x + 35f, dz = w.z - 138f;
             return dx * dx + dz * dz < 22f * 22f ? "hint.turn" : null;
         }
+        if (tired()) return w.house.sits ? null : w.house.in() ? "hint.sofa" : t < 7f ? "hint.door" : null;
+        if (step == OVER && w.house.tells() != null) return w.house.tells();
+        if (step == OVER && w.house.sits && w.house.still > 1.2f && w.house.still < 7f) return "hint.hours";
         if (waits() && t < 7f) return "hint.pickup";
         if (step == OVER && home && duty() != null && duty().state == Duty.STANDS && w.foot) {
             float dx = w.x - duty().car.x, dz = w.z - duty().car.z;
@@ -218,6 +270,12 @@ final class Prologue {
             toVets();
             System.arraycopy(led, 0, o, 0, 3);
             return 0;
+        }
+        if (tired() && !w.house.in() && !w.house.sits) {
+            float dx = House.x(Home.DOOR, 0f) - w.x, dz = House.z(Home.DOOR, 0f) - w.z;
+            if (dx * dx + dz * dz < 14f * 14f) return -1;
+            o[0] = House.x(Home.DOOR, -0.3f); o[1] = Home.lot.floor + 5.2f; o[2] = House.z(Home.DOOR, -0.3f);
+            return 8;
         }
         if (waits()) {
             Cars.Car c = duty().car;
@@ -289,13 +347,21 @@ final class Prologue {
             if (step == CALLED) called(dt);
             if (step == RIDE) ride(dt);
             if (step == HOME) arrived(dt);
+            if (step == MORNING) cam = w.house.morning(t);
+            if (step == WINDOW) {
+                cam = w.house.window(t);
+                if (t > OUT) { dark = 0.6f; to(OVER); w.eye.cut(); }
+            }
+            if (step == MORNING || step == WINDOW) lens = 1f;
+            if (tired() && shut == 0 && w.house.sits && w.house.still > 2.4f && !reading) shut(SLEEP);
+            if (shut != 0) dims(dt);
             if (step == OVER && home && duty() != null) {
                 if (free() && duty().boarded(dt)) { duty().take(); to(RIDE); dark = 0.8f; }
                 // there by its own feet: that is as good
                 float hx = w.x - Quarter.homeX, hz = w.z - Quarter.homeZ;
                 if (!rode && hx * hx + hz * hz < 17f * 17f) rode = true;
             }
-            if (step == CALLED && t > HORN || step == HOME && t > GAZE || step == CALL && t > LOOK || step == ASHORE || step == GIVEN) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.6f));
+            if (step == CALLED && t > HORN || step == HOME && t > GAZE || step == MORNING && t > LIGHT || step == CALL && t > LOOK || step == ASHORE || step == GIVEN) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.6f));
             if (step == GO) go(dt);
             else if (step == CALL) adrift(dt);
             if (carried) aboard(dt);

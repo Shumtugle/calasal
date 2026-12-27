@@ -119,6 +119,28 @@ public final class Stand {
                 world.cars.fare.round = (float) Math.toRadians(f(c[3]));
                 for (int i = 0; i < 90; i++) world.update(1f / 60f);
                 System.out.println("in it: " + world.cars.fare.on() + " at " + one.s + " of " + one.ring.n + " shut " + world.cars.shut(one));
+            } else if (c[0].equals("home")) {
+                // home 0: just within the door of the house; home 1: on its sofa; home U V: there, turned to the hearth
+                world.tale.home = world.tale.rode = world.house.slept = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.tale.cam = null;
+                world.house.put(c.length == 2 && c[1].equals("1"));
+                if (c.length > 2) { world.x = House.x(f(c[1]), f(c[2])); world.z = House.z(f(c[1]), f(c[2])); if (c.length > 3) world.yaw = Home.lot.yaw + (float) Math.toRadians(f(c[3])); world.feet.place(); world.eye.cut(); }
+                world.update(0.02f);
+            } else if (c[0].equals("den")) {
+                // den U Y V TU TY TV: the eye in the house, looking at a place there
+                float du = f(c[4]) - f(c[1]), dv = f(c[6]) - f(c[3]);
+                float ex = House.x(f(c[1]), f(c[3])), ez = House.z(f(c[1]), f(c[3])), qx = House.x(f(c[4]), f(c[6])) - ex, qz = House.z(f(c[4]), f(c[6])) - ez;
+                world.held5 = new float[]{ex, Home.lot.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(du * du + dv * dv))};
+                world.look5();
+            } else if (c[0].equals("scene")) {
+                // scene STEP SECONDS: one of the story's steps, so far into it
+                world.tale.step = Integer.parseInt(c[1]);
+                world.tale.t = f(c[2]);
+                world.tale.dark = 0f;
+                world.update(0.02f);
+                world.tale.dark = 0f;
             } else if (c[0].equals("still")) {
                 still = !still;
             } else if (c[0].equals("step")) {

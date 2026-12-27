@@ -115,6 +115,34 @@ void main() {
             float d = seg(vec2(abs(p.x), p.y), vec2(0.23, -0.52), vec2(0.23, 0.52)) - 0.055;
             for (int i = 0; i < 4; i++) d = min(d, seg(vec2(abs(p.x), p.y), vec2(0.0, -0.345 + 0.23 * float(i)), vec2(0.23, -0.345 + 0.23 * float(i))) - 0.04);
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 6 && uWhat == 6) {
+            // a sofa: its back, two arms, the seat, two feet
+            vec2 q = vec2(abs(p.x), p.y);
+            float d = max(q.x - 0.40, abs(p.y - 0.17) - 0.15);
+            d = min(d, max(abs(q.x - 0.45) - 0.09, abs(p.y + 0.03) - 0.17));
+            d = min(d, max(q.x - 0.33, abs(p.y + 0.11) - 0.09));
+            d = min(d, max(abs(q.x - 0.42) - 0.04, abs(p.y + 0.27) - 0.06));
+            a = smoothstep(e, 0.0, d - 0.01);
+        } else if (uValue == 7 && uWhat == 6) {
+            // hours: a clock's face, its two hands
+            float d = abs(length(p) - 0.42) - 0.045;
+            d = min(d, seg(p, vec2(0.0), vec2(0.0, 0.27)) - 0.042);
+            d = min(d, seg(p, vec2(0.0), vec2(0.19, -0.10)) - 0.042);
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 8 && uWhat == 6) {
+            // a house with its door open
+            float d = max(abs(p.x) - 0.30, abs(p.y + 0.10) - 0.26);
+            d = min(d, max(abs(p.x) * 0.80 + p.y - 0.50, 0.12 - p.y));
+            d = max(d, -max(abs(p.x) - 0.095, abs(p.y + 0.20) - 0.20));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 9 && uWhat == 6) {
+            // a window: a frame, a cross in it, a line of water
+            vec2 q = abs(p);
+            float d = abs(max(q.x - 0.36, q.y - 0.42)) - 0.04;
+            d = min(d, max(q.x - 0.028, q.y - 0.42));
+            d = min(d, max(abs(p.y - 0.04) - 0.028, q.x - 0.36));
+            a = smoothstep(e, 0.0, d);
+            a = max(a, smoothstep(0.035 + e, 0.035, abs(p.y + 0.22 + 0.04 * sin(p.x * 16.0)) + max(0.0, q.x - 0.36)));
         } else if (uValue == 5 && uWhat == 6) {
             // a lift: a cage, an arrow up and one down in it
             float d = abs(max(abs(p.x), abs(p.y) * 0.86) - 0.44) - 0.045;

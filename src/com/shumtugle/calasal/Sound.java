@@ -47,7 +47,7 @@ final class Sound {
         }
         Hall h = w.room.open ? null : Hall.by(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
         in[0] = 0f;
-        if (h != null) h.light(w.eyeX, w.eyeZ, in);
+        if (h != null) h.light(w.eyeX, w.eyeZ, in); else if (!w.room.open && Home.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) in[0] = 1f - 0.4f * w.house.door;
         synth.inside = w.room.open ? 1f : 0.55f * in[0];
         synth.loud = on ? 0.8f : 0f;
     }

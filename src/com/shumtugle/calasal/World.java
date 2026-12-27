@@ -6,10 +6,10 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.11.2";
-    static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
-    /** What comes after each: evening, night, day, storm. */
-    static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
+    static final String VERSION = "0.12";
+    static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
+    /** What comes after each: evening, night, morning, day, storm. */
+    static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
 
     final Waves waves = new Waves();
     final Spray spray = new Spray(this);
@@ -54,6 +54,8 @@ final class World {
     final Lift lift = new Lift(this);
     /** What may be done with a thing close by. */
     final Offer offer = new Offer(this);
+    /** Freedie's own house, and what goes on in it. */
+    final House house = new House(this);
     /** How it all begins. */
     final Prologue tale = new Prologue(this);
     /** The room behind the brow, the pause; and those who watch. */
@@ -85,7 +87,7 @@ final class World {
 
     void mood(int m) {
         mood = m;
-        waves.set(m == STORM ? 2.5f : m == DAY ? 0.85f : m == NIGHT ? 0.75f : 1.1f);
+        waves.set(m == STORM ? 2.5f : m == DAY || m == MORNING ? 0.85f : m == NIGHT ? 0.75f : 1.1f);
     }
 
     // ---- the finger, in screen pixels ----
@@ -110,7 +112,7 @@ final class World {
     /** Up off the ground; the machine does not. */
     void jump() {
         if (!foot || !tale.free()) return;
-        if (cars != null && cars.fare.on()) cars.fare.off(); else feet.jump();
+        if (cars != null && cars.fare.on()) cars.fare.off(); else if (house.sits) house.rise(); else feet.jump();
     }
 
     /** A flick: far enough up or down, quickly enough, more so than aside; one at a time. */
@@ -212,6 +214,7 @@ final class World {
         look(dt);
         tale.update(dt);
         if (crowd != null) crowd.update(dt);
+        house.update(dt);
         offer.update();
         if (tale.cam != null) seat(tale.cam);
         else if (held5 != null) seat(held5);

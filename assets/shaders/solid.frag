@@ -232,8 +232,8 @@ void main() {
             return;
         } else if (flag == 10) {
             // indoors: lit by its lamps, worked out when it was built; by the door, by the day
-            float worn = layer == 3 ? 0.32 : 1.0;
-            n = bend(n, t, b, r.xy * 2.0 - 1.0, 0.8 * worn);
+            float worn = layer == 3 ? 0.32 : layer == 6 ? 0.38 : 1.0;
+            n = bend(n, t, b, r.xy * 2.0 - 1.0, layer == 6 ? 0.10 : 0.8 * worn);
             base *= mix(vec3(0.80), lin(a.rgb) * 1.25, worn) * (0.90 + 0.18 * vnoise(vPos * vec3(0.5, 0.35, 0.5)));
             vec3 rd = reflect(-v, n), day = skyAt(normalize(n + vec3(0.0, 0.2, 0.0)), uSkyLod - 2.0) * vDay;
             float k = 0.86 + 0.28 * dot(n, normalize(vec3(0.3, 1.0, 0.2))) * (1.0 - abs(normalize(vNormal).y)), f = (0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0)) * (1.0 - rough);

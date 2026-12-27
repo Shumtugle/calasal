@@ -283,6 +283,12 @@ final class Quarter {
         along(Ways.BRIDGE, -1f, quay1 + 8f, Ways.length(Ways.BRIDGE) - 3f, 2, 2, 0f, 2, 3.5f, 7f);
         along(Ways.HOME, 1f, 8f, Ways.length(Ways.HOME) - 22f, 2, 2, 0f, 2, 4f, 9f);
         along(Ways.HOME, -1f, 8f, Ways.length(Ways.HOME) - 22f, 2, 2, 0f, 2, 4f, 9f);
+        // nothing stands between its great window and the sea
+        for (int i = lots.size() - 1; i > 0; i--) {
+            Lot b = lots.get(i);
+            float mx = b.wx(b.wide * 0.5f, b.deep * 0.5f), mz = b.wz(b.wide * 0.5f, b.deep * 0.5f), u = Home.inX(mx, mz), v = Home.inZ(mx, mz);
+            if (!b.home && v < 0f && v > -48f && u < 8f && u > -30f) lots.remove(i);
+        }
         along(Ways.DOWN, 1f, 9f, Ways.length(Ways.DOWN), 2, 3, 0f, 2, 1.5f, 4f);
         along(Ways.DOWN, -1f, 9f, Ways.length(Ways.DOWN), 2, 3, 0f, 2, 1.5f, 4f);
         along(Ways.OUT, 1f, 1f, Ways.length(Ways.OUT), 3, 4, 0.2f, 5);
@@ -299,16 +305,20 @@ final class Quarter {
         a.kind = Lot.STREET;
         a.line = Ways.HOME;
         a.yaw = (float) Math.atan2(-p[2], p[3]);
-        a.wide = 4 * Town.BAY + 0.8f;
-        a.deep = 10f;
+        a.home = true;
+        a.wide = Home.WIDE;
+        a.deep = Home.DEEP;
         float cx = p[0] + p[2] * 9f, cz = p[1] + p[3] * 9f;
         a.x = cx - a.wide * 0.5f * M4.cos(a.yaw);
         a.z = cz - a.wide * 0.5f * M4.sin(a.yaw);
         a.storeys = 2;
         a.seed = lots.size();
-        a.climbLeft = true;
         stand(a);
+        // no ground comes up through its floor
+        for (float u = 0f; u <= a.wide; u += 0.4f) for (float v = 0f; v <= a.deep; v += 0.4f) a.floor = Math.max(a.floor, Ways.hill(a.wx(u, v), a.wz(u, v)) + 0.06f);
+        a.boxed();
         lots.add(a);
+        Home.lot = a;
         homeX = cx;
         homeZ = cz;
         homeY = a.floor;

@@ -113,7 +113,8 @@ final class Town {
         drop = a.kind == Lot.SHORE ? 0f : Math.max(0.05f, a.floor - a.low);
         rnd = new Random(a.seed * 77L + 5);
         houseSeed = a.seed * 13 + a.kind;
-        if (a.kind == Lot.VETS) vets(a.wide);
+        if (a.home) { if (laying) Home.solid(this, drop); else Home.draw(this, drop); }
+        else if (a.kind == Lot.VETS) vets(a.wide);
         else {
             int wall = wall(a);
             leftBare = a.left;
@@ -154,6 +155,15 @@ final class Town {
      * (drawn a hair nearer), and a body a little smaller into cast, to throw its shadow.
      */
     static void silhouette(Lot a, Mesh walls, Mesh over, Mesh cast) {
+        if (a.home) {
+            a.walls = walls.count;
+            a.over = over.count;
+            a.cast = cast.count;
+            Home.silhouette(a, walls, cast);
+            a.wallsMany = walls.count - a.walls;
+            a.castMany = cast.count - a.cast;
+            return;
+        }
         Town t = new Town(true);
         t.houseSeed = a.seed * 13 + a.kind;
         t.gone = a.hall != null && a.hall.through ? a.hall : null;
@@ -460,6 +470,12 @@ final class Town {
         float c = M4.cos(yaw), s = M4.sin(yaw);
         return Ways.hill(atX + x * c - z * s, atZ + x * s + z * c) - lift;
     }
+
+    /** The same for a flat roof so high. */
+    void climb(float wall, float way, float top) { ladder(wall, way, top); }
+
+    /** The same for one whose foot is laid from elsewhere. */
+    void stands(float x0, float x1, float y0, float z, int wall) { foot(x0, x1, y0, z, wall); }
 
     /** What a house on a slope stands on: walls of stone down to the lowest of the ground. */
     private void foot(float x0, float x1, float y0, float z, int wall) {

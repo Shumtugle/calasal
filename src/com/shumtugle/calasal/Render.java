@@ -15,11 +15,12 @@ final class Render {
             {-60f, 44f, 2.62f, 2.42f, 2.13f, 0.27f, 0f, 21.3f, 0.00055f, 0.555f, 0.6f, 0.85f, 0f, 0.004f, 0.050f, 0.070f, 1.0f, 1.0f, 1.0f},
             {-112f, 13f, 0.42f, 0.37f, 0.31f, 0.93f, 1f, 5.3f, 0.0032f, 1.25f, 2.2f, 1.75f, 1f, 0.012f, 0.042f, 0.047f, 0.98f, 1.0f, 1.03f},
             {-128f, 31f, 0.190f, 0.245f, 0.340f, 0.34f, 0f, 14.2f, 0.0012f, 1.80f, 0.6f, 0.80f, 1.35f, 0.0004f, 0.0022f, 0.0042f, 1.0f, 1.0f, 1.0f},
+            {-103f, 15f, 3.05f, 2.20f, 1.42f, 0.30f, 0f, 9.4f, 0.0013f, 0.74f, 0.5f, 0.72f, 0.12f, 0.004f, 0.042f, 0.056f, 1.0f, 1.0f, 1.01f},
     };
     // the lamps in the houses' passages, as bright as they look
-    private static final float[] ROOMS = {0.85f, 0.80f, 0.85f, 0.75f};
+    private static final float[] ROOMS = {0.85f, 0.80f, 0.85f, 0.75f, 0.42f};
     // the lamps in the street for each weather, the lighthouse's beams, how much the hour is softened for the eyes
-    private static final float[] LAMPS = {0f, 0f, 0.42f, 1f}, BEAMS = {0f, 0f, 0.55f, 1f}, CALM = {1f, 0.6f, 0f, 0.5f};
+    private static final float[] LAMPS = {0f, 0f, 0.42f, 1f, 0f}, BEAMS = {0f, 0f, 0.55f, 1f, 0f}, CALM = {1f, 0.6f, 0f, 0.5f, 0.8f};
     private static final int SKY_W = 2048, SKY_H = 1024, SKY_LODS = 9, TILE = 1024, LAYERS = 11, SHADOW = 4096, CLOSE = 1024, TRAIL = 512;
     private static final float TRAIL_WIDE = 84f, RIPPLE_SIDE = 17f;
     private static final float[] DEEP = {9f, 26f, 12f, 11f, 13f, 11f, 9f, 22f, 26f, 14f, 6f};
@@ -599,6 +600,8 @@ final class Render {
         }
         for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
         for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
+        vPanes = put(place.panes, null);
+        for (int k = 0; k < 2; k++) vOwn[k] = put(place.own[k], null);
         vArm = put(place.arm, null);
         vPost = put(place.post, null);
         if (place.driver != null) {
@@ -1081,16 +1084,15 @@ final class Render {
     private void panes() {
         if (w.cars == null) return;
         Program p = null;
+        if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 150f && seen(Home.lot.box, 0)) {
+            p = clear();
+            draw(vPanes, place.panes.count);
+        }
         for (int i = 0; i < w.cars.all.length; i++) {
             Cars.Car c = w.cars.all[i];
             float dx = c.x - w.eyeX, dz = c.z - w.eyeZ;
             if (dx * dx + dz * dz >= NEAR * NEAR || !seen(c.x, c.y + 0.8f, c.z, 2.8f)) continue;
-            if (p == null) {
-                p = scene(pSolid, vp, 0f).set("uNear", 0f).set("uClear", 1f);
-                glEnable(GL_BLEND);
-                glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-                glDepthMask(false);
-            }
+            if (p == null) p = clear();
             M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, Cars.slope(c) + c.pitch, c.roll);
             p.matrix("uPut", carPut);
             draw(vGlass[c.kind], place.glass[c.kind].count);
@@ -1099,6 +1101,30 @@ final class Render {
         p.matrix("uPut", ONE).set("uClear", 0f);
         glDepthMask(true);
         glDisable(GL_BLEND);
+    }
+
+    private Program clear() {
+        Program p = scene(pSolid, vp, 0f).set("uNear", 0f).set("uClear", 1f);
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        glDepthMask(false);
+        return p;
+    }
+
+    private int vPanes;
+    private final int[] vOwn = new int[2];
+
+    /** The two leaves of Freedie's own door, folded in as far as they are open. */
+    private void own(Program p) {
+        Lot a = Home.lot;
+        if (a == null || vOwn[0] == 0 || Math.abs(a.mx - w.eyeX) + Math.abs(a.mz - w.eyeZ) > 200f) return;
+        for (int k = 0; k < 2; k++) {
+            float s = k == 0 ? 1f : -1f, u = Home.DOOR - s * Home.DOOR_HALF;
+            M4.place(leafPut, a.wx(u, 0.12f), a.floor, a.wz(u, 0.12f), a.yaw + s * 1.72f * w.house.door, 0f, 0f);
+            p.matrix("uPut", leafPut);
+            draw(vOwn[k], place.own[k].count);
+        }
+        p.matrix("uPut", ONE);
     }
 
     /** The two leaves of the vets' door, as far open as they are. */
@@ -1123,7 +1149,7 @@ final class Render {
     private void inside(Program p, float x, float y, float z) {
         Hall h = Hall.by(x, y, z);
         in[0] = in[1] = 0f;
-        if (h != null) h.light(x, z, in);
+        if (h != null) h.light(x, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
         p.set("uIn", in[0], in[1]);
     }
 
@@ -1178,7 +1204,7 @@ final class Render {
             float[] o = roomPut;
             p.set("uHead", w.eyeX - 0.35f * o[0] + 1.0f * o[4] + 0.5f * o[8], w.eyeY - 0.35f * o[1] + 1.0f * o[5] + 0.5f * o[9], w.eyeZ - 0.35f * o[2] + 1.0f * o[6] + 0.5f * o[10], (0.85f + 0.03f * M4.sin(w.room.time * 7.3f)) / m[9]);
             p.set("uHeadWay", 0.11f * o[0] - 0.42f * o[4] - 0.90f * o[8], 0.11f * o[1] - 0.42f * o[5] - 0.90f * o[9], 0.11f * o[2] - 0.42f * o[6] - 0.90f * o[10]);
-        } else if (w.foot && w.cars != null && mood >= World.STORM) {
+        } else if (w.foot && w.cars != null && (mood == World.STORM || mood == World.NIGHT)) {
             // no machine: the lamps of the car that comes nearest light the road before it
             Cars.Car c = null;
             float best = 70f * 70f;
@@ -1268,6 +1294,7 @@ final class Render {
         if (clip == 0f) {
             folk(pSolid);
             leaves(pSolid);
+            own(pSolid);
             cage(pSolid);
             town(pSolid);
             cars(pSolid);
@@ -1576,7 +1603,8 @@ final class Render {
             pRain.use().matrix("uVP", vp).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time).set("uFall", -3.6f, -12.5f, 1.2f);
             pRain.set("uWay", -3.6f - (rides ? w.vx : 0f), -12.5f, 1.2f - (rides ? w.vz : 0f)).set("uTone", 0.60f, 0.64f, 0.68f);
             Hall h = Hall.close(w.eyeX, w.eyeZ);
-            if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
+            if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 40f) pRain.set("uDry", Home.lot.mx, Home.lot.mz, M4.cos(Home.lot.yaw), M4.sin(Home.lot.yaw)).set("uDryBy", Home.WIDE * 0.5f, Home.DEEP * 0.5f, Home.lot.floor + Home.TOP);
+            else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
             else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
             glBindVertexArray(vNone);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 || pace.rest ? 900 : 1800);
@@ -1596,7 +1624,7 @@ final class Render {
         glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, new int[]{GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT}, 0);
 
         // the light spilling over
-        pGlow.use().set("uFrom", 0).set("uOver", (mood == World.DAY ? 2.6f : mood == World.NIGHT ? 1.5f : 1.1f) / m[9]);
+        pGlow.use().set("uFrom", 0).set("uOver", (mood == World.DAY || mood == World.MORNING ? 2.6f : mood == World.NIGHT ? 1.5f : 1.1f) / m[9]);
         int glows = (without & Trial.GLOW) == 0 ? 7 : 0;
         for (int k = 0; k < glows; k++) {
             glBindFramebuffer(GL_FRAMEBUFFER, fGlow[k]);
@@ -1622,7 +1650,7 @@ final class Render {
             float sx = (sun[0] * right[0] + sun[1] * right[1] + sun[2] * right[2]) / ahead / (tanY * aspect);
             float sy = (sun[0] * up[0] + sun[1] * up[1] + sun[2] * up[2]) / ahead / tanY;
             bind(0, GL_TEXTURE_2D, tScene);
-            pRays.use().set("uFrom", 0).set("uSunUv", sx * 0.5f + 0.5f, sy * 0.5f + 0.5f).set("uOver", (mood == World.DAY ? 3f : 0.9f) / m[9]);
+            pRays.use().set("uFrom", 0).set("uSunUv", sx * 0.5f + 0.5f, sy * 0.5f + 0.5f).set("uOver", (mood == World.DAY ? 3f : mood == World.MORNING ? 1.6f : 0.9f) / m[9]);
             full();
         } else {
             glClear(GL_COLOR_BUFFER_BIT);
@@ -1659,7 +1687,7 @@ final class Render {
     }
 
     /** From the right: all stands still, or past the film; the compass; and, when it is of use, the machine's. */
-    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() || w.cars != null && w.cars.fare.mayLeave() ? 3 : 2; }
+    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() || w.house.sits || w.cars != null && w.cars.fare.mayLeave() ? 3 : 2; }
 
     /** Whether the place is told in numbers under the compass. */
     boolean placed;
@@ -1722,7 +1750,7 @@ final class Render {
             return;
         }
         for (int k = 0, n = buttons(); k < n; k++) {
-            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
+            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot && !w.house.sits && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
             // north is behind one who looks out to sea
             pHud.set("uTurn", 3.14159f - w.eyeYaw);
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
@@ -1888,6 +1916,7 @@ final class Render {
         switch (r) {
             case Room.GO_ON: return "slate.on";
             case Room.ABOUT: return "slate.about";
+            case Room.HOUSE: return "slate.house";
             case Room.SKIP: return "slate.skip";
             case Room.AGAIN: return "slate.again";
             case Room.WEATHER: return "slate.hour." + w.mood;

@@ -335,7 +335,7 @@ final class Duty {
             Ways.at(Ways.BRIDGE, p3[0] + 13f, o);
             held(o[0] - o[3] * 4.6f, Ways.hill(o[0], o[1]) + 1.5f, o[1] + o[2] * 4.6f, x, y + 0.4f, z, 0.9f);
         } else if (s < hill + 38f) {
-            with(0.02f, 3.26f + sway, -0.10f, -0.16f, 2.23f, 3.6f, 1.15f);
+            with(0.02f, 3.34f + sway, -0.10f, -0.16f, 2.23f, 3.6f, 1.15f);
         } else {
             Ways.at(Ways.HOME, Ways.ROUNDEL_AT + 6.8f, o);
             held(o[0] + o[3] * 4.6f, Ways.hill(o[0], o[1]) + 2.3f, o[1] - o[2] * 4.6f, x, y, z, 0.95f);
@@ -345,7 +345,7 @@ final class Duty {
 
     /** By the driver's open window. */
     float[] window() {
-        with(Carriage.SEAT_X - 1.45f, 1.84f, -0.78f, Carriage.SEAT_X + 0.04f, 2.02f, Carriage.SEAT_Z - 0.04f, 0.56f);
+        with(Carriage.SEAT_X - 1.42f, 1.98f, -1.10f, Carriage.SEAT_X - 0.02f, 1.98f, Carriage.SEAT_Z - 0.10f, 0.50f);
         return cam;
     }
 
@@ -356,16 +356,16 @@ final class Duty {
     /** The one at the wheel as it sits now: into its bones, on the car as it stands. */
     void pose(Brum b) {
         frame();
-        sit(b.moves, look, nod, press, car.steer, b.q, b.p);
+        sit(b.moves, -look, nod, press, car.steer, b.q, b.p);
         M4.point(p3, put, Carriage.SEAT_X, Carriage.SEAT_Y, Carriage.SEAT_Z);
         b.set(p3[0], p3[1], p3[2], car.yaw);
     }
 
     static void sit(Moves v, float look, float nod, float press, float steer, float[] q, float[] p) {
         float a = steer * 0.9f;
-        LEFT[0] = -0.17f * M4.cos(a); LEFT[1] = 0.27f - 0.12f * M4.sin(a); LEFT[2] = -0.47f;
+        LEFT[0] = -0.17f * M4.cos(a); LEFT[1] = 0.37f - 0.12f * M4.sin(a); LEFT[2] = -0.47f;
         RIGHT[0] = 0.17f * M4.cos(a) + (0.38f - 0.17f * M4.cos(a)) * press;
-        RIGHT[1] = 0.27f + 0.12f * M4.sin(a) - 0.05f * press;
+        RIGHT[1] = 0.37f + 0.12f * M4.sin(a) - 0.05f * press;
         RIGHT[2] = -0.47f - 0.18f * press;
         Poses.sit(v, 0.06f, 1.35f, 1.0f, look, nod, LEFT, RIGHT, q, p);
     }

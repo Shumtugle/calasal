@@ -68,6 +68,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.tale.liked = kept.getBoolean("done", false);
         world.tale.home = keptHome = kept.getBoolean("home", false);
         world.tale.rode = keptRode = kept.getBoolean("rode", false);
+        world.house.slept = keptSlept = kept.getBoolean("slept", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
         setEGLContextClientVersion(3);
@@ -90,7 +91,8 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         try { return new String(all(home.getAssets(), "lang/" + l + ".txt"), "UTF-8"); } catch (IOException e) { return null; }
     }
 
-    private boolean keptHome, keptRode;
+    private boolean settled;
+    private boolean keptHome, keptRode, keptSlept;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -187,6 +189,11 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 render.waiting(render.prepare());
                 return;
             }
+            if (!settled) {
+                // it begins at home, on the sofa
+                settled = true;
+                if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
+            }
             if (trial != null) {
                 sound.hear(false, world);
                 if (trial.next()) {
@@ -232,6 +239,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             if (world.tale.rode != keptRode) {
                 keptRode = world.tale.rode;
                 kept.edit().putBoolean("rode", keptRode).putInt("mood", world.mood).apply();
+            }
+            if (world.house.slept != keptSlept) {
+                keptSlept = world.house.slept;
+                kept.edit().putBoolean("slept", keptSlept).putInt("mood", world.mood).apply();
             }
             if (world.hearts.total() != keptLikes && now - likesAt > 3000000000L) {
                 keptLikes = world.hearts.total();
@@ -292,7 +303,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             return;
         }
         if (b == 0) { world.release(); world.room.enter(); }
-        else if (b == 1) { if (world.cars != null && world.cars.fare.on()) world.cars.fare.off(); else world.onFoot(!world.foot); }
+        else if (b == 1) { if (world.cars != null && world.cars.fare.on()) world.cars.fare.off(); else if (world.house.sits) world.house.rise(); else world.onFoot(!world.foot); }
         else if (b == 4) render.placed = !render.placed;
         else world.tale.button();
         keep();
@@ -309,6 +320,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         switch (rows[k]) {
             case Room.GO_ON: world.room.leave(); break;
             case Room.ABOUT: world.room.about = true; break;
+            case Room.HOUSE: world.room.leave(); world.tale.homeward(); break;
             case Room.SKIP: case Room.AGAIN: world.room.leave(); world.tale.button(); break;
             case Room.WEATHER: world.mood(World.AFTER[world.mood]); break;
             case Room.SOUND: render.sound = !render.sound; break;

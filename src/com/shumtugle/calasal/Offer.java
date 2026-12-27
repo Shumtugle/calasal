@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
@@ -32,6 +32,11 @@ final class Offer {
     void update() {
         what = NONE;
         best = 99f;
+        if (w.house.sits && w.tale.free()) {
+            // the window, from the sofa: the hours go by
+            if (w.house.slept && w.house.still > 1.2f) nearer(HOUR, House.x(3.35f, 0.4f), Home.lot.floor + 3.6f, House.z(3.35f, 0.4f), 1f);
+            return;
+        }
         if (!w.foot || !w.tale.free() || w.feet.state != Foot.GROUND || w.feet.led()) return;
         float[] l = w.feet.offered(o);
         if (l != null) {
@@ -42,6 +47,16 @@ final class Offer {
         if (w.lift.offered(o)) {
             float dx = o[0] - w.x, dz = o[2] - w.z;
             nearer(LIFT, o[0], o[1], o[2], (float) Math.sqrt(dx * dx + dz * dz) * 0.5f);
+        }
+        if (Home.lot != null && w.tale.rode) {
+            if (w.house.in()) {
+                float u = Home.inX(w.x, w.z), v = Home.inZ(w.x, w.z), a = u - Home.AT_WINDOW[0], b = v - Home.AT_WINDOW[1];
+                if (a * a + b * b < 2.6f * 2.6f) nearer(WINDOW, House.x(3.35f, 0.4f), Home.lot.floor + 2.9f, House.z(3.35f, 0.4f), 0.5f);
+                else nearer(SOFA, House.x(Home.SOFA_X, Home.SOFA_Z), Home.lot.floor + 2.15f, House.z(Home.SOFA_X, Home.SOFA_Z), 1f);
+            } else {
+                float dx = w.x - House.x(Home.DOOR, 0f), dz = w.z - House.z(Home.DOOR, 0f), d = dx * dx + dz * dz;
+                if (d < 14f * 14f && Home.inZ(w.x, w.z) < 0.3f) nearer(HOUSE, House.x(Home.DOOR, -0.3f), Home.lot.floor + 4.5f, House.z(Home.DOOR, -0.3f), (float) Math.sqrt(d) * 0.6f);
+            }
         }
         if (w.cars != null) {
             Cars.Car c = w.cars.fare.offered();
@@ -57,6 +72,10 @@ final class Offer {
         if (what == LADDER) w.feet.lead(ladder);
         else if (what == LIFT) w.feet.lead(w.lift.way());
         else if (what == PICKUP) w.cars.fare.hail(car);
+        else if (what == SOFA) w.house.toSofa();
+        else if (what == HOUSE) w.feet.lead(w.house.way(Home.DOOR, 2.6f));
+        else if (what == WINDOW) w.tale.out();
+        else if (what == HOUR) w.tale.later();
         what = NONE;
     }
 }

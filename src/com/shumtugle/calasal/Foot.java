@@ -92,6 +92,7 @@ final class Foot {
 
     /** The finger comes down. */
     void press() {
+        if (state == SITS) return;
         if (state == LIFT) w.lift.skip();
         ledTo = null;
         shy = false;
@@ -103,7 +104,7 @@ final class Foot {
     void turn(float by) {
         if (state == CLIMB || state == LIFT) return;
         if (state == SITS) {
-            if (w.cars != null && w.cars.fare.on()) w.cars.fare.turn(by);
+            if (w.cars != null && w.cars.fare.on()) w.cars.fare.turn(by); else if (w.house.sits) w.house.turn(by);
             return;
         }
         w.yaw += by / QUARTER * 1.5708f;

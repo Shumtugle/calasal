@@ -28,6 +28,9 @@ final class Place {
     final Folk[] folk = new Folk[2];
     /** The vets' door: its two leaves. */
     final Mesh[] leaf = {Town.leaf(1f), Town.leaf(-1f)};
+    /** Freedie's own door, two leaves of it; the panes of that house. */
+    final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
+    Mesh panes;
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
@@ -207,6 +210,7 @@ final class Place {
         }
         rock.done();
         rest.done();
+        panes = Home.panes();
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {
             car[i] = Mesh.join(new Mesh[]{car[i], atWheel[i][0]});
