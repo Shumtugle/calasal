@@ -4,6 +4,7 @@ in vec4 vTint;
 flat in vec3 vStuff;
 in vec2 vUv;
 in vec3 vOwn;
+in float vDay;
 uniform float uNear;                     // 1: the machine itself, still before the eye
 uniform float uEve;                      // how many windows are lit
 uniform float uSpeed;
@@ -29,7 +30,7 @@ void main() {
         float sun = sunAt(vPos, uSun * 0.6);
         float d = dot(n, uSun), front = clamp(d * 0.75 + 0.25, 0.0, 1.0);
         float glow = pow(max(dot(-v, uSun), 0.0), 4.0);
-        vec3 amb = skyAt(normalize(n * 0.7 + vec3(0.0, 0.6, 0.0)), uSkyLod - 2.0);
+        vec3 amb = around(normalize(n * 0.7 + vec3(0.0, 0.6, 0.0)), uSkyLod - 2.0);
         c = base * (uSunCol * sun * front + amb * ao);
         c += base * vec3(1.25, 1.2, 0.45) * uSunCol * sun * (0.20 + 0.9 * glow) * (0.4 + 0.6 * ao);
         vec3 h = normalize(uSun + v);
@@ -183,12 +184,29 @@ void main() {
         } else if (flag == 6) {
             f0 = base;
             base *= 0.08;
+        } else if (flag == 11) {
+            // a lamp in a house: it always burns
+            o = vec4(airTo(lin(vTint.rgb) * uRoom * 5.5, vPos), off(far));
+            return;
+        } else if (flag == 10) {
+            // indoors: lit by its lamps, worked out when it was built; by the door, by the day
+            float worn = layer == 3 ? 0.32 : 1.0;
+            n = bend(n, t, b, r.xy * 2.0 - 1.0, 0.8 * worn);
+            base *= mix(vec3(0.80), lin(a.rgb) * 1.25, worn) * (0.90 + 0.18 * vnoise(vPos * vec3(0.5, 0.35, 0.5)));
+            vec3 rd = reflect(-v, n), day = skyAt(normalize(n + vec3(0.0, 0.2, 0.0)), uSkyLod - 2.0) * vDay;
+            float k = 0.86 + 0.28 * dot(n, normalize(vec3(0.3, 1.0, 0.2))) * (1.0 - abs(normalize(vNormal).y)), f = (0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0)) * (1.0 - rough);
+            c = base * (uRoom * vTint.a * k * 1.7 + day) * mix(1.0, r.z, worn) + (uRoom * vTint.a * 0.8 + skyAt(rd, 5.0) * vDay) * f;
+            float sun = vDay > 0.02 ? sunAt(vPos, normalize(vNormal)) : 0.0;
+            c += base * uSunCol * sun * max(dot(n, uSun), 0.0);
+            if (uNear < 0.5) c = airTo(c, vPos);
+            o = vec4(c, off(far));
+            return;
         } else if (flag == 7) {
             // cloth: some light comes through it
             float sun = sunAt(vPos, uSun * 0.5);
             float weave = 0.94 + 0.06 * vnoise(vec3(vUv * 700.0, 0.0));
             float d = dot(n, uSun);
-            vec3 amb = skyAt(normalize(n + vec3(0.0, 0.3, 0.0)), uSkyLod - 2.0);
+            vec3 amb = around(normalize(n + vec3(0.0, 0.3, 0.0)), uSkyLod - 2.0);
             c = base * weave * (uSunCol * sun * (max(d, 0.0) + 0.35 * max(-d, 0.0) + 0.06) + amb * ao) + lampsOn(vPos, n, v, base * weave, 0.95, 0.02);
             if (uNear < 0.5) c = airTo(c, vPos);
             o = vec4(c, uNear > 0.5 ? 0.0 : off(far));

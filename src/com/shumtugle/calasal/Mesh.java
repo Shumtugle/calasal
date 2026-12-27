@@ -12,7 +12,7 @@ final class Mesh {
     // what things are made of: the layers of the painted textures, in the order they are painted
     static final int SAND = 0, ROCK = 1, PAVING = 2, PLASTER = 3, ASPHALT = 4, GRASS = 5, WOOD = 6, TILES = 7, BARK = 8, GRANITE = 9;
     // how a face takes the light
-    static final int DULL = 0, GLASS = 1, LAMP = 2, DIAL = 3, PAINT = 4, LEAF = 5, METAL = 6, CLOTH = 7;
+    static final int DULL = 0, GLASS = 1, LAMP = 2, DIAL = 3, PAINT = 4, LEAF = 5, METAL = 6, CLOTH = 7, ROOM = 10, BULB = 11;
 
     interface Surf {
         /** The point at (u, v), both 0 to 1, into p. */
@@ -33,6 +33,8 @@ final class Mesh {
     float rough = 0.8f;
     private float tr = 1f, tg = 1f, tb = 1f;
     float open = 1f;
+    /** For what is indoors: how much of the day comes to it through a door. */
+    float day;
     /** How finely skins are laid: 1, as asked. */
     float thin = 1f;
     float[] at;                                              // where it is put; null: as it is
@@ -82,7 +84,7 @@ final class Mesh {
         v.putFloat(x).putFloat(y).putFloat(z);
         v.put((byte) Math.round(nx / l * 127f)).put((byte) Math.round(ny / l * 127f)).put((byte) Math.round(nz / l * 127f)).put((byte) 0);
         v.put(unit(tr)).put(unit(tg)).put(unit(tb)).put(unit(open));
-        v.put((byte) layer).put((byte) flag).put(unit(rough)).put((byte) 0);
+        v.put((byte) layer).put((byte) flag).put(unit(rough)).put(unit(day));
         v.putFloat(u).putFloat(w);
         return verts++;
     }

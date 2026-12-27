@@ -21,10 +21,17 @@ uniform highp sampler2D uLamps;          // the lamps up in the town: for each p
 uniform highp vec4 uLampsAt;            // where that picture begins, a piece's size, how many across
 uniform highp vec4 uHead;              // the machine's headlamp: where, how bright
 uniform vec3 uHeadWay;
+uniform vec3 uRoom;                      // the lamps' light in the passages of the houses
+uniform vec2 uIn;                       // what moves: how far indoors it is, how much of the day comes to it there
 
 const float TILE[11] = float[11](2.4, 6.0, 2.4, 3.0, 2.0, 2.2, 1.5, 2.0, 0.9, 0.30, 5.0);
 
 vec3 skyAt(vec3 d, float lod) { return textureLod(uSky, skyUv(d), lod).rgb; }
+/** What comes from all round on a face: the sky's; indoors, the lamps' from above and off the walls, and a little of the day. */
+vec3 around(vec3 d, float lod) {
+    vec3 s = skyAt(d, lod);
+    return mix(s, uRoom * (0.62 + 0.42 * d.y), uIn.x * (1.0 - uIn.y));
+}
 
 float lit(highp sampler2DShadow m, highp vec4 lp, float texel, float bias, float soft) {
     highp vec3 p = lp.xyz / lp.w * 0.5 + 0.5;
@@ -113,11 +120,11 @@ vec3 shine(vec3 base, vec3 n, vec3 v, float r, vec3 f0, float ao, float sun) {
     float k = (r + 1.0) * (r + 1.0) * 0.125;
     float g = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
     vec3 direct = (base + min(f * ggx(nh, a) * g * 3.14159, vec3(30.0))) * nl * sun * uSunCol;
-    vec3 amb = skyAt(normalize(n * vec3(1.0, 0.8, 1.0) + vec3(0.0, 0.25, 0.0)), uSkyLod - 2.0);
+    vec3 amb = around(normalize(n * vec3(1.0, 0.8, 1.0) + vec3(0.0, 0.25, 0.0)), uSkyLod - 2.0);
     vec3 fe = f0 + (max(vec3(1.0 - r), f0) - f0) * pow(1.0 - nv, 5.0);
     vec3 rd = reflect(-v, n);
     float hor = clamp(1.0 + rd.y * 1.4, 0.0, 1.0);
-    vec3 env = skyAt(rd, r * (uSkyLod - 2.5)) * mix(0.35, 1.0, hor * hor);
+    vec3 env = around(rd, r * (uSkyLod - 2.5)) * mix(0.35, 1.0, hor * hor);
     return direct + base * amb * ao + env * fe * ao * (1.0 - 0.55 * r) * (0.25 + 0.75 * max(sun, 1.0 - r));
 }
 

@@ -148,6 +148,7 @@ final class Prologue {
 
     String hint() {
         if (free() && !w.foot && w.aground > 0f) return "hint.aground";
+        if (free() && w.foot && !w.lift.known && w.lift.near()) return "hint.lift";
         if (step == GO) {
             if (w.foot && w.feet.state != Foot.SWIM) return moved < 5f ? "hint.walk" : w.mayRide() ? "hint.mount" : "hint.machine";
             if (w.foot) return null;
@@ -562,7 +563,8 @@ final class Prologue {
         crumbs -= n;
     }
 
-    private final float[] body = new float[5];
+    private boolean rides;
+    private final float[] body = new float[5], cage = new float[3];
 
     /** Its own way after the brum: runs up, sits, looks up; does not climb, does not swim out again. */
     private void follow(float dt) {
@@ -572,6 +574,30 @@ final class Prologue {
         p.shake = shook < 1.3f ? M4.sin(3.1416f * shook / 1.3f) : 0f;
         p.wet = Math.max(0f, p.wet - dt * 0.02f);
         p.leap = p.crouch = 0f;
+        if (w.foot && w.feet.state == Foot.LIFT) {
+            // into the cage with the brum, if it was close behind; up sitting
+            w.lift.corner(cage);
+            float ax = cage[0] - p.x, az = cage[2] - p.z, a = (float) Math.sqrt(ax * ax + az * az);
+            if (a < 7f && (rides || Math.abs(cage[1] - p.y) < 3.5f)) {
+                rides = true;
+                float k = Math.min(1f, dt * 7f);
+                p.x += ax * k;
+                p.z += az * k;
+                p.y = cage[1];
+                p.yaw += (float) Math.IEEEremainder((a > 0.25f ? (float) Math.atan2(ax, -az) : w.lift.outward()) - p.yaw, 2 * Math.PI) * k;
+                p.run += ((a > 0.25f ? 1f : 0f) - p.run) * Math.min(1f, dt * 8f);
+                p.phase += dt * (a > 0.25f ? 16f : 0f);
+                p.sit += ((a > 0.25f ? 0f : 1f) - p.sit) * Math.min(1f, dt * 5f);
+                p.nod = 0.3f;
+                p.wag = 0.6f;
+                p.look = p.swim = p.pitch = p.roll = 0f;
+                crumbs = 0;
+                pace = 0f;
+                p.pose();
+                return;
+            }
+        }
+        rides = false;
         drop();
         float dx = w.x - p.x, dz = w.z - p.z, d = (float) Math.sqrt(dx * dx + dz * dz), near = 2.4f;
         boolean go = shook > 1.3f && crumbs > 0 && (p.run > 0.05f ? d > near : d > near + 1.4f);

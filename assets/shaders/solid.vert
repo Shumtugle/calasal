@@ -17,6 +17,7 @@ out vec3 vNormal;
 out vec4 vTint;
 flat out vec3 vStuff;                    // its layer, how it takes the light, how rough
 out vec2 vUv;
+out float vDay;                          // how much of the day comes to it, indoors
 out vec3 vOwn;                           // where on the thing itself
 
 void main() {
@@ -53,6 +54,7 @@ void main() {
 #endif
     vStuff = vec3(aStuff.xy, aStuff.z / 255.0);
     vUv = aUv;
+    vDay = aStuff.w / 255.0;
     vOwn = aPos;
     gl_Position = uVP * vec4(vPos, 1.0);
 }

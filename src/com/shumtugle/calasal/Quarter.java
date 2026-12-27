@@ -145,6 +145,9 @@ final class Quarter {
                     if (last != null && meet(h, last, -1.6f)) continue;
                     h.storeys = least + r.nextInt(most - least + 1);
                     h.kind = Lot.STREET;
+                    h.line = line;
+                    h.hand = side;
+                    h.along = (s + e) * 0.5f;
                     h.shops = shops;
                     h.seed = lots.size();
                     a = h;
@@ -201,7 +204,7 @@ final class Quarter {
 
     private boolean free(Lot a, float x) { return open(wx(a, x, a.deep * 0.3f), wz(a, x, a.deep * 0.3f), 0.1f) && open(wx(a, x, a.deep * 0.7f), wz(a, x, a.deep * 0.7f), 0.1f); }
 
-    private boolean open(float x, float z, float by) {
+    boolean open(float x, float z, float by) {
         for (int i = 0; i < lots.size(); i++) {
             Lot a = lots.get(i);
             float c = M4.cos(a.yaw), s = M4.sin(a.yaw), dx = x - a.x, dz = z - a.z, lx = dx * c + dz * s, lz = dz * c - dx * s;

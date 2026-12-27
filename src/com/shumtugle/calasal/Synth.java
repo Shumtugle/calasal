@@ -8,7 +8,7 @@ final class Synth {
     /** How many of each there have been: a yap, a whine, thunder; where the last voice was, how loud. */
     volatile int yaps, whines, thunders, bells, clangs;
     /** Heard from inside: all of it far and dull. */
-    volatile float inside;
+    volatile float inside, hum;
     volatile float pan, near;
     private float r = 0.15f, v, a, s = 0.5f, p, st, l;
     private double turn, half, slow1, slow2;
@@ -60,6 +60,18 @@ final class Synth {
         ct += 1f / RATE;
         float a = (float) Math.exp(-ct * 13f), b = (float) Math.exp(-ct * 28f), t = ct * 6.2831853f;
         return Math.min(1f, ct / 0.0015f) * (0.060f * a * M4.sin(t * 713f) + 0.045f * a * M4.sin(t * 1874f) + 0.035f * b * M4.sin(t * 3190f) + 0.05f * w * (float) Math.exp(-ct * 90f));
+    }
+
+    private float hm;
+    private double ha;
+
+    /** The lift's motor, far up under the roof, and the wheel over it. */
+    private float motor(float w) {
+        hm += (hum - hm) * 0.0002f;
+        if (hm < 0.004f) return 0f;
+        ha += (38.0 + 34.0 * hm) / RATE;
+        float t = (float) (ha - Math.floor(ha)) * 6.2831853f;
+        return hm * (0.050f * M4.sin(t) + 0.028f * M4.sin(2f * t + 0.6f) + 0.016f * M4.sin(5f * t) * (0.6f + 0.4f * M4.sin((float) (ha * 0.21 % 1.0) * 6.2831853f)) + 0.006f * w);
     }
 
     private float bell() {
@@ -164,7 +176,7 @@ final class Synth {
 
             // rain on everything near: a hiss, single drops in it
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
-            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w);
+            float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w) + motor(w);
             float a1 = (mid + surfL + dog * vl) * l, a2 = (mid + surfR + dog * vr) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;

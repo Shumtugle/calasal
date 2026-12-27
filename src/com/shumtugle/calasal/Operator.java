@@ -25,7 +25,41 @@ final class Operator {
 
     private static float wrap(float a) { return (float) Math.IEEEremainder(a, 2 * Math.PI); }
 
+    private final float[] film = new float[6];
+    private boolean rode;
+
+    /** In a cage going up: not from behind, there is no room; from the well, and from the roof. */
+    private void ride(float dt) {
+        boolean cut = w.lift.film(film);
+        float k = cut ? 1f : Math.min(1f, dt * 7f);
+        x += (film[0] - x) * k;
+        y += (film[1] - y) * k;
+        z += (film[2] - z) * k;
+        float dx = film[3] - x, dz = film[5] - z, l = (float) Math.sqrt(dx * dx + dz * dz);
+        float to = (float) Math.atan2(dx, -dz), up = (float) Math.atan2(film[4] - y, Math.max(l, 0.3f));
+        yaw = cut ? to : yaw + wrap(to - yaw) * Math.min(1f, dt * 8f);
+        pitch = cut ? up : pitch + (up - pitch) * Math.min(1f, dt * 8f);
+        rode = true;
+    }
+
+    /** The ride over: it goes on from where it stands, round to behind. */
+    private void after() {
+        rode = false;
+        heading = w.yaw;
+        base = w.y;
+        float dx = w.x - x, dz = z - w.z, dy = y - base - HEAD, l = (float) Math.sqrt(dx * dx + dz * dz);
+        round = wrap((float) Math.atan2(dx, dz) - heading);
+        rise = (float) Math.atan2(dy, l);
+        far = (float) Math.sqrt(l * l + dy * dy);
+        roundV = riseV = farV = atRound = atUp = idle = 0f;
+    }
+
     void shoot(float dt, Foot f) {
+        if (f.state == Foot.LIFT) {
+            ride(dt);
+            return;
+        }
+        if (rode) after();
         float px = w.x, pz = w.z, py;
         if (fresh) {
             heading = w.yaw;
@@ -66,6 +100,13 @@ final class Operator {
                 wantLook -= 1.0f * k;
                 wantFar += 0.8f * k;
             }
+        }
+        boolean indoors = !air && !climbs && Hall.by(px, w.y, pz) != null;
+        if (indoors) {
+            // under a ceiling: lower, closer
+            wantFar = 4.1f + 0.08f * w.speed;
+            wantRise = 0.07f;
+            wantLook = 1.6f;
         }
         boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
         idle = still ? idle + dt : 0f;

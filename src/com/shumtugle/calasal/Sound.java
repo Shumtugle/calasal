@@ -22,6 +22,8 @@ final class Sound {
     void stop() { runs = null; }
 
     /** What the ride sounds like now. */
+    private final float[] in = new float[2];
+
     void hear(boolean on, World w) {
         synth.rev = w.rev;
         synth.speed = Math.abs(w.speed);
@@ -35,8 +37,12 @@ final class Sound {
         synth.whines = w.tale.whines;
         synth.thunders = w.tale.thunders;
         synth.bells = w.tale.bells;
-        synth.clangs = w.feet.clangs;
-        synth.inside = w.room.open ? 1f : 0f;
+        synth.clangs = w.feet.clangs + w.lift.clanks;
+        synth.hum = w.lift.hum;
+        Hall h = w.room.open ? null : Hall.by(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
+        in[0] = 0f;
+        if (h != null) h.light(w.eyeX, w.eyeZ, in);
+        synth.inside = w.room.open ? 1f : 0.55f * in[0];
         synth.loud = on ? 0.8f : 0f;
     }
 

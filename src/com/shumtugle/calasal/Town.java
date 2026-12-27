@@ -64,7 +64,9 @@ final class Town {
             all.add(l.boxed());
         }
         t.ends();
-        new Quarter(t).build(all);
+        Quarter q = new Quarter(t);
+        q.build(all);
+        Hall.choose(all, q);
         t.laying = true;
         for (int i = 0; i < all.size(); i++) t.raise(all.get(i));
         t.laying = false;
@@ -76,6 +78,8 @@ final class Town {
 
     static int bays(float wide) { return (int) ((wide - 0.3f) / BAY); }
 
+    // the way in of the house in hand, if it has one
+    private Hall hall, gone;
     // only what is solid is put down; nothing solid is, only what is seen
     private boolean laying;
     private final boolean mute;
@@ -115,7 +119,8 @@ final class Town {
             leftBare = a.left;
             rightBare = a.right;
             shops = a.shops;
-            doorBay = a.kind == Lot.SHORE ? -1 : door(a);
+            doorBay = door(a);
+            hall = a.hall;
             hung = !a.mirror;
             if (a.kind == Lot.YARD) plainHouse(a.wide, a.storeys, wall, shutters(a), a.seed);
             else {
@@ -124,6 +129,7 @@ final class Town {
                 if (a.climbRight && (a.right || a.kind == Lot.SHORE)) ladder(a.wide, -1f, lastTop);
             }
         }
+        hall = null;
         drop = 0f;
         deep = DEEP;
         straight();
@@ -137,7 +143,7 @@ final class Town {
         return n == last ? (n + 3) % WALLS.length : n;
     }
 
-    private static int door(Lot a) { return a.kind == Lot.VETS ? 2 : (int) (chance(a.seed, 2) * 0.999f * bays(a.wide)); }
+    private static int door(Lot a) { return a.kind == Lot.VETS ? 2 : a.hall != null ? a.hall.bay : a.kind == Lot.SHORE ? -1 : (int) (chance(a.seed, 2) * 0.999f * bays(a.wide)); }
 
     private static int shutters(Lot a) { return a.kind == Lot.VETS ? TURQUOISE : SHUTTERS[(int) (chance(a.seed, 3) * 0.999f * SHUTTERS.length)]; }
 
@@ -150,6 +156,7 @@ final class Town {
     static void silhouette(Lot a, Mesh walls, Mesh over, Mesh cast) {
         Town t = new Town(true);
         t.houseSeed = a.seed * 13 + a.kind;
+        t.gone = a.hall != null && a.hall.through ? a.hall : null;
         float[] at = new float[16];
         M4.place(at, a.x, a.floor, a.z, a.yaw, 0f, 0f);
         walls.at = over.at = cast.at = at;
@@ -189,7 +196,14 @@ final class Town {
         m.of(Mesh.TILES, tiles, 0.8f, Mesh.DULL);
         roof(m, w, d, eaves, up, out, back, ends);
         // chimneys
-        if (!plain) for (int k = 0; k < (yard ? 1 : 2); k++) {
+        if (a.hall != null && a.hall.lift) {
+            float x0 = a.hall.kx - 1.15f, x1 = a.hall.kx + 1.15f, z0 = a.hall.kz - 1.15f, z1 = a.hall.kz + 1.15f;
+            m.of(Mesh.PLASTER, 0xE9DEC8, 0.9f, Mesh.DULL);
+            m.box(x0, eaves, z0, x1, eaves + 5.15f, z1);
+            m.of(Mesh.TILES, 0x4B8C7E, 0.55f, Mesh.DULL);
+            m.box(x0 - 0.1f, eaves + 5.15f, z0 - 0.15f, x1 + 0.1f, eaves + 5.27f, z1 + 0.15f);
+        }
+        if (!plain) for (int k = 0; k < (yard ? 1 : stacks(a.hall)); k++) {
             float cx = stackX(a.seed, k, w, yard), cz = stackZ(a.seed, k, d * 0.5f, yard), h = eaves + up + 0.9f;
             m.of(Mesh.PLASTER, 0xCDB79A, 0.9f, Mesh.DULL);
             m.quad(cx + 0.35f, eaves, cz - 0.3f, cx - 0.35f, eaves, cz - 0.3f, cx - 0.35f, h, cz - 0.3f, cx + 0.35f, h, cz - 0.3f);
@@ -242,12 +256,16 @@ final class Town {
 
     /** The front's windows, shutters, doors and shops as flat patches, each where it is close by. */
     private void face(Lot a, int shutter) {
-        int n = bays(a.wide), door = a.kind == Lot.SHORE ? -1 : door(a);
+        int n = bays(a.wide), door = door(a);
         float side = (a.wide - n * BAY) * 0.5f;
         for (int s = 0; s < a.storeys; s++) for (int b = 0; b < n; b++) {
             float y = s * STOREY, x = side + b * BAY;
             key = houseSeed * 977 + s * 31 + b;
-            if (s == 0 && b == door) {
+            if (s == 0 && b == door && a.hall != null) {
+                m.of(Mesh.PLASTER, 0xD8C49C, 0.9f, Mesh.ROOM).open = 0.55f;
+                front(a.hall.cx - Hall.DOOR, y, a.hall.cx + Hall.DOOR, y + Hall.DOOR_HIGH, 0f);
+                m.open = 1f;
+            } else if (s == 0 && b == door) {
                 m.of(Mesh.WOOD, mix(shutter, 0x3A2A1E, 0.35f), 0.55f, Mesh.DULL);
                 front(x + 0.75f, y, x + 2.15f, y + 2.75f, 0f);
             } else if (s == 0 && isShop(a.shops)) glass(x + 0.3f, y + 0.05f, x + 2.6f, y + 2.72f, 0f);
@@ -270,6 +288,19 @@ final class Town {
         }
     }
 
+    /** Which bays of a house's front have an awning over them: the middle of each, into o; how many. */
+    static int awnings(Lot a, float[] o) {
+        Town t = new Town(true);
+        t.houseSeed = a.seed * 13 + a.kind;
+        int n = bays(a.wide), door = door(a), k = 0;
+        float side = (a.wide - n * BAY) * 0.5f;
+        for (int b = 0; b < n && k < o.length; b++) {
+            t.key = t.houseSeed * 977 + b;
+            if (b != door && t.isShop(a.shops) && (a.seed * 31 + b) % 3 != 0 && !(a.mirror && a.x + side + b * BAY > 24f)) o[k++] = side + (b + 0.5f) * BAY;
+        }
+        return k;
+    }
+
     private boolean isShop(float shops) { return shops >= 1f || chance(4) < shops; }
 
     private boolean isShut(int storey) { return chance(5) < (storey == 0 ? 0.2f : 0.125f); }
@@ -284,6 +315,7 @@ final class Town {
         for (int s = 0; s < storeys; s++) for (int b = 0; b < n; b++) {
             key = houseSeed * 977 + which * 131 + s * 17 + b;
             if (chance(7) < 0.2f) continue;
+            if (which == 1 && s == 0 && gone != null && Math.abs(gap * (b + 0.5f) - gone.cx) < 2.1f) continue;
             float y = s * STOREY, c = gap * (b + 0.5f), l = y + 0.95f, h = y + 2.6f;
             boolean door = doors && s == 0 && chance(8) < 0.33f;
             if (door) l = y;
@@ -296,6 +328,9 @@ final class Town {
             else m.quad(0f, l, a, 0f, l, e, 0f, h, e, 0f, h, a);
         }
     }
+
+    /** How many chimneys: none where a lift's hut stands on the ridge. */
+    private static int stacks(Hall h) { return h != null && h.lift ? 0 : 2; }
 
     private static float stackX(int seed, int k, float wide, boolean yard) { return wide * (yard ? 0.25f + 0.5f * chance(seed, 20) : 0.2f + 0.6f * chance(seed, 20 + k)); }
 
@@ -313,9 +348,9 @@ final class Town {
         int stone = mix(wall, 0xC7BDAD, 0.6f);
         lastTop = top;
         if (laying) {
-            Solid.block(x0, z, x1, z + DEEP, y0 - 1f - drop, top + 0.1f);
+            if (hall != null) hall.solid(-1f - drop, top - y0); else Solid.block(x0, z, x1, z + DEEP, y0 - 1f - drop, top + 0.1f);
             Solid.roof(x0 - 0.15f, x1 + 0.15f, z - 0.62f, z + DEEP + 0.4f, top + 0.12f, top + 2.32f);
-            for (int k = 0; k < 2; k++) {
+            for (int k = 0; k < stacks(hall); k++) {
                 float cx = x0 + stackX(seed, k, wide, false), cz = z + stackZ(seed, k, DEEP * 0.5f, false);
                 Solid.block(cx - 0.45f, cz - 0.4f, cx + 0.45f, cz + 0.4f, top + 0.12f, top + 3.34f);
             }
@@ -332,7 +367,12 @@ final class Town {
                 float bx = x0 + side + b * BAY;
                 key = houseSeed * 977 + s * 31 + b;
                 plaster(s == 0 ? stone : wall);
-                if (s == 0 && b == doorBay) door(bx, y, yt, z, shutter);
+                if (s == 0 && b == doorBay && hall != null) {
+                    front(bx, y, hall.cx - Hall.DOOR, yt, z);
+                    front(hall.cx + Hall.DOOR, y, bx + BAY, yt, z);
+                    front(hall.cx - Hall.DOOR, y + Hall.DOOR_HIGH, hall.cx + Hall.DOOR, yt, z);
+                    steps(hall.cx - 1.3f, hall.cx + 1.3f, y, z);
+                } else if (s == 0 && b == doorBay) door(bx, y, yt, z, shutter);
                 else if (s == 0 && isShop(shops)) shop(bx, y, yt, z, seed * 31 + b, stone);
                 else if (s == 0) window(bx, y, yt, z, stone, shutter, isShut(0), false, false);
                 else window(bx, y, yt, z, wall, shutter, isShut(s), isRail(s, paint != 0), s == 1 && seed % 3 == 0);
@@ -345,6 +385,7 @@ final class Town {
             m.box(x0, yt - 0.32f, z - d * 0.5f, x1, yt - 0.2f, z + 0.02f);
         }
         behind(x0, x1, y0, top, z + DEEP, wall, shutter);
+        if (hall != null) hall.draw(this, stone, shutter);
         if (drop > 0f) foot(x0, x1, y0, z, wall);
         if (leftBare) side(x0, x1, y0, top, z, wall, shutter, -1f);
         if (rightBare) side(x0, x1, y0, top, z, wall, shutter, 1f);
@@ -375,7 +416,7 @@ final class Town {
         m.tri(a, b, c);
         m.tri(a, c, b);
         // chimneys
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < stacks(hall); k++) {
             float cx = x0 + stackX(seed, k, wide, false), cz = z + stackZ(seed, k, DEEP * 0.5f, false);
             plaster(0xCDB79A);
             m.box(cx - 0.35f, ry, cz - 0.3f, cx + 0.35f, ridge + 0.9f, cz + 0.3f);
@@ -657,13 +698,20 @@ final class Town {
     /** A house from behind: windows flush in a plain wall, some of them shuttered. */
     void behind(float x0, float x1, float y0, float y1, float z, int wall, int shutter) {
         plaster(mix(wall, 0xBFA98C, 0.45f));
-        m.quad(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z);
+        boolean way = hall != null && hall.through && wallNo == 1;
+        if (way) {
+            float a = hall.cx - Hall.DOOR, b = hall.cx + Hall.DOOR, h = y0 + Hall.DOOR_HIGH;
+            m.quad(x0, y0, z, a, y0, z, a, y1, z, x0, y1, z);
+            m.quad(b, y0, z, x1, y0, z, x1, y1, z, b, y1, z);
+            m.quad(a, h, z, b, h, z, b, y1, z, a, y1, z);
+        } else m.quad(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z);
         int n = (int) ((x1 - x0 - 1f) / 3.4f);
         float gap = (x1 - x0) / n;
         int s = 0;
         for (float y = y0; y < y1 - 2.6f; y += STOREY, s++) for (int b = 0; b < n; b++) {
             key = houseSeed * 977 + wallNo * 131 + s * 17 + b;
             if (chance(7) < 0.2f) continue;
+            if (way && s == 0 && Math.abs(x0 + gap * (b + 0.5f) - hall.cx) < 2.1f) continue;
             float cx = x0 + gap * (b + 0.5f), a = cx - 0.5f, e = cx + 0.5f, l = y + 0.95f, h = y + 2.6f;
             boolean door = drop == 0f && y == y0 && chance(8) < 0.33f;
             if (door) l = y + 0.02f;

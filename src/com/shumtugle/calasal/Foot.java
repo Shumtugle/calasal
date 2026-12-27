@@ -10,7 +10,7 @@ package com.shumtugle.calasal;
  * brum's own affair, until a flick: off it, up or down. Deep water is swum.
  */
 final class Foot {
-    static final int GROUND = 0, AIR = 1, SWIM = 2, CLIMB = 3;
+    static final int GROUND = 0, AIR = 1, SWIM = 2, CLIMB = 3, LIFT = 4;
     static final float GRAVITY = 22f, JUMP = 8.6f, LEAP = 12.8f, SINK = 2.1f, BEAT = 7.5f, GLIDE_ABOVE = 4f, STEP = 0.42f, TALL = 2.4f;
     /** How fast a run is, how it picks up (a share of what is wanting, a second), how it stops (m/s a second). */
     static final float RUN = 11.5f, PICK_UP = 1.1f, BRAKE = 12f;
@@ -80,6 +80,7 @@ final class Foot {
 
     /** The finger comes down. */
     void press() {
+        if (state == LIFT) w.lift.skip();
         ledTo = null;
         shy = false;
         downFor = aside = 0f;
@@ -88,7 +89,7 @@ final class Foot {
 
     /** The finger moves aside by so much: the brum turns by as much, there and then. */
     void turn(float by) {
-        if (state == CLIMB) return;
+        if (state == CLIMB || state == LIFT) return;
         w.yaw += by / QUARTER * 1.5708f;
         aside += Math.abs(by);
     }
@@ -98,6 +99,7 @@ final class Foot {
 
     /** Down on one side at a run, and on a little way so. */
     void slide() {
+        if (state == LIFT) return;
         if (state == CLIMB) {
             letGo(0f, 0f);
             shy = true;
@@ -108,6 +110,7 @@ final class Foot {
 
     /** Up; in the air, on up; that spent, a beat of the arms. */
     void jump() {
+        if (state == LIFT) return;
         if (state == SWIM) {
             // out of the water as far as the waist: enough for a low edge
             to(AIR);
@@ -199,6 +202,20 @@ final class Foot {
             climb(dt, w.down && w.atY - w.downY > 0.35f * w.unit ? -1f : 1f);
             return;
         }
+        if (state == LIFT) {
+            if (w.lift.ride(dt)) {
+                down(GROUND);
+                w.y = Solid.floor(w.x, w.z, w.y + STEP);
+                freeX = w.x;
+                freeZ = w.z;
+                wasYaw = w.yaw;
+                // a finger held all the way is set down anew
+                standing = w.down;
+                downFor = aside = 0f;
+            }
+            if (w.speed > 0f) stepT += dt * Math.max(w.speed / 1.7f, 0.6f);
+            return;
+        }
         if (ledTo != null) runs = lead(dt) || runs;
 
         // the pace; in the air it is kept
@@ -212,11 +229,13 @@ final class Foot {
         float px = w.x, pz = w.z;
         at[0] = w.x + w.vx * dt;
         at[1] = w.z + w.vz * dt;
-        Solid.keepOut(at, 0.6f, w.y + STEP, w.y + TALL);
+        // on a stair the body comes up after the feet: what is a step and what a wall is asked from where they stand
+        float stood = state == GROUND ? Math.max(w.y, Solid.floor(px, pz, w.y + STEP)) : w.y;
+        Solid.keepOut(at, 0.6f, stood + STEP, w.y + TALL);
         // no farther than the machine may go; and what rises too high to step up onto is a wall
         at[0] = Math.max(Land.EAST - 34f, Math.min(Land.WEST, at[0]));
         at[1] = Math.max(World.LINE_Z, at[1]);
-        float g = Solid.floor(at[0], at[1], w.y + STEP);
+        float g = Solid.floor(at[0], at[1], stood + STEP);
         if (Land.drive(at[0], at[1]) > w.y + STEP + 0.5f) {
             at[0] = px;
             at[1] = pz;
@@ -242,6 +261,12 @@ final class Foot {
         w.x = at[0];
         w.z = at[1];
         if (take(dt)) return;
+        if (state == GROUND && w.lift.take()) {
+            to(LIFT);
+            w.lift.begin();
+            w.speed = 0f;
+            return;
+        }
         float made = (float) Math.sqrt((w.x - px) * (w.x - px) + (w.z - pz) * (w.z - pz)) / Math.max(dt, 1e-4f);
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
 

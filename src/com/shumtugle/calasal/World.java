@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.8.1";
+    static final String VERSION = "0.9";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MOODS = 4;
     /** What comes after each: evening, night, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, DAY};
@@ -44,8 +44,11 @@ final class World {
     Brum brum;
     /** The two at the vets' door; null, no one yet. */
     Folk[] folk;
+    /** Those in the streets; null, none yet. */
+    Crowd crowd;
     final Foot feet = new Foot(this);
     final Operator eye = new Operator(this);
+    final Lift lift = new Lift(this);
     /** How it all begins. */
     final Prologue tale = new Prologue(this);
     /** The room behind the brow, the pause; and those who watch. */
@@ -193,6 +196,7 @@ final class World {
         spray.update(dt);
         look(dt);
         tale.update(dt);
+        if (crowd != null) crowd.update(dt);
         if (tale.cam != null) seat(tale.cam);
         else if (held5 != null) seat(held5);
     }

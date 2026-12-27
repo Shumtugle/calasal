@@ -16,6 +16,8 @@ final class Render {
             {-112f, 13f, 0.42f, 0.37f, 0.31f, 0.93f, 1f, 5.3f, 0.0032f, 1.25f, 2.2f, 1.75f, 1f, 0.012f, 0.042f, 0.047f, 0.98f, 1.0f, 1.03f},
             {-128f, 31f, 0.190f, 0.245f, 0.340f, 0.34f, 0f, 14.2f, 0.0012f, 1.80f, 0.6f, 0.80f, 1.35f, 0.0004f, 0.0022f, 0.0042f, 1.0f, 1.0f, 1.0f},
     };
+    // the lamps in the houses' passages, as bright as they look
+    private static final float[] ROOMS = {0.85f, 0.80f, 0.85f, 0.75f};
     // the lamps in the street for each weather, the lighthouse's beams, how much the hour is softened for the eyes
     private static final float[] LAMPS = {0f, 0f, 0.42f, 1f}, BEAMS = {0f, 0f, 0.55f, 1f}, CALM = {1f, 0.6f, 0f, 0.5f};
     private static final int SKY_W = 2048, SKY_H = 1024, SKY_LODS = 9, TILE = 1024, LAYERS = 11, SHADOW = 4096, CLOSE = 1024, TRAIL = 512;
@@ -597,6 +599,8 @@ final class Render {
         vHands = put(place.hands, null);
         vBall = put(place.ball, null);
         vRoom = put(place.room, null);
+        vCage = put(place.cage, null);
+        vGate = put(place.gate, null);
         for (int i = 0; i < Pup.PARTS; i++) {
             vPup[i] = put(place.pup.on[i], null);
             vPupBare[i] = put(place.pup.bare[i], null);
@@ -617,6 +621,21 @@ final class Render {
             }
             for (int k = 0; k < 2; k++) vLeaf[k] = put(place.leaf[k], null);
             w.folk = place.folk;
+            w.crowd = place.crowd;
+            w.crowd.w = w;
+            int n = w.crowd.all.size();
+            vTown = new int[n];
+            bTown = new int[n];
+            for (int i = 0; i < n; i++) {
+                vTown[i] = put(w.crowd.all.get(i).f.cloth.mesh, null);
+                bTown[i] = bLast;
+                w.crowd.all.get(i).f.fresh = true;
+            }
+            for (int i = 0; i < vUmbrella.length; i++) {
+                Mesh u = Crowd.umbrella(Crowd.UMBRELLAS[i]);
+                vUmbrella[i] = put(u, null);
+                umbrella = u.count;
+            }
         }
         bush = new Kind(place.bush, place.bushes);
         bushFar = new Kind(place.bushFar, place.bushes);
@@ -901,6 +920,7 @@ final class Render {
 
     /** What moves by itself: the machine, with the hands on its bar if it is ridden; the brum, if on foot. */
     private void rider(Program p) {
+        inside(p, w.x, w.y, w.z);
         if (w.foot && vBrum != null) {
             // plainer in its shadow, in the mirror, and from far off
             float ex = w.x - w.eyeX, ey = w.y - w.eyeY, ez = w.z - w.eyeZ;
@@ -914,12 +934,14 @@ final class Render {
             }
             float dx = w.leftX - w.eyeX, dz = w.leftZ - w.eyeZ;
             if (dx * dx + dz * dz > 110f * 110f) return;
+            p.set("uIn", 0f, 0f);
         }
         p.matrix("uPut", w.bar);
         draw(vBar, place.bar.count);
         if (!w.foot) draw(vHands, place.hands.count);
         p.matrix("uPut", w.place);
         draw(vBody, place.body.count);
+        p.set("uIn", 0f, 0f);
     }
 
     /** The puppy, and its ball: with its coat near by, bare far off. */
@@ -929,12 +951,13 @@ final class Render {
         float dx = d.put[0][12] - w.eyeX, dy = d.put[0][13] - w.eyeY, dz = d.put[0][14] - w.eyeZ, far = dx * dx + dy * dy + dz * dz;
         if (far > 220f * 220f) return;
         boolean bare = plain || far > 24f * 24f;
+        inside(p, d.put[0][12], d.put[0][13], d.put[0][14]);
         p.set("uWet", d.wet);
         for (int i = 0; i < Pup.PARTS; i++) {
             p.matrix("uPut", d.put[i]);
             draw(bare ? vPupBare[i] : vPup[i], (bare ? d.bare[i] : d.on[i]).count);
         }
-        p.set("uWet", 0f);
+        p.set("uWet", 0f).set("uIn", 0f, 0f);
         M4.place(ballPut, w.tale.ballX, w.tale.ballY, w.tale.ballZ, w.tale.ballYaw, -w.tale.ballTurn, 0.4f);
         p.matrix("uPut", ballPut);
         draw(vBall, place.ball.count);
@@ -956,6 +979,7 @@ final class Render {
             glBindBuffer(GL_ARRAY_BUFFER, bCloth[k]);
             f.cloth.now.clear();
             if (p == pDepth || !bySide) glBufferSubData(GL_ARRAY_BUFFER, 0, f.cloth.mesh.verts * Mesh.BYTES, f.cloth.now);
+            if (p != pDepth) inside(p, f.x, f.y, f.z);
             p.matrix("uPut", ONE);
             draw(vCloth[k], f.cloth.mesh.count);
             for (int i = 0; i < vFolk[k].length; i++) if (f.on[i] != null) {
@@ -964,6 +988,44 @@ final class Render {
             }
         }
         p.matrix("uPut", ONE);
+    }
+
+    private int[] vTown, bTown;
+    private final int[] vUmbrella = new int[Crowd.UMBRELLAS.length];
+    private int umbrella;
+    private final float[] umbrellaPut = new float[16];
+
+    /** Those in the streets, one piece each; what they hold over their heads. In the shadows by the brum, only those beside it. */
+    private void town(Program p) {
+        if (vTown == null) return;
+        boolean shade = p == pDepth;
+        for (int i = 0; i < vTown.length; i++) {
+            Crowd.One o = w.crowd.all.get(i);
+            Folk f = o.f;
+            float dx = f.x - (shade ? w.x : w.eyeX), dz = f.z - (shade ? w.z : w.eyeZ), d = dx * dx + dz * dz;
+            if (f.gone || d > (shade ? 36f : 5600f) || !shade && !seen(f.x, f.y + 1f, f.z, 1.3f)) continue;
+            if (f.fresh) {
+                glBindBuffer(GL_ARRAY_BUFFER, bTown[i]);
+                f.cloth.now.clear();
+                glBufferSubData(GL_ARRAY_BUFFER, 0, f.cloth.mesh.verts * Mesh.BYTES, f.cloth.now);
+                f.fresh = false;
+            }
+            if (!shade) inside(p, f.x, f.y, f.z);
+            p.matrix("uPut", ONE);
+            draw(vTown[i], f.cloth.mesh.count);
+            if (o.kind == 0 || f.holds < 0.2f) continue;
+            // leant a little into the wind; folded, a stick
+            M4.place(umbrellaPut, o.at[0], o.at[1], o.at[2], f.yaw, -0.10f * o.open, 0.06f);
+            float k = 0.10f + 0.90f * o.open;
+            for (int c = 0; c < 3; c++) {
+                umbrellaPut[c] *= k;
+                umbrellaPut[8 + c] *= k;
+            }
+            p.matrix("uPut", umbrellaPut);
+            draw(vUmbrella[o.umbrella], umbrella);
+        }
+        p.matrix("uPut", ONE);
+        if (!shade) p.set("uIn", 0f, 0f);
     }
 
     /** The two leaves of the vets' door, as far open as they are. */
@@ -981,7 +1043,37 @@ final class Render {
         p.matrix("uPut", ONE);
     }
 
-    private int vBall, vRoom;
+    private int vBall, vRoom, vCage, vGate;
+    private final float[] cagePut = new float[16], in = new float[2];
+
+    /** What stands there is lit as it is lit there: in a house, by the house's lamps. */
+    private void inside(Program p, float x, float y, float z) {
+        Hall h = Hall.by(x, y, z);
+        in[0] = in[1] = 0f;
+        if (h != null) h.light(x, z, in);
+        p.set("uIn", in[0], in[1]);
+    }
+
+    /** The cage of the lift close by, where it is now, its gate as far open as it is. */
+    private void cage(Program p) {
+        Hall h = w.lift.hall;
+        if (h == null || !seen(h.lot.wx(h.kx, h.kz), h.lot.floor + w.lift.y + 1.4f, h.lot.wz(h.kx, h.kz), 2.2f)) return;
+        float x = h.lot.wx(h.kx, h.kz), z = h.lot.wz(h.kx, h.kz), y = h.lot.floor + w.lift.y, turn = h.lot.yaw + (h.way > 0f ? 0f : 3.14159f);
+        p.set("uIn", 1f, 0.12f);
+        M4.place(cagePut, x, y + 0.008f, z, turn, 0f, 0f);
+        p.matrix("uPut", cagePut);
+        draw(vCage, place.cage.count);
+        // folded back along itself to its hinge
+        float a = -0.95f, b = -Hall.GATE * 0.5f, k = 1f - 0.88f * w.lift.open;
+        for (int i = 0; i < 3; i++) {
+            cagePut[12 + i] += cagePut[i] * a + cagePut[8 + i] * b;
+            cagePut[8 + i] *= k;
+        }
+        p.matrix("uPut", cagePut);
+        draw(vGate, place.gate.count);
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f);
+    }
+
     private final float[] roomPut = new float[16];
     private final int[] vPup = new int[Pup.PARTS], vPupBare = new int[Pup.PARTS];
     private final float[] ballPut = new float[16];
@@ -1014,6 +1106,9 @@ final class Render {
             p.set("uHead", w.eyeX - 0.35f * o[0] + 1.0f * o[4] + 0.5f * o[8], w.eyeY - 0.35f * o[1] + 1.0f * o[5] + 0.5f * o[9], w.eyeZ - 0.35f * o[2] + 1.0f * o[6] + 0.5f * o[10], (0.85f + 0.03f * M4.sin(w.room.time * 7.3f)) / m[9]);
             p.set("uHeadWay", 0.11f * o[0] - 0.42f * o[4] - 0.90f * o[8], 0.11f * o[1] - 0.42f * o[5] - 0.90f * o[9], 0.11f * o[2] - 0.42f * o[6] - 0.90f * o[10]);
         } else p.set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
+        // lamps in the houses: against a bright day, dim; the later, the more they are seen
+        float in = ROOMS[mood] / m[9];
+        p.set("uRoom", 1.0f * in, 0.70f * in, 0.42f * in).set("uIn", 0f, 0f);
         p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
         p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8).set("uLamps", 10);
         p.set("uLampsAt", Place.LX, Place.LZ, Place.LC, (float) Place.LW);
@@ -1055,7 +1150,7 @@ final class Render {
                 palmFar[k].show(mirror ? 0f : PALM_NEAR, ALL, 6f, 5f, false);
             }
             if (!mirror) {
-                tree.show(0f, TREE_NEAR, 1.9f, 2f, false);
+                tree.show(1.7f, TREE_NEAR, 1.9f, 2f, false);
                 treeFar.show(TREE_NEAR, TREE_LAST, 1.9f, 2f, false);
                 treeLast.show(TREE_LAST, ALL, 1.9f, 2f, false);
                 bush.show(0f, BUSH_NEAR, 1.3f, 0.5f, false);
@@ -1069,6 +1164,8 @@ final class Render {
         if (clip == 0f) {
             folk(pSolid);
             leaves(pSolid);
+            cage(pSolid);
+            town(pSolid);
         }
     }
 
@@ -1298,6 +1395,7 @@ final class Render {
             if (!w.tale.filmed()) rider(pDepth);
             pup(pDepth, true);
             if (bySide) folk(pDepth);
+            if (!w.tale.filmed()) town(pDepth);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
 
@@ -1360,6 +1458,9 @@ final class Render {
             boolean rides = !w.foot && !w.tale.filmed();
             pRain.use().matrix("uVP", vp).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time).set("uFall", -3.6f, -12.5f, 1.2f);
             pRain.set("uWay", -3.6f - (rides ? w.vx : 0f), -12.5f, 1.2f - (rides ? w.vz : 0f)).set("uTone", 0.60f, 0.64f, 0.68f);
+            Hall h = Hall.close(w.eyeX, w.eyeZ);
+            if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
+            else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
             glBindVertexArray(vNone);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 ? 900 : 1800);
         }

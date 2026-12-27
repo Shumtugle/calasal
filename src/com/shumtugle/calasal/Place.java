@@ -11,7 +11,7 @@ final class Place {
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f, STREETS = 60f;
-    Mesh tree, treeFar, treeLast, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, hands, ball, room, buoy, bush, bushFar, tuft;
+    Mesh tree, treeFar, treeLast, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, hands, ball, room, cage, gate, buoy, bush, bushFar, tuft;
     final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
     final float[][] palms = new float[3][];
     float[] bushes, tufts, trees;
@@ -29,6 +29,8 @@ final class Place {
     /** The vets' door: its two leaves. */
     final Mesh[] leaf = {Town.leaf(1f), Town.leaf(-1f)};
     Pup pup;
+    /** Those who live here. */
+    Crowd crowd;
     private final float[] spot = new float[2];
     volatile boolean done;
     /** How much of it is ready, 0 to 1. */
@@ -90,6 +92,8 @@ final class Place {
                 pup = new Pup();
                 ball = Pup.ball();
                 room = Room.build();
+                cage = Hall.cage();
+                gate = Hall.gate();
                 ground();
                 water();
                 ready(0.15f);
@@ -108,6 +112,9 @@ final class Place {
         over.trim();
         cast.trim();
         ready(0.35f);
+        Hand people = moves == null ? null : new Hand("people") {
+            void work() { crowd = new Crowd(moves); }
+        };
         land = land().cut(CELL);
         ready(0.1f);
         for (int k = 0; k < 3; k++) {
@@ -143,6 +150,10 @@ final class Place {
                 Solid.post(f.x, f.z, 0.24f, f.y - 0.5f, f.y + 1.7f);
                 f.post = Solid.POSTS.get(Solid.POSTS.size() - 1);
             }
+        }
+        if (people != null) {
+            people.done();
+            crowd.settle();
         }
         rock.done();
         rest.done();
