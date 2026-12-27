@@ -10,7 +10,7 @@ final class Journal {
     private static final String[] HOURS = {"evening", "day", "storm", "night", "morning"};
     private static final String[] STEPS = {"title", "film", "call", "to the puppy", "back with it", "ashore", "to the vets", "meeting", "given", "free", "pickup calls", "ride home", "at the house", "first morning", "out of the window"};
     private static final String[] STATES = {"on foot", "in the air", "swims", "climbs", "in a lift", "sits"};
-    private static final String[] RUNS = {"away", "runs", "struck", "sits", "rises", "walks off", "falls", "lies"};
+    private static final String[] RUNS = {"away", "runs", "struck", "sits", "rises", "walks off", "falls", "lies", "stands in its place"};
     private static final String[] SIGNS = {"puppy", "machine", "shore", "ladder", "pickup", "lift", "sofa", "hours", "house", "window", "board", "mallet", "again"};
     private static final int KEPT = 60;
     private final World w;
@@ -102,7 +102,7 @@ final class Journal {
         Hunt u = w.hunt;
         if (u.phase != phase) {
             phase = u.phase;
-            say("job: " + (phase == Hunt.NONE ? u.done ? "over, done" : "none" : phase == Hunt.CALL ? "the runaways, called" : phase == Hunt.ON ? "after them" : phase == Hunt.LAST ? "the last one struck" : "its end"));
+            say("job: " + (phase == Hunt.NONE ? u.done ? "over, done" : "none" : phase == Hunt.CALL ? "the runaways, called" : phase == Hunt.ERRAND ? "to the workshop" : phase == Hunt.TRIP ? "taken there by the one on duty" : phase == Hunt.BREAKS ? "the last one breaks out" : phase == Hunt.ON ? "after them" : phase == Hunt.LAST ? "the last one struck" : "its end"));
         }
         if (phase == Hunt.NONE || u.all == null) return;
         for (int i = 0; i < Hunt.MANY; i++) {

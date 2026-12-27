@@ -66,6 +66,7 @@ final class Town {
         t.ends();
         Quarter q = new Quarter(t);
         q.build(all);
+        Civic.build(t);
         Hall.choose(all, q);
         t.laying = true;
         for (int i = 0; i < all.size(); i++) t.raise(all.get(i));
@@ -175,7 +176,7 @@ final class Town {
         a.cast = cast.count;
         boolean yard = a.kind == Lot.YARD, plain = a.kind == Lot.FAR;
         int wall = plain ? WALLS[a.wall] : wall(a), shutter = plain ? 0 : shutters(a), side = mix(wall, 0xBFA98C, 0.45f), tiles = plain ? a.tiles == 0 ? 0xCF6A46 : 0xC05C3C : a.seed % 2 == 0 ? 0xD8714A : 0xC96242;
-        float w = a.wide, d = a.deep, top = plain ? a.high : a.storeys * STOREY + (yard ? 0.2f : 0.5f), foot = plain ? -4f : a.low - a.floor - 0.8f, out = yard || plain ? 0.5f : 0.62f, ends = yard || plain ? 0.3f : 0.15f, back = yard || plain ? 0.5f : 0.4f, up = yard ? 2f : 2.2f, eaves = top + (plain ? 0f : 0.12f);
+        float w = a.wide, d = a.deep, top = plain ? a.high : a.storeys * STOREY + (yard ? 0.2f : 0.5f), foot = plain ? Math.min(-4f, a.low - a.floor - 2.5f) : a.low - a.floor - 0.8f, out = yard || plain ? 0.5f : 0.62f, ends = yard || plain ? 0.3f : 0.15f, back = yard || plain ? 0.5f : 0.4f, up = yard ? 2f : 2.2f, eaves = top + (plain ? 0f : 0.12f);
         Mesh m = walls;
         if (yard || plain) {
             m.of(Mesh.PLASTER, yard ? side : wall, 0.9f, Mesh.DULL);

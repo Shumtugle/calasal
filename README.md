@@ -7,14 +7,17 @@ is one, and does the jobs nobody else can. The town and the game share a name.
 What there is so far: the shore, with its beach, street, pier and headland; the first quarter up the
 hill, an avenue, two streets and a lane of steps, every roof of it to be run on, ways through the
 houses and lifts in them up to the ridge; a river with its weirs, a stone bridge over it, and the road up to
-the terrace; people who come out of doors and go in at doors; cars that give way, and carry whoever
+the terrace; the upper town, a broad boulevard with houses of five and six storeys, the town hall, the concert hall,
+the workshop where brums are put together, and a second bridge from there to the terrace; people who come out of doors and go in at doors; cars that give way, and carry whoever
 lands on the roof; Freedie on foot; a
 water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
 brought ashore and up to the vets' white house; and after it a ride home in the bed of the pickup
 on duty, a green brum at the wheel, over the river and out of the storm, to a house of Freedie's own,
 where the evening ends on a sofa and the game begins with the morning after; and then the first real
-job: five brums with a fault in the board on the brow, too hot to stop, run through the whole town,
-and a mallet, thrown, knocks the board off. What can be used shows a floating sign: a ladder, a
+job, called in the morning with a living picture, the task, and, for who asks, the whole story: five
+brums with a fault in the board on the brow, too hot to stop; the way to the workshop they broke out of, the
+last of them breaking out as one comes; a run through the whole town, and a mallet that, thrown, knocks the board off;
+and the pickup that draws up afterwards to take one home. What can be used shows a floating sign: a ladder, a
 lift, a pickup that will take one along, a door, a sofa, a window, whoever is to be stopped.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
@@ -53,7 +56,7 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
 prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Halls.java` runs through every house that has a way
-through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; the scene commands `row` and `folk` line cars and townsfolk up to be looked at; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Fares.java` goes up in every lift and along with the pickups by their signs; `stand/Housed.java` plays the first evening into the morning and wanders the house; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; the scene commands `row` and `folk` line cars and townsfolk up to be looked at; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Chases.java` lives through the runaways, from the call to the way home, watched, skipped and walked; `stand/Fares.java` goes up in every lift and along with the pickups by their signs; `stand/Housed.java` plays the first evening into the morning and wanders the house; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.

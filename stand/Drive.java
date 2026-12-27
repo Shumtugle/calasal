@@ -13,7 +13,7 @@ public final class Drive {
         w.cars.w = w;
         w.screen(1200, 2600);
         float dt = 1f / 60f;
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < w.cars.rings.length; k++) {
             Cars.Ring r = w.cars.rings[k];
             float worst = -9f, at = 0f, slow = 99f, step = 0f;
             for (int i = 0; i < r.n; i++) {
@@ -34,7 +34,7 @@ public final class Drive {
         }
         System.out.printf("ten minutes: a car goes %.0f m, two never nearer than %.1f m, horns %d%n", far, close, w.cars.horns);
         // in the way, on each street
-        float[][] at = {{-10.5f, 60f}, {-90f, 157.3f}, {-300f, 163.8f}, {-120f, 2.6f}, {-257f, 156f}};
+        float[][] at = {{-10.5f, 60f}, {-90f, 157.3f}, {-300f, 163.8f}, {-120f, 2.6f}, {-257f, 156f}, {0f, 400f}, {60f, 337f}};
         for (float[] s : at) {
             w.stand(20f, -14f, 0f);
             for (int i = 0; i < 60 * 100; i++) w.cars.update(dt);

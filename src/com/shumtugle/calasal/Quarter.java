@@ -24,6 +24,7 @@ final class Quarter {
 
     void build(ArrayList<Lot> all) {
         TREES.clear();
+        Ways.reckoned = Ways.UPPER;
         vets();
         along(Ways.AVENUE, 1f, 46f, 3, 5, 0.8f);
         along(Ways.AVENUE, -1f, 46f, 3, 5, 0.8f);
@@ -36,16 +37,21 @@ final class Quarter {
         along(Ways.LANE, -1f, 8f, 2, 3, 0f);
         yards();
         east();
+        // what the third piece's streets go through is not there
+        Ways.reckoned = Ways.LINE.length;
+        for (int i = lots.size() - 1; i > 1; i--) if (lots.get(i).kind < Lot.FAR && lots.get(i).kind >= 0 && !lots.get(i).home && lots.get(i).mz > 180f && !clear(lots.get(i), -0.6f)) lots.remove(i);
+        upper();
         sides();
         trees();
         ground();
         river();
-        bridge();
+        bridge(Ways.BRIDGE, cross);
+        bridge(Ways.HIGH, crossHigh);
         walls();
         lamps();
         lines();
         washing();
-        closed(Ways.AVENUE, Ways.NORTH - 3f, false);
+        closed(Ways.BOULEVARD, 482f, false);
         closed(Ways.SECOND, Ways.EAST + 3f, true);
         closed(Ways.SECOND, Ways.WEST - 3f, true);
         closed(Ways.THIRD, Ways.WEST - 3f, true);
@@ -222,6 +228,11 @@ final class Quarter {
             if (Ways.east(x, z) < 1.5f || Ways.front(x, z) < 1.4f || Ways.river(x, z) < 13f || !open(x, z, 2.1f)) continue;
             tree(x, z, 1.0f + 0.5f * r.nextFloat());
         }
+        for (int k = 0; k < 2400 && TREES.size() < 175; k++) {
+            float x = -400f + 600f * r.nextFloat(), z = 200f + 285f * r.nextFloat();
+            if (Ways.upper(x, z) < 2f || Ways.front(x, z) < 1.4f || Ways.river(x, z) < 13f || !open(x, z, 2.1f)) continue;
+            tree(x, z, 1.0f + 0.5f * r.nextFloat());
+        }
         // cypresses: along the way up to the house, and here and there on the terrace
         CYPRESSES.clear();
         for (int side = -1; side <= 1; side += 2) for (float s = 14f; s < Ways.length(Ways.HOME) - 8f; s += 7.5f) {
@@ -291,8 +302,96 @@ final class Quarter {
         }
         along(Ways.DOWN, 1f, 9f, Ways.length(Ways.DOWN), 2, 3, 0f, 2, 1.5f, 4f);
         along(Ways.DOWN, -1f, 9f, Ways.length(Ways.DOWN), 2, 3, 0f, 2, 1.5f, 4f);
-        along(Ways.OUT, 1f, 1f, Ways.length(Ways.OUT), 3, 4, 0.2f, 5);
-        along(Ways.OUT, -1f, 1f, Ways.length(Ways.OUT), 3, 4, 0.2f, 5);
+    }
+
+    // ---- the third piece: the upper town ----
+
+    /** Along the river, where the second bridge crosses it; along that bridge's way, its quays. */
+    private float crossHigh, high0, high1;
+    /** The three that everybody knows: the town hall, the concert hall, the brums' workshop; each a lot of its own, put up apart. */
+    static Lot hall, concert, workshop;
+
+    /** A place kept for one of those: by a line, so far along, on a side, so wide, so deep, so far back; its front looks at the street. */
+    private Lot apart(int line, float s, float side, float wide, float deep, float back) {
+        Ways.at(line, s, p);
+        Lot a = new Lot();
+        a.kind = Lot.KEPT;
+        float w = Ways.WIDE[line] + back, cx = p[0] - side * p[3] * w, cz = p[1] + side * p[2] * w, fx = side * p[3], fz = -side * p[2];
+        a.yaw = (float) Math.atan2(fx, -fz);
+        a.wide = wide;
+        a.deep = deep;
+        a.x = cx - wide * 0.5f * M4.cos(a.yaw);
+        a.z = cz - wide * 0.5f * M4.sin(a.yaw);
+        a.line = line;
+        a.hand = side;
+        a.along = s;
+        stand(a);
+        for (float u = 0f; u <= wide; u += 1f) for (float v = 0f; v <= deep; v += 1f) a.floor = Math.max(a.floor, Ways.hill(a.wx(u, v), a.wz(u, v)) + 0.04f);
+        a.mx = a.wx(wide * 0.5f, deep * 0.5f);
+        a.mz = a.wz(wide * 0.5f, deep * 0.5f);
+        lots.add(a);
+        // nobody builds before its door
+        if (back > 1f) {
+            Lot f = new Lot();
+            f.kind = Lot.KEPT;
+            f.yaw = a.yaw;
+            f.wide = wide;
+            f.deep = back - 0.2f;
+            f.x = a.wx(0f, -back + 0.1f);
+            f.z = a.wz(0f, -back + 0.1f);
+            lots.add(f);
+        }
+        return a;
+    }
+
+    /** So far along a line the place nearest a spot is. */
+    private static float by(int line, float x, float z) {
+        float[] o = new float[1];
+        Ways.from(line, x, z, o);
+        return o[0];
+    }
+
+    /** Tall houses, five and six floors, along the boulevard and the streets off it; behind them others, each its own way; the three that stand apart. */
+    private void upper() {
+        r = new Random(8123);
+        float best = 99f;
+        for (float s = 0f; s < Ways.length(Ways.HIGH); s += 0.5f) {
+            Ways.at(Ways.HIGH, s, p);
+            float d = Ways.river(p[0], p[1]);
+            if (d < 12.3f && high0 == 0f) high0 = s;
+            if (d < 12.3f) high1 = s;
+            if (d < best) { best = d; crossHigh = by(Ways.RIVER, p[0], p[1]); }
+        }
+        hall = apart(Ways.BOULEVARD, by(Ways.BOULEVARD, -62f, 252f), 1f, 30f, 17f, 5f);
+        concert = apart(Ways.BOULEVARD, by(Ways.BOULEVARD, -13f, 382f), -1f, 32f, 24f, 6f);
+        workshop = apart(Ways.GATES, by(Ways.GATES, 100f, 441f), -1f, 34f, 20f, 9f);
+        along(Ways.BOULEVARD, 1f, 3f, Ways.length(Ways.BOULEVARD), 5, 6, 0.8f, 4);
+        along(Ways.BOULEVARD, -1f, 3f, Ways.length(Ways.BOULEVARD), 5, 6, 0.8f, 4);
+        for (int side = 1; side >= -1; side -= 2) {
+            along(Ways.UPPER, side, 0f, Ways.length(Ways.UPPER), 4, 5, 0.5f, 4);
+            along(Ways.HIGH, side, 0f, high0 + 1f, 4, 5, 0.3f, 4);
+            along(Ways.GATES, side, 0f, Ways.length(Ways.GATES), 4, 5, 0.3f, 4);
+            along(Ways.HIGH, side, high1 + 8f, Ways.length(Ways.HIGH) - 14f, 2, 2, 0f, 2, 3.5f, 9f);
+            along(Ways.RIVER, side, 3f, crossHigh + 44f, 3, 4, 0f, 4);
+        }
+        for (int k = 0; k < 5000; k++) {
+            Lot a = new Lot();
+            a.wide = 10f + 6f * r.nextFloat();
+            a.deep = 8f + 2f * r.nextFloat();
+            a.x = -140f + 350f * r.nextFloat();
+            a.z = 214f + 270f * r.nextFloat();
+            float in = Ways.upper(a.x, a.z);
+            if (in < -14f) continue;
+            Ways.at(a.z > 385f ? Ways.GATES : Ways.UPPER, 60f + 90f * r.nextFloat(), p);
+            a.yaw = (float) Math.atan2(p[3], -p[2]) + r.nextInt(4) * 1.5708f + 0.25f * (r.nextFloat() - 0.5f);
+            if (!fits(a, null, 2.4f + 2.5f * r.nextFloat(), 1.8f)) continue;
+            a.kind = Lot.YARD;
+            a.storeys = 3 + r.nextInt(2);
+            a.seed = lots.size();
+            stand(a);
+            for (int i = 0; i < 4; i++) a.floor = Math.max(a.floor, Ways.hill(wx(a, (i & 1) * a.wide, (i & 2) / 2 * a.deep), wz(a, (i & 1) * a.wide, (i & 2) / 2 * a.deep)) + 0.05f);
+            lots.add(a);
+        }
     }
 
     /** Where the house stands that the road ends at; its door's place, which way it looks. */
@@ -359,7 +458,7 @@ final class Quarter {
             Ways.at(line, b, q);
             float ax = p[0] - aside * p[3], az = p[1] + aside * p[2], bx = q[0] - aside * q[3], bz = q[1] + aside * q[2];
             // not out across another street
-            if (line != Ways.BRIDGE || Math.abs(aside) > Ways.DECK) if (line != Ways.RIVER && (Ways.front(ax, az) < 0.1f || Ways.front(bx, bz) < 0.1f)) continue;
+            if (line != Ways.BRIDGE && line != Ways.HIGH || Math.abs(aside) > Ways.DECK) if (line != Ways.RIVER && (Ways.front(ax, az) < 0.1f || Ways.front(bx, bz) < 0.1f)) continue;
             float ya = Ways.hill(ax, az), yb = Ways.hill(bx, bz);
             m.of(Mesh.ROCK, 0xD6C6A6, 0.9f, Mesh.DULL);
             wall(m, ax, az, bx, bz, ya - down, ya + high, yb - down, yb + high, 0.32f, true);
@@ -379,11 +478,15 @@ final class Quarter {
         for (float s = 0f, e; s < all - 0.1f; s = e) {
             e = Math.min(s + 3f, all);
             for (int i = 0; i < Ways.WEIRS.length; i++) if (Ways.WEIRS[i] > s + 0.05f && Ways.WEIRS[i] < e) e = Ways.WEIRS[i];
+            for (int i = 0; i < 4; i++) { float at = (i < 2 ? cross : crossHigh) + (i % 2 == 0 ? -4.7f : 4.7f); if (at > s + 0.05f && at < e) e = at; }
             Ways.at(Ways.RIVER, s, a);
             Ways.at(Ways.RIVER, e, b);
             float y = Ways.level((s + e) * 0.5f), y0 = Ways.level(s + 0.01f), y1 = Ways.level(e - 0.01f);
             for (int k = -1; k <= 1; k += 2) {
                 float ax = a[0] - k * c * a[3], az = a[1] + k * c * a[2], bx = b[0] - k * c * b[3], bz = b[1] + k * c * b[2], ha = Ways.hill(ax, az), hb = Ways.hill(bx, bz), low = Math.min(y0, y1) - 1.6f;
+                // under a bridge it ends below the roadway
+                if (Math.min(Math.abs(s - cross), Math.abs(s - crossHigh)) < 4.6f) ha -= 0.3f;
+                if (Math.min(Math.abs(e - cross), Math.abs(e - crossHigh)) < 4.6f) hb -= 0.3f;
                 m.of(Mesh.ROCK, 0xCDBB98, 0.9f, Mesh.DULL);
                 m.open = 0.8f;
                 if (k < 0) m.quad(ax, low, az, bx, low, bz, bx, hb, bz, ax, ha, az); else m.quad(bx, low, bz, ax, low, az, ax, ha, az, bx, hb, bz);
@@ -443,9 +546,11 @@ final class Quarter {
         }
         // the low walls, open at the bridge and where a ladder comes up
         for (int k = -1; k <= 1; k += 2) {
-            float[] gaps = new float[2 + RUNGS.length * 2];
+            float[] gaps = new float[4 + RUNGS.length * 2];
             gaps[0] = cross - 6.2f;
             gaps[1] = cross + 6.2f;
+            gaps[2 + RUNGS.length * 2] = crossHigh - 6.2f;
+            gaps[3 + RUNGS.length * 2] = crossHigh + 6.2f;
             for (int i = 0; i < RUNGS.length; i++) if (RUNGS[i][1] == k) {
                 gaps[2 + i * 2] = cross + RUNGS[i][0] - 1.0f;
                 gaps[3 + i * 2] = cross + RUNGS[i][0] + 1.0f;
@@ -495,12 +600,12 @@ final class Quarter {
         t.straight();
     }
 
-    /** The bridge: an arch of stone, the street goes on over it; low walls, a lantern at each corner. */
-    private void bridge() {
+    /** A bridge: an arch of stone, the street goes on over it; low walls, a lantern at each corner. */
+    private void bridge(int line, float cross) {
         Mesh m = t.m;
         float s0 = 0f, s1 = 0f, mid = 0f, best = 99f;
-        for (float s = 0f; s < Ways.length(Ways.BRIDGE); s += 0.25f) {
-            Ways.at(Ways.BRIDGE, s, p);
+        for (float s = 0f; s < Ways.length(line); s += 0.25f) {
+            Ways.at(line, s, p);
             float d = Ways.river(p[0], p[1]);
             if (d < best) { best = d; mid = s; }
         }
@@ -508,13 +613,13 @@ final class Quarter {
         s0 = mid - reach;
         s1 = mid + reach;
         int n = 22;
-        Ways.at(Ways.BRIDGE, mid, p);
+        Ways.at(line, mid, p);
         float crown = Ways.hill(p[0], p[1]) - 0.75f, spring = y + 0.5f;
         float[] a = new float[4], b = new float[4];
         for (int i = 0; i < n; i++) {
             float u0 = -1f + 2f * i / n, u1 = -1f + 2f * (i + 1) / n;
-            Ways.at(Ways.BRIDGE, mid + u0 * reach, a);
-            Ways.at(Ways.BRIDGE, mid + u1 * reach, b);
+            Ways.at(line, mid + u0 * reach, a);
+            Ways.at(line, mid + u1 * reach, b);
             float k = Ways.CHANNEL - 0.7f, v0 = Math.min(1f, Math.abs(u0 * reach) / k), v1 = Math.min(1f, Math.abs(u1 * reach) / k);
             float ya = v0 >= 1f ? spring - 2.2f : spring + (crown - spring) * (float) Math.sqrt(1f - v0 * v0), yb = v1 >= 1f ? spring - 2.2f : spring + (crown - spring) * (float) Math.sqrt(1f - v1 * v1);
             for (int e = -1; e <= 1; e += 2) {
@@ -540,9 +645,9 @@ final class Quarter {
             Solid.straight();
         }
         for (int e = -1; e <= 1; e += 2) {
-            parapet(Ways.BRIDGE, e * (w - 0.1f), s0 + 0.4f, s1 - 0.4f, 0.82f, 0.2f, null);
+            parapet(line, e * (w - 0.1f), s0 + 0.4f, s1 - 0.4f, 0.82f, 0.2f, null);
             for (int k = 0; k < 2; k++) {
-                Ways.at(Ways.BRIDGE, k == 0 ? s0 + 0.2f : s1 - 0.2f, p);
+                Ways.at(line, k == 0 ? s0 + 0.2f : s1 - 0.2f, p);
                 float x = p[0] - e * (w - 0.1f) * p[3], z = p[1] + e * (w - 0.1f) * p[2], h = Ways.hill(x, z);
                 m.of(Mesh.GRANITE, 0xE4D8C2, 0.8f, Mesh.DULL);
                 m.box(x - 0.36f, h - 0.4f, z - 0.36f, x + 0.36f, h + 1.25f, z + 0.36f);
@@ -580,14 +685,49 @@ final class Quarter {
             }
             if (n < 2) continue;
             float mx = (o[0] + o[2]) * 0.5f, mz = (o[1] + o[3]) * 0.5f;
-            if (Ways.river(mx, mz) < 9.6f || Ways.road(mx, mz) < 0.6f || !open(mx, mz, 0.3f) || mx > -178f) continue;
+            if (Ways.river(mx, mz) < 9.6f || Ways.road(mx, mz) < 0.6f || !open(mx, mz, 0.3f) || mx > -178f || Ways.upper(mx, mz) > 0f) continue;
             float ya = Ways.hill(o[0], o[1]), yb = Ways.hill(o[2], o[3]);
             m.of(Mesh.ROCK, 0xCBB891, 0.9f, Mesh.DULL);
             wall(m, o[0], o[1], o[2], o[3], ya - 0.6f, ya + 1.55f, yb - 0.6f, yb + 1.55f, 0.42f, true);
         }
+        edge(m);
         // the gardens' walls along the street, open before each house's door
         gardens(Ways.BRIDGE, quay1 + 6f, Ways.length(Ways.BRIDGE) - 7f);
         gardens(Ways.HOME, 7f, Ways.ROUNDEL_AT - 8.5f);
+        gardens(Ways.HIGH, high1 + 6f, Ways.length(Ways.HIGH) - 16f);
+    }
+
+    /** The same wall round the third piece, where no house closes it. */
+    private void edge(Mesh m) {
+        float g = 3f, in = 0.7f;
+        int nx = 206, nz = 112;
+        float[] f = new float[(nx + 1) * (nz + 1)];
+        for (int j = 0; j <= nz; j++) for (int i = 0; i <= nx; i++) {
+            float x = -426f + i * g, z = 186f + j * g;
+            f[j * (nx + 1) + i] = Ways.upper(x, z) < -6f && Ways.east(x, z) < -6f ? -9f : Ways.open(x, z) - in;
+        }
+        for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
+            float x = -426f + i * g, z = 186f + j * g;
+            float[] v = {f[j * (nx + 1) + i], f[j * (nx + 1) + i + 1], f[(j + 1) * (nx + 1) + i + 1], f[(j + 1) * (nx + 1) + i]};
+            int k = (v[0] > 0f ? 1 : 0) + (v[1] > 0f ? 1 : 0) + (v[2] > 0f ? 1 : 0) + (v[3] > 0f ? 1 : 0);
+            if (k == 0 || k == 4) continue;
+            float[] c = {x, z, x + g, z, x + g, z + g, x, z + g}, o = new float[4];
+            int n = 0;
+            for (int e = 0; e < 4 && n < 2; e++) {
+                int h = (e + 1) % 4;
+                if (v[e] > 0f == v[h] > 0f) continue;
+                float u = v[e] / (v[e] - v[h]);
+                o[n * 2] = c[e * 2] + (c[h * 2] - c[e * 2]) * u;
+                o[n++ * 2 + 1] = c[e * 2 + 1] + (c[h * 2 + 1] - c[e * 2 + 1]) * u;
+            }
+            if (n < 2) continue;
+            float mx = (o[0] + o[2]) * 0.5f, mz = (o[1] + o[3]) * 0.5f;
+            // the second piece's own wall is there already
+            if (Ways.east(mx, mz) > -2f && mx < -178f || Ways.river(mx, mz) < 9.6f || Ways.road(mx, mz) < 0.6f || !open(mx, mz, 0.3f)) continue;
+            float ya = Ways.hill(o[0], o[1]), yb = Ways.hill(o[2], o[3]);
+            m.of(Mesh.ROCK, 0xCBB891, 0.9f, Mesh.DULL);
+            wall(m, o[0], o[1], o[2], o[3], ya - 0.6f, ya + 2.1f, yb - 0.6f, yb + 2.1f, 0.42f, true);
+        }
     }
 
     private void gardens(int line, float s0, float s1) {
@@ -676,7 +816,7 @@ final class Quarter {
 
     /** Asphalt, pavement and yards, cut along the kerbs' true lines out of a coarse net; none in the river's channel but over the bridge. */
     private void ground() {
-        float x0 = -442f, x1 = Land.STREET_END, z0 = 4f, z1 = 346f, step = 2f;
+        float x0 = -442f, x1 = 212f, z0 = 4f, z1 = 530f, step = 2f;
         int nx = (int) ((x1 - x0) / step), nz = (int) ((z1 - z0) / step), row = nx + 1;
         float[] road = new float[row * 2], yard = new float[row * 2], bank = new float[row * 2], f = new float[8], g = new float[8], h = new float[8];
         boolean[] on = new boolean[row * 2];
@@ -689,12 +829,12 @@ final class Quarter {
             for (int i = 0; i <= nx; i++) {
                 float x = x0 + i * step;
                 int o = row + i;
-                on[o] = Ways.laid(x, z);
-                boolean by = on[o] && (x < 90f || z < 56f);
+                on[o] = Ways.laid(x, z) && (x < Land.STREET_END || z > 200f);
+                boolean by = on[o] && (x < 90f || z < 56f || z > 230f);
                 road[o] = by ? Ways.road(x, z) : 9f;
                 yard[o] = z < Land.FRONT + 6f ? -9f : by ? Math.min(z - Land.FRONT - 6f, Math.min(Ways.front(x, z) - 0.4f, court(x, z))) : 9f;
                 float d = on[o] ? Ways.river(x, z) : 99f;
-                bank[o] = d > 30f ? 9f : Math.max(d - Ways.CHANNEL, d < Ways.CHANNEL + 4f ? Ways.DECK - Ways.from(Ways.BRIDGE, x, z, null) : -9f);
+                bank[o] = d > 30f ? 9f : Math.max(d - Ways.CHANNEL, d < Ways.CHANNEL + 4f ? Ways.DECK - Math.min(Ways.from(Ways.BRIDGE, x, z, null), Ways.from(Ways.HIGH, x, z, null)) : -9f);
             }
             if (j == 0) continue;
             for (int i = 0; i < nx; i++) {
@@ -743,12 +883,23 @@ final class Quarter {
 
     /** What a yard is of: trodden sand by the sea; past the river, more and more grass. */
     private void yard(float x, float z) {
-        grass = x < -262f && z > 60f;
+        grass = x < -262f && z > 60f || z > 236f && Ways.front(x, z) > 8f;
         if (grass) t.m.of(Mesh.GRASS, 0x8E9656, 0.95f, Mesh.DULL); else t.m.of(Mesh.SAND, 0xC9B48E, 0.95f, Mesh.DULL);
     }
 
     /** How far from the vets' forecourt; under 0, on it. */
     private float court(float x, float z) {
+        if (z > 200f) {
+            float o = 99f;
+            for (int k = 0; k < 3; k++) {
+                Lot a = k == 0 ? hall : k == 1 ? concert : workshop;
+                float dx = x - a.x, dz = z - a.z;
+                if (Math.abs(dx) + Math.abs(dz) > 70f) continue;
+                float lx = dx * M4.cos(a.yaw) + dz * M4.sin(a.yaw), lz = dz * M4.cos(a.yaw) - dx * M4.sin(a.yaw);
+                o = Math.min(o, Math.max(Math.abs(lx - a.wide * 0.5f) - a.wide * 0.5f - 0.6f, Math.max(-11f - lz, lz - 1f)));
+            }
+            return o;
+        }
         float c = M4.cos(house.yaw), s = M4.sin(house.yaw), dx = x - house.x, dz = z - house.z, lx = dx * c + dz * s, lz = dz * c - dx * s;
         return Math.max(Math.abs(lx - house.wide * 0.5f) - house.wide * 0.5f - 1.2f, Math.max(-6f - lz, lz - 1f));
     }
@@ -811,6 +962,23 @@ final class Quarter {
             strip(Ways.AVENUE, s, s + 1.3f, 0f, 0.13f);
             strip(Ways.AVENUE, s + 1.3f, s + 2.6f, 0f, 0.13f);
         }
+        // the boulevard: broad dashes down its middle, one crossing before each street that meets it
+        all = Ways.length(Ways.BOULEVARD);
+        for (float s = 8f; s < all - 3f; s += 7.5f) {
+            Ways.at(Ways.BOULEVARD, s + 1.5f, p);
+            if (Ways.from(Ways.UPPER, p[0], p[1], null) < 13f || Ways.from(Ways.GATES, p[0], p[1], null) < 13f) continue;
+            strip(Ways.BOULEVARD, s, s + 1.5f, 0f, 0.16f);
+            strip(Ways.BOULEVARD, s + 1.5f, s + 3f, 0f, 0.16f);
+        }
+        for (int k = Ways.UPPER; k <= Ways.GATES; k++) {
+            float at = k == Ways.UPPER ? by(Ways.BOULEVARD, -36f, 342f) : by(Ways.BOULEVARD, 6f, 414f);
+            zebra(Ways.BOULEVARD, at - 11.5f);
+            zebra(Ways.BOULEVARD, at + 11.5f);
+            float over = k == Ways.UPPER ? by(Ways.UPPER, -36f, 342f) : by(Ways.GATES, 6f, 414f);
+            zebra(k, over - 11.5f);
+            zebra(k, over + 11.5f);
+        }
+        all = Ways.length(Ways.AVENUE);
         // crossings: by the shore, and on the avenue below each of the two streets
         float[] o = new float[1];
         Ways.from(Ways.AVENUE, -1f, 11.4f, o);
@@ -843,8 +1011,8 @@ final class Quarter {
 
     private void lamps() {
         ArrayList<float[]> l = new ArrayList<float[]>();
-        for (int k = 0; k <= Ways.DOWN; k++) {
-            if (k == Ways.LANE) continue;
+        for (int k = 0; k <= Ways.HIGH; k++) {
+            if (k == Ways.LANE || k == Ways.RIVER) continue;
             float all = Ways.length(k), side = 1f;
             for (float s = k == Ways.AVENUE ? 40f : 8f; s < all - 2f; s += k == Ways.AVENUE ? 15f : k == Ways.BACK ? 26f : 17f, side = -side) {
                 Ways.at(k, s, p);
@@ -853,6 +1021,17 @@ final class Quarter {
                 float y = Ways.hill(x, z);
                 t.lampAt(x, y, z);
                 l.add(new float[]{x, y + 3.98f, z});
+            }
+            // the boulevard: a tree on either side every so far
+            if (k == Ways.BOULEVARD) for (float s = 12f; s < all - 30f; s += 10f) for (int e = -1; e <= 1; e += 2) {
+                Ways.at(k, s, p);
+                float d = Ways.HALF[k] + 1.05f, x = p[0] - e * p[3] * d, z = p[1] + e * p[2] * d;
+                if (Ways.road(x, z) < 0.7f || Ways.from(Ways.UPPER, x, z, null) < 11f || Ways.from(Ways.GATES, x, z, null) < 11f) continue;
+                boolean lit = false;
+                for (int i = 0; i < l.size(); i++) if (Math.hypot(l.get(i)[0] - x, l.get(i)[2] - z) < 2.6f) lit = true;
+                // the town hall and the concert hall are to be seen
+                if (Math.abs(s - hall.along) < 9f && e == hall.hand || Math.abs(s - concert.along) < 10f && e == concert.hand) continue;
+                if (!lit) tree(x, z, 1.35f + 0.25f * r.nextFloat());
             }
             // trees along the avenue, between the lamps
             if (k == Ways.AVENUE) for (float s = 47.5f; s < all - 6f; s += 7.5f) for (int e = -1; e <= 1; e += 2) {
@@ -957,9 +1136,9 @@ final class Quarter {
     /** More of the town, up the hill and to both sides: plain, only seen from afar. */
     private void beyond() {
         Random h = new Random(5);
-        for (float row = 50f; row < 350f; row += 19f) {
+        for (float row = 50f; row < 640f; row += row < 350f ? 19f : 23f) {
             float x = -330f - 20f * h.nextFloat();
-            while (x < 230f) {
+            while (x < (row < 180f ? 230f : 300f)) {
                 float w = 11f + 11f * h.nextFloat(), z = row + 7f * M4.sin(x / 37f + row) + 5f * h.nextFloat(), yaw = 0.35f * M4.sin(x / 61f + row / 40f) + 0.2f * (h.nextFloat() - 0.5f), at = x + w * 0.5f;
                 float keep = x;
                 x += w + (h.nextInt(3) == 0 ? 8f * h.nextFloat() : 0.6f);
@@ -975,7 +1154,7 @@ final class Quarter {
                     if (keep > Ways.EAST - 6f - w && keep < Ways.WEST + 4f && z < Ways.NORTH + 4f || !fits(a, null, 0.6f, 0.6f)) continue;
                 }
                 if (Ways.beside(at, z) < 30f || !fits(kept(keep, z, yaw, w), null, 0.6f, 0.6f)) continue;
-                if (Land.inHead(at, z) > -14f || at > 100f && z < 70f || h.nextFloat() > 1.25f - Math.max(0f, z - 150f) / 260f) continue;
+                if (Land.inHead(at, z) > -14f || at > 100f && z < 70f || h.nextFloat() > 1.25f - Math.max(0f, z - 330f) / 300f) continue;
                 far(keep, z, yaw, w, 9f + 3.3f * h.nextInt(3), h.nextInt(Town.WALLS.length), h);
             }
         }
@@ -1015,7 +1194,9 @@ final class Quarter {
         a.yaw = yaw;
         a.wide = w;
         a.deep = 10f;
-        a.floor = Place.country(x + w * 0.5f, z);
+        a.floor = a.low = Place.country(x + w * 0.5f, z);
+        // as deep into the slope as its lowest corner asks
+        for (int k = 0; k < 6; k++) a.low = Math.min(a.low, Place.country(a.wx(w * 0.5f * (k % 3), 10f * (k / 3)), a.wz(w * 0.5f * (k % 3), 10f * (k / 3))));
         a.high = high;
         a.wall = wall;
         a.tiles = h.nextInt(2);

@@ -87,7 +87,7 @@ final class Land {
 
     /** The top of what one drives on: the ground, the slipway, the street. */
     static float drive(float x, float z) {
-        if (z > PARAPET && x < STREET_END) {
+        if (z > PARAPET && (x < STREET_END || z > 200f)) {
             if (Math.abs(x) < SLIP && z < SLIP_TOP) return slip(z);
             return z > 4f ? Ways.top(x, z) : z > -ROAD ? STREET : WALK;
         }

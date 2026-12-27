@@ -18,7 +18,7 @@ final class Place {
     /** The two street lamps nearest to each piece of the town, four numbers each: where its light is, how much there is of it. */
     float[] lamps;
     static final float LX = -440f, LZ = 0f, LC = 4f;
-    static final int LW = 134, LH = 88;
+    static final int LW = 164, LH = 134;
     FloatBuffer ground, water;
     int waterRound = 256, waterOut, waterIn = 12;
     /** The skeleton's motions, given before the building; and the figure on it. */
@@ -281,11 +281,11 @@ final class Place {
     private static float shore(float x, float z) { return Noise.mix(Land.ground(x, Math.min(z, Land.PARAPET)), country(x, 47.5f), Noise.step(-30f, 47.5f, z)); }
 
     // where the hills near the town are laid closer: from the coarse net's own lines to its own lines
-    private static final float MX0 = -475f, MX1 = 25f, MZ0 = 47.5f, MZ1 = 47.5f + 1500f * 21f * 21f / 44f / 44f;
+    private static final float MX0 = -475f, MX1 = 250f, MZ0 = 47.5f, MZ1 = 47.5f + 1500f * 26f * 26f / 44f / 44f;
 
     /** The hills round the town: a net of six meters, none where the fine ground is laid, a hair under it at its edge. */
     private void near(Mesh m) {
-        int n = 84, h = 54, base = m.verts;
+        int n = 122, h = 84, base = m.verts;
         boolean[] on = new boolean[(n + 1) * (h + 1)];
         for (int j = 0; j <= h; j++) for (int i = 0; i <= n; i++) {
             float x = MX0 + (MX1 - MX0) * i / n, z = MZ0 + (MZ1 - MZ0) * j / h, y = country(x, z);
@@ -297,7 +297,7 @@ final class Place {
                 float a = -1500f + 25f * (float) Math.floor((x + 1500.001f) / 25f), k = (x - a) / 25f;
                 y = country(a, z) * (1f - k) + country(a + 25f, z) * k;
             } else if (i == 0 || i == n) {
-                int row = Math.min(20, (int) (44f * (float) Math.sqrt((z - 47.5f) / 1500f) + 0.001f));
+                int row = Math.min(25, (int) (44f * (float) Math.sqrt((z - 47.5f) / 1500f) + 0.001f));
                 float z0 = 47.5f + 1500f * row * row / 1936f, z1 = 47.5f + 1500f * (row + 1) * (row + 1) / 1936f, k = (z - z0) / (z1 - z0);
                 y = country(x, z0) * (1f - k) + country(x, z1) * k;
             }
@@ -311,13 +311,19 @@ final class Place {
         }
     }
 
+    /** The hill of the old town, west of the upper one. */
+    private static float oldTown(float x, float z) {
+        float dx = (x - 196f) / 78f, dz = (z - 246f) / 70f, d = dx * dx + dz * dz;
+        return d > 1.85f ? 0f : 41f * ((float) Math.exp(-d) - 0.157f);
+    }
+
     /** The lie of the land all round: the town's hill, and the mountains it leans on. */
     static float country(float x, float z) {
         float up = Noise.step(190f, 980f, z), side = Noise.step(200f, 520f, Math.abs(x + 50f));
         float r = Noise.ridge(x / 330f, 4.4f, z / 330f, 4), f = Noise.fbm(x / 90f, 7.1f, z / 90f, 4), out = Math.max(Noise.step(215f, 330f, z), side * Noise.step(47f, 150f, z));
         // by the town's own streets it is as they are
-        float wild = x > -520f && x < 80f && z < 420f ? Noise.step(26f, 95f, Ways.beside(x, z)) : 1f;
-        float h = Ways.hill(x, Math.min(z, 420f)) + wild * ((200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r));
+        float wild = x > -520f && x < 300f && z < 600f ? Noise.step(50f, 112f, Ways.beside(x, z)) : 1f;
+        float h = Ways.hill(x, Math.min(z, 620f)) + oldTown(x, z) * wild + wild * ((200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r));
         // down to the bare ground behind the headland
         return Noise.mix(h, Land.WALK - 0.4f, Noise.step(100f, 140f, x) * (1f - Noise.step(48f, 100f, z)));
     }

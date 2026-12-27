@@ -1,12 +1,14 @@
 package com.shumtugle.calasal;
 
 /**
- * The traffic: two rings, one inside the other, up the avenue, over the bridge to the terrace, down to
- * the shore and back along it; each car keeps to the right. They brake before whoever is in the way,
+ * The traffic. Two rings, one inside the other, up the avenue, over the bridge to the terrace, down to
+ * the shore and back along it; and three in the upper town, round the two blocks either side of the
+ * boulevard, and the other way round both, no two ever on one lane. Each car keeps to the right. They brake before whoever is in the way,
  * sound the horn when it lasts, and in the end go round. One may stand on a roof: the car goes on.
  */
 final class Cars {
-    static final int EACH = 9;
+    /** How many go round each ring; where the first of them is among all. */
+    static final int[] COUNT = {9, 9, 5, 3, 7}, FROM = {0, 9, 18, 23, 26};
     private static final float CRUISE = 10.5f, SLOW = 4.2f, PICK = 2.2f, BRAKE = 5.5f, SEE = 26f;
     /** The colour of the one on duty. */
     static final int DUTY = 0xD9992E;
@@ -36,6 +38,8 @@ final class Cars {
 
     static final class Car {
         Ring ring;
+        /** Which of the rings that is. */
+        int of;
         /** Goes its own way, not with the traffic. */
         boolean duty;
         int kind, look;
@@ -48,10 +52,10 @@ final class Cars {
         final float[][] solid = {{0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}};
     }
 
-    final Ring[] rings = new Ring[2];
+    final Ring[] rings = new Ring[COUNT.length];
     /** All of them; the last is the one on duty. */
-    final Car[] all = new Car[EACH * 2 + 1];
-    static final int MANY = EACH * 2;
+    static final int MANY = 33;
+    final Car[] all = new Car[MANY + 1];
     /** The barriers cars alone go through: x, y, z, the way across the road, half its breadth; how far each is up. */
     static final float[][] BARS = new float[2][];
     final float[] up = new float[2];
@@ -69,12 +73,14 @@ final class Cars {
     Cars() {
         rings[0] = ring(false);
         rings[1] = ring(true);
-        for (int i = 0; i < MANY; i++) {
+        upper();
+        for (int g = 0, i = 0; g < rings.length; g++) for (int k = 0; k < COUNT[g]; k++, i++) {
             Car c = all[i] = new Car();
-            c.ring = rings[i / EACH];
-            c.look = (i * 4 + i / EACH) % LOOKS;
+            c.ring = rings[g];
+            c.of = g;
+            c.look = (i * 4 + g) % LOOKS;
             c.kind = KINDS[c.look][0];
-            c.s = c.ring.n * ((i % EACH) + 0.35f * Noise.hash(i, 3, 5)) / EACH;
+            c.s = c.ring.n * (k + 0.35f * Noise.hash(i, 3, 5)) / COUNT[g];
             c.v = 8f;
             place(c, 0.02f);
         }
@@ -105,9 +111,28 @@ final class Cars {
         float avenue = o[0];
         Ways.from(Ways.AVENUE, -1f, 5f, o);
         float foot = o[0], r = 8.5f;
-        java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
         int[] line = {Ways.AVENUE, Ways.THIRD, Ways.BRIDGE, Ways.DOWN, -1};
         float[] from = {foot + r - 5f, third - r, 0f, r, -297f + r + 3f}, to = {avenue - r, 0f, Ways.length(Ways.BRIDGE) - r, Ways.length(Ways.DOWN) - r - 1f, -1f - r - 3f}, lane = {1.9f, 1.45f, 1.45f, 1.45f, 2.7f};
+        return round(line, from, to, lane, back);
+    }
+
+    /** The three rings of the upper town: round the western block and the eastern, always to the right; and round both, always to the left. */
+    private void upper() {
+        float up = at(Ways.BOULEVARD, -36f, 342f), top = at(Ways.BOULEVARD, 6f, 414f), over = at(Ways.UPPER, -36f, 342f), east = at(Ways.UPPER, -96f, 327f), by = at(Ways.GATES, 6f, 414f), end = Ways.length(Ways.GATES), r = 11f, b = 3f, u = 2.5f, g = 2f;
+        rings[2] = round(new int[]{Ways.GATES, Ways.BOULEVARD, Ways.UPPER}, new float[]{8f, top - r, over - r}, new float[]{by - r, up + r, 8f}, new float[]{g, b, u}, false);
+        rings[3] = round(new int[]{Ways.BOULEVARD, Ways.GATES, Ways.UPPER}, new float[]{up + r, by + r, east - 9f}, new float[]{top - r, end - 9f, over + r}, new float[]{b, g, u}, false);
+        rings[4] = round(new int[]{Ways.UPPER, Ways.GATES}, new float[]{9f, end - 10f}, new float[]{east - 10f, 9f}, new float[]{u, g}, false);
+    }
+
+    private static float at(int line, float x, float z) {
+        float[] o = new float[1];
+        Ways.from(line, x, z, o);
+        return o[0];
+    }
+
+    /** A closed way along pieces of streets, one after another, each in its own lane: from where on each to where; or the other way. */
+    private static Ring round(int[] line, float[] from, float[] to, float[] lane, boolean back) {
+        java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
         float[] p = new float[4];
         java.util.ArrayList<float[][]> parts = new java.util.ArrayList<float[][]>();
         for (int k = 0; k < line.length; k++) {
@@ -254,7 +279,7 @@ final class Cars {
         }
         loud *= (float) Math.exp(-dt * 4f);
         for (int i = 0; i < MANY; i++) {
-            Car c = all[i], next = all[i / EACH * EACH + (i + 1) % EACH];
+            Car c = all[i], next = all[FROM[c.of] + (i - FROM[c.of] + 1) % COUNT[c.of]];
             Ring r = c.ring;
             float want = r.fast[(int) c.s % r.n] * (storm ? 0.82f : 1f), gap = ((next.s - c.s) % r.n + r.n) % r.n - Carriage.DIMS[c.kind][0] - Carriage.DIMS[next.kind][0];
             float dx = c.x - w.eyeX, dz = c.z - w.eyeZ, far = dx * dx + dz * dz, stop = gap - 3f;
@@ -291,8 +316,8 @@ final class Cars {
             if (blocked && c.v < 0.4f) c.wait += dt; else if (!blocked) c.wait = Math.max(0f, c.wait - dt * 2f);
             c.horned += dt;
             // no barrier is raised for one with a rider on the roof
-            if (c == under) for (int k = 0; k < 2; k++) {
-                float d = ((gate[i / EACH * 2 + k] - c.s) % r.n + r.n) % r.n;
+            if (c == under && c.of < 2) for (int k = 0; k < 2; k++) {
+                float d = ((gate[c.of * 2 + k] - c.s) % r.n + r.n) % r.n;
                 if (d < 60f) stop = Math.min(stop, Math.max(0f, d - Carriage.DIMS[c.kind][0] - 2.5f));
             }
             if (c.wait > 2.2f && c.horned > 4.5f && far < 3600f) { c.horned = 0f; horns++; }
@@ -356,8 +381,8 @@ final class Cars {
 
     /** Whether it is on the stretch behind the barriers, where only cars go. */
     boolean shut(Car c) {
-        int k = c.ring == rings[0] ? 0 : 2;
-        if (c.duty) return false;
+        if (c.duty || c.of > 1) return false;
+        int k = c.of * 2;
         float a = gate[k], b = gate[k + 1], n = c.ring.n, long1 = ((b - a) % n + n) % n, at = ((c.s - a) % n + n) % n;
         // the shorter of the two ways between them is the shut one
         return (long1 < n * 0.5f) == (at < long1);
@@ -460,10 +485,11 @@ final class Cars {
 
     /** Whether no one comes on the other side for a while. */
     private boolean free(Car c, boolean bold) {
-        Ring other = rings[c.ring == rings[0] ? 1 : 0];
+        // in the upper town the lane beside may be any other ring's
+        Ring other = c.of < 2 ? rings[1 - c.of] : null;
         for (int i = 0; i < all.length; i++) {
             Car e = all[i];
-            if (e.ring != other) continue;
+            if (other != null ? e.ring != other : e.of < 2 || e.ring == c.ring) continue;
             float dx = e.x - c.x, dz = e.z - c.z, on = dx * M4.sin(c.yaw) - dz * M4.cos(c.yaw);
             // one that itself stands and waits is no hindrance to who has waited longer
             if (dx * dx + dz * dz < 42f * 42f && on > -7f && !(bold && e.v < 0.3f && on > 13f)) return false;

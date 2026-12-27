@@ -74,7 +74,7 @@ final class Crowd {
         float[] bays = new float[8];
         for (int i = 0; i < Town.lots.length; i++) {
             Lot a = Town.lots[i];
-            if (a.kind != Lot.SHORE && (a.kind != Lot.STREET || a.line != Ways.AVENUE && a.line != Ways.SECOND && a.line != Ways.BRIDGE) || a.hall != null && a.hall.lot == a && (a.seed & 1) == 0) continue;
+            if (a.kind != Lot.SHORE && (a.kind != Lot.STREET || a.line != Ways.AVENUE && a.line != Ways.SECOND && a.line != Ways.BRIDGE && a.line != Ways.BOULEVARD && a.line != Ways.UPPER) || a.hall != null && a.hall.lot == a && (a.seed & 1) == 0) continue;
             int n = Town.awnings(a, bays);
             if (n == 0 || (a.seed * 3 + a.kind) % 4 > 1) continue;
             stand(moves, look++, a, bays[a.seed % n] + 0.45f, -0.72f);

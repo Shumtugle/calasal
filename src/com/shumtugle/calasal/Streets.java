@@ -5,7 +5,7 @@ import java.util.ArrayList;
 /** The streets as places to run through: a place every few meters along each, and which lead to which. */
 final class Streets {
     private static final float EACH = 7f, MEET = 8.5f;
-    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME};
+    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME, Ways.BOULEVARD, Ways.UPPER, Ways.GATES, Ways.HIGH};
     /** Of each place: x, y, z, the way along its street there (x, z), how far aside one keeps. */
     final float[][] at;
     final int[][] next;

@@ -214,7 +214,7 @@ final class Prologue {
 
     /** The sign over the goal touched: what the job is, once more. */
     void again() {
-        if (step != GO && step != BACK && !leads() && !waits() && !tired() && w.hunt.phase != Hunt.ON || reading) return;
+        if (step != GO && step != BACK && !leads() && !waits() && !tired() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND || reading) return;
         reading = true;
         written = 1f;
         w.release();
@@ -255,6 +255,7 @@ final class Prologue {
         if (step == OVER && w.house.tells() != null) return w.house.tells();
         if (step == OVER && w.house.sits && w.house.still > 1.2f && w.house.still < 7f) return "hint.hours";
         if (waits() && t < 7f) return "hint.pickup";
+        if (step == OVER && attended() && !w.hunt.on() && duty().t < 12f) return "hint.attends";
         if (step == OVER && home && duty() != null && duty().state == Duty.STANDS && w.foot) {
             float dx = w.x - duty().car.x, dz = w.z - duty().car.z;
             if (dx * dx + dz * dz < 64f) return "hint.bed";
@@ -291,23 +292,31 @@ final class Prologue {
             o[0] = House.x(Home.DOOR, -0.3f); o[1] = Home.lot.floor + 5.2f; o[2] = House.z(Home.DOOR, -0.3f);
             return 8;
         }
-        if (step == OVER && w.hunt.phase == Hunt.ON) {
-            return -1;
+        if (step == OVER && w.hunt.phase == Hunt.ON) return -1;
+        if (step == OVER && w.hunt.phase == Hunt.ERRAND) {
+            if (w.hunt.waits()) {
+                Cars.Car c = duty().car;
+                float dx = c.x - w.x, dz = c.z - w.z;
+                if (dx * dx + dz * dz < 14f * 14f && !w.house.in() && !w.house.sits) return -1;
+                o[0] = c.x; o[1] = c.y + 3.3f; o[2] = c.z;
+                return 4;
+            }
+            Lot a = Quarter.workshop;
+            streets(a.wx(17f, -4f), a.floor + 2.4f, a.wz(17f, -4f), o);
+            return 13;
         }
         if (homing && step == OVER && w.shore != null && w.shore.streets != null && Home.lot != null) {
             // after a job: the way home, along the streets
             float hx = House.x(Home.DOOR, -0.3f), hz = House.z(Home.DOOR, -0.3f), dx = hx - w.x, dz = hz - w.z;
-            if (w.house.in() || w.house.sits || dx * dx + dz * dz < 14f * 14f) { if (w.house.in() || w.house.sits) homing = false; return -1; }
-            if (w.time - askedAt > 0.6f || w.time < askedAt) {
-                askedAt = w.time;
-                further = w.shore.streets.route(w.x, w.z, House.x(Home.DOOR, 1.5f), House.z(Home.DOOR, 1.5f), 32f, lead);
-                rest = further;
-                if (lead[0] == hx || dx * dx + dz * dz < 34f * 34f) { lead[0] = hx; lead[1] = Home.lot.floor + 2.4f; lead[2] = hz; }
+            if (attended()) {
+                Cars.Car c = duty().car;
+                float ex = c.x - w.x, ez = c.z - w.z;
+                if (ex * ex + ez * ez < 14f * 14f) return -1;
+                o[0] = c.x; o[1] = c.y + 3.3f; o[2] = c.z;
+                return 4;
             }
-            for (int i = 0; i < 3; i++) led[i] = ledX != ledX || Math.abs(lead[i] - led[i]) > 60f ? lead[i] : led[i] + (lead[i] - led[i]) * 0.07f;
-            ledX = 0f;
-            o[0] = led[0]; o[1] = led[1] + 2.8f; o[2] = led[2];
-            further = rest;
+            if (w.house.in() || w.house.sits || dx * dx + dz * dz < 14f * 14f) { if (w.house.in() || w.house.sits) homing = false; return -1; }
+            streets(hx, Home.lot.floor + 2.4f, hz, o);
             return 8;
         }
         if (waits()) {
@@ -325,6 +334,24 @@ final class Prologue {
             return 4;
         }
         return -1;
+    }
+
+    /** Whether the one on duty has drawn up to take the brum home. */
+    private boolean attended() { return homing && duty() != null && duty().state == Duty.ATTENDS; }
+
+    /** Along the streets to a spot: the place on the way a little ahead, into o. */
+    private void streets(float x, float y, float z, float[] o) {
+        if (w.shore == null || w.shore.streets == null) { o[0] = x; o[1] = y + 2.8f; o[2] = z; return; }
+        float dx = x - w.x, dz = z - w.z;
+        if (w.time - askedAt > 0.6f || w.time < askedAt) {
+            askedAt = w.time;
+            rest = w.shore.streets.route(w.x, w.z, x, z, 32f, lead);
+            if (dx * dx + dz * dz < 34f * 34f) { lead[0] = x; lead[1] = y; lead[2] = z; rest = 0f; }
+        }
+        for (int i = 0; i < 3; i++) led[i] = ledX != ledX || Math.abs(lead[i] - led[i]) > 60f ? lead[i] : led[i] + (lead[i] - led[i]) * 0.07f;
+        ledX = 0f;
+        o[0] = led[0]; o[1] = led[1] + 2.8f; o[2] = led[2];
+        further = rest;
     }
 
     private float away() {
@@ -390,7 +417,7 @@ final class Prologue {
             if (tired() && shut == 0 && w.house.sits && w.house.still > 2.4f && !reading) shut(SLEEP);
             if (shut != 0) dims(dt);
             if (step == OVER && home && duty() != null) {
-                if (free() && !w.hunt.on() && duty().boarded(dt)) { duty().take(); to(RIDE); dark = 0.8f; }
+                if (free() && !w.hunt.on() && duty().boarded(dt)) { if (duty().state == Duty.ATTENDS) duty().homeward(); else if (duty().state == Duty.STANDS) duty().take(); to(RIDE); dark = 0.8f; homing = false; }
                 // there by its own feet: that is as good
                 float hx = w.x - Quarter.homeX, hz = w.z - Quarter.homeZ;
                 if (!rode && hx * hx + hz * hz < 17f * 17f) rode = true;
@@ -1037,8 +1064,8 @@ final class Prologue {
     private void ride(float dt) {
         Duty d = duty();
         w.hearts.drift(0.45f);
-        if (d.state == Duty.TAKES) {
-            float[] c = d.film();
+        if (d.state == Duty.TAKES || d.state == Duty.HOMES) {
+            float[] c = d.state == Duty.TAKES ? d.film() : d.trip();
             System.arraycopy(c, 0, film, 0, 5);
             lens = d.lens;
             cam = film;

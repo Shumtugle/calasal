@@ -40,8 +40,7 @@ public final class Chases {
         w.put(600f, -100f, 0f);
         w.put(0f, 8f, 0f);
         w.feet.place();
-        w.hunt.begin();
-        w.hunt.phase = Hunt.ON;
+        there(w);
         float[] stood = new float[5], x = new float[5], z = new float[5];
         for (int i = 0; i < 60 * 240; i++) {
             w.update(1 / 60f);
@@ -57,10 +56,7 @@ public final class Chases {
             w.put(0f, 8f, 0f);
             if (run % 2 == 0) w.house.put(false); else { w.put(-36f, 128f, 0f); w.feet.place(); }
             w.hunt.end();
-            w.hunt.begin();
-            for (int i = 0; i < 60 * 9; i++) w.update(1 / 60f);
-            w.tale.touch();
-            w.tale.touch();
+            call(w, run);
             StringBuilder told = new StringBuilder();
             float t = 0f;
             int had = 0, tosses = 0;
@@ -90,11 +86,58 @@ public final class Chases {
             System.out.printf("run %d: caught at%s s; tossed %d, burnt out %d; card %s%n", run, told, tosses, burnt, w.tale.card());
             w.tale.touch();
             w.tale.touch();
-            for (int i = 0; i < 60 * 45; i++) w.update(1 / 60f);
+            int stands = w.cars.duty.state;
+            float off = (float) Math.hypot(w.cars.duty.car.x - w.x, w.cars.duty.car.z - w.z), rode = -1f;
+            for (int i = 0; i < 60 * 75; i++) {
+                if (run < 6 && w.offer.what == Offer.PICKUP && w.offer.car.duty && i % 90 == 30 && w.tale.free()) w.offer.take();
+                if (run < 6 && w.tale.goal(new float[3]) == 4 && w.tale.free() && !w.feet.led()) w.feet.lead(new float[][]{{w.cars.duty.car.x, w.cars.duty.car.z}});
+                w.update(1 / 60f);
+                if (rode < 0f && w.tale.step == Prologue.HOME) rode = i / 60f;
+            }
+            System.out.printf("  the duty one %d, %.0f m off; home by it after %.0f s, at %.0f %.0f, step %d%n", stands, off, rode, w.x, w.z, w.tale.step);
             int left = 0;
             for (int k = 0; k < 5; k++) if (w.hunt.all[k].state != Runaway.AWAY) left++;
-            System.out.println("  after: phase " + w.hunt.phase + ", still about " + left + ", free " + w.tale.free());
+            System.out.println("  after: phase " + w.hunt.phase + ", still about " + left + ", free " + w.tale.free() + ", the duty one " + w.cars.duty.state);
         }
+    }
+
+    /** The call, the way there, the last one out; all of it touched away. */
+    private static void there(World w) {
+        w.hunt.begin();
+        for (int i = 0; i < 9000 && w.hunt.phase == Hunt.CALL; i++) { w.update(1 / 60f); if (i % 40 == 39) w.tale.touch(); }
+        w.put(Quarter.workshop.wx(17f, -11f), Quarter.workshop.wz(17f, -11f), 0f);
+        w.feet.place();
+        for (int i = 0; i < 9000 && w.hunt.phase != Hunt.ON; i++) { w.update(1 / 60f); if (i % 40 == 39 && w.hunt.held()) w.tale.touch(); }
+    }
+
+    /** The same, lived through: by the pickup, watched or touched away; or on foot after the sign. */
+    private static void call(World w, int run) {
+        w.hunt.begin();
+        StringBuilder told = new StringBuilder("run " + run + (run % 4 == 0 ? " rides" : run % 4 == 2 ? " rides, touching" : " walks") + ":");
+        int phase = -1, page = -1;
+        float t = 0f, px = 0f, pz = 0f, stuck = 0f;
+        boolean touches = run % 4 == 2;
+        float[] o = new float[3];
+        for (; t < 400f && w.hunt.phase != Hunt.ON; t += 1 / 60f) {
+            if (w.hunt.phase != phase || w.hunt.page != page) { phase = w.hunt.phase; page = w.hunt.page; told.append(String.format(" %d/%d at %.0f", phase, page, t)); }
+            int f = Math.round(t * 60f);
+            if (w.hunt.held() && (touches || w.hunt.phase == Hunt.CALL && w.tale.written >= 1f && w.hunt.page > 0) && f % 40 == 39) { if (run % 4 == 1 && w.hunt.more() && t < 30f) w.hunt.tell(); else w.tale.touch(); }
+            if (w.hunt.phase == Hunt.ERRAND) {
+                if (run % 2 == 0) {
+                    // out of the door, and the sign on the pickup
+                    if (w.house.in() && !w.feet.led()) w.feet.lead(new float[][]{{House.x(Home.DOOR, 1.5f), House.z(Home.DOOR, 1.5f)}, {House.x(Home.DOOR, -4f), House.z(Home.DOOR, -4f)}, {w.cars.duty.car.x, w.cars.duty.car.z}});
+                    if (w.offer.what == Offer.PICKUP && w.offer.car.duty && !w.house.in() && f % 90 == 0) w.offer.take();
+                } else if (w.tale.goal(o) >= 0) {
+                    if (!w.down) w.press(500f, 1500f);
+                    float to = (float) Math.IEEEremainder(Math.atan2(o[0] - w.x, -(o[2] - w.z)) - w.yaw, 2 * Math.PI);
+                    w.yaw += Math.max(-0.09f, Math.min(0.09f, to));
+                    if (f % 120 == 0) { stuck = Math.hypot(w.x - px, w.z - pz) < 1 ? stuck + 2 : 0; if (stuck >= 4) { w.jump(); w.yaw += 1f; } px = w.x; pz = w.z; }
+                }
+            }
+            w.update(1 / 60f);
+        }
+        w.lift();
+        System.out.println(told + String.format(" after them at %.0f; the duty one %d at %.0f %.0f; me %.0f %.0f", t, w.cars.duty.state, w.cars.duty.car.x, w.cars.duty.car.z, w.x, w.z));
     }
 
     private static int[] path(Streets s, int a, int b) {

@@ -104,7 +104,7 @@ public final class Stand {
             } else if (c[0].equals("fare")) {
                 // fare RING METERS TURN: in the bed of a pickup so far along a ring, the eye turned so
                 Cars.Car one = null;
-                for (int i = 0; i < Cars.EACH && one == null; i++) if (world.cars.all[Integer.parseInt(c[1]) * Cars.EACH + i].kind == Carriage.PICKUP) one = world.cars.all[Integer.parseInt(c[1]) * Cars.EACH + i];
+                for (int i = 0; i < Cars.COUNT[Integer.parseInt(c[1])] && one == null; i++) if (world.cars.all[Cars.FROM[Integer.parseInt(c[1])] + i].kind == Carriage.PICKUP) one = world.cars.all[Cars.FROM[Integer.parseInt(c[1])] + i];
                 world.foot = true;
                 world.tale.home = world.tale.rode = true;
                 world.tale.pup.away = true;
@@ -150,9 +150,10 @@ public final class Stand {
                 if (c.length == 2 || !world.hunt.on()) world.hunt.begin();
                 if (c.length == 2) for (int i = 0; i < f(c[1]) * 60; i++) world.update(1f / 60f);
                 else {
-                    for (int i = 0; i < 420; i++) world.update(1f / 60f);
-                    world.tale.touch();
-                    world.tale.touch();
+                    for (int i = 0; i < 1500 && world.hunt.phase == Hunt.CALL; i++) { world.update(1f / 60f); if (i % 40 == 39) world.tale.touch(); }
+                    world.put(Quarter.workshop.wx(17f, -11f), Quarter.workshop.wz(17f, -11f), 0f);
+                    world.feet.place();
+                    for (int i = 0; i < 1500 && world.hunt.phase != Hunt.ON; i++) world.update(1f / 60f);
                     world.house.sits = false;
                     Runaway one = world.hunt.all[Integer.parseInt(c[1])];
                     one.hot = f(c[3]);
@@ -162,8 +163,26 @@ public final class Stand {
                     world.press(500f, 1500f);
                     for (int i = 0; i < 40; i++) { world.yaw = (float) Math.atan2(one.x - world.x, -(one.z - world.z)); world.update(1f / 60f); }
                 }
+            } else if (c[0].equals("run")) {
+                // run SECONDS: on, all by itself; touch: a finger on the picture; tell: the sign for more; aboard: into the pickup that waits
+                for (int i = 0; i < f(c[1]) * 60; i++) world.update(1f / 60f);
+            } else if (c[0].equals("touch")) {
+                world.tale.touch();
+            } else if (c[0].equals("tell")) {
+                world.hunt.tell();
+            } else if (c[0].equals("aboard")) {
+                world.house.sits = false;
+                world.put(world.cars.duty.car.x + 1.4f, world.cars.duty.car.z, 0f);
+                world.feet.place();
+                world.cars.duty.called = true;
             } else if (c[0].equals("where")) {
                 for (Runaway one : world.hunt.all) System.out.println("  " + one.x + " " + one.y + " " + one.z + " state " + one.state + " hot " + one.hot + " me " + world.x + " " + world.z + " step " + world.tale.step + " foot " + world.feet.state + " fare " + world.cars.fare.on() + " eye " + world.eyeX + " " + world.eyeY + " " + world.eyeZ + " yaw " + world.eyeYaw + " pitch " + world.eyePitch + " put " + java.util.Arrays.toString(java.util.Arrays.copyOfRange(one.b.put[0], 12, 15)));
+            } else if (c[0].equals("civic")) {
+                // civic N U Y V TU TY TV: the eye by the hall, the concert hall, the workshop, in its own frame
+                Lot one = Integer.parseInt(c[1]) == 0 ? Quarter.hall : Integer.parseInt(c[1]) == 1 ? Quarter.concert : Quarter.workshop;
+                float ex = one.wx(f(c[2]), f(c[4])), ez = one.wz(f(c[2]), f(c[4])), qx = one.wx(f(c[5]), f(c[7])) - ex, qz = one.wz(f(c[5]), f(c[7])) - ez;
+                world.held5 = new float[]{ex, one.floor + f(c[3]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[6]) - f(c[3]), Math.sqrt(qx * qx + qz * qz))};
+                world.update(0.001f);
             } else if (c[0].equals("near")) {
                 // near K DIST ROUND UP: the eye by that one
                 Runaway one = world.hunt.all[Integer.parseInt(c[1])];

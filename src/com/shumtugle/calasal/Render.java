@@ -2079,6 +2079,15 @@ final class Render {
         lay(0, Math.round(sw * 0.5f - p[1] * 0.5f) + p[1] * 0.5f, Math.round(y) + p[2] * 0.5f, p[1], p[2]);
     }
 
+    private boolean asked;
+    private float askX, askY;
+
+    /** Whether a place on the screen is the sign of the card that there is more to be told. */
+    boolean ask(float x, float y) {
+        float r = unit() * 1.15f;
+        return asked && !w.room.open && w.hunt.more() && (x - askX) * (x - askX) + (y - askY) * (y - askY) < r * r;
+    }
+
     private float hinted, lineY, lineHigh;
 
     /** Whether a place on the screen is the line at its foot, while that tells of the heat. */
@@ -2098,14 +2107,39 @@ final class Render {
         }
         String card = q.card();
         int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
+        asked = false;
+        if ("brief".equals(card)) {
+            // two lines under a living picture, with nothing round them
+            int[] b = page(card, u * 0.80f, Math.round(sw * 0.88f), Letters.PLAIN, true);
+            float y = sh * (aspect < 1f ? 0.80f : 0.76f), in = Math.min(1f, q.t * 3f);
+            pText.set("uInkCol", 0.012f, 0.016f, 0.022f, 0.50f * in).set("uRound", 0f);
+            lay(1, sw * 0.5f, y + b[2] * 0.5f, sw * 1.1f, b[2] + u * 1.5f);
+            set(b, y, q.written * (b[3] + 0.05f), 0.97f, 0.94f, 0.87f, in);
+            hint = null;
+            hinted = 0f;
+            return;
+        }
         if (card != null) {
-            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * 0.70f, wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
+            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * (card.equals("story") ? 0.60f : 0.70f), wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
             float pad = u * 0.95f, high = pad * 2f + h[2] + u * 0.75f + b[2] + u * 0.7f + g[2], in = Math.min(1f, q.t * 3f);
             float top = aspect < 1f ? sh * 0.90f - high : Math.max(u * 3f, (sh - high) * 0.5f);
             pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.80f * in).set("uRound", u * 0.45f);
             lay(1, sw * 0.5f, top + high * 0.5f, wide + pad * 2f, high);
             float y = top + pad;
             set(h, y, 99f, 0.98f, 0.86f, 0.60f, in);
+            if (w.hunt.more()) {
+                // a sign of its own: there is more to it, for who would know
+                askX = sw * 0.5f + wide * 0.5f - u * 0.25f;
+                askY = top + pad + h[2] * 0.42f;
+                asked = true;
+                float r = u * (0.62f + 0.03f * M4.sin(w.time * 3.4f));
+                pText.set("uInkCol", 0.98f, 0.86f, 0.60f, in).set("uRound", r);
+                lay(1, askX, askY, r * 2f, r * 2f);
+                int[] m = sheet("#?", "?", u * 0.86f, Math.round(u * 1.2f), Letters.BOLD, true);
+                bind(0, GL_TEXTURE_2D, m[0]);
+                pText.set("uInk", 0).set("uInkCol", 0.05f, 0.06f, 0.07f, in).set("uRows", 1f).set("uWritten", 99f);
+                lay(0, askX, askY, m[1], m[2]);
+            }
             y += h[2] + u * 0.32f;
             pText.set("uInkCol", 0.85f, 0.72f, 0.48f, 0.5f * in).set("uRound", 0f);
             lay(2, sw * 0.5f, y, wide, 2f);

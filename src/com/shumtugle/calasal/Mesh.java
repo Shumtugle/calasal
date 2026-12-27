@@ -124,7 +124,7 @@ final class Mesh {
                 z = (at[a + 2] + at[b + 2] + at[c + 2]) / 3f;
             }
             // the far country in larger pieces
-            boolean far = Math.abs(x) > 380f || z > 360f;
+            boolean far = Math.abs(x) > 450f || z > 560f;
             float s = far ? 420f : size;
             key[t] = ((far ? 1L : 0L) << 60) | ((long) (cellOf(x, s) + 4096) << 44) | ((long) (cellOf(z, s) + 4096) << 28) | t;
         }
