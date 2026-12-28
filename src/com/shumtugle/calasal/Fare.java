@@ -13,6 +13,8 @@ final class Fare {
     /** The one that takes the brum along; null, none. */
     Cars.Car car;
     private int state;
+    // the last touch to steer before its sign was touched: one after that calls it off, a thumb that lies there all along does not
+    private float since;
     private float t, fromX, fromY, fromZ, toX, toY, toZ;
     /** The eye's way round the car: 0, behind it; how long it has been left alone. */
     float round, left;
@@ -44,7 +46,7 @@ final class Fare {
     void hail(Cars.Car c) {
         if (c.duty) {
             // that one has its own way
-            cars.duty.called = true;
+            cars.duty.call();
             side(c, 1.75f);
             cars.w.feet.lead(new float[][]{{p[0], p[2]}});
             return;
@@ -52,6 +54,8 @@ final class Fare {
         car = c;
         state = HAILED;
         t = 0f;
+        since = cars.w.pressed;
+        cars.w.log.say("a pickup's sign touched");
     }
 
     /** It is held for the brum. */
@@ -86,14 +90,14 @@ final class Fare {
         if (state == NONE) return;
         World w = cars.w;
         t += dt;
-        if (!w.foot || w.tale.step != Prologue.OVER || state != HAILED && w.feet.state != Foot.SITS || state == HAILED && (w.feet.state != Foot.GROUND && w.feet.state != Foot.AIR || t > 9f || t > 1f && w.down)) {
+        if (!w.foot || w.tale.step != Prologue.OVER || state != HAILED && w.feet.state != Foot.SITS || state == HAILED && (w.feet.state != Foot.GROUND && w.feet.state != Foot.AIR || t > 9f || w.pressed > since)) {
             clear();
             return;
         }
         if (state == HAILED) {
             side(car, 1.75f);
             float dx = p[0] - w.x, dz = p[2] - w.z, d = dx * dx + dz * dz;
-            if (d < 1.3f * 1.3f && car.v < 1.5f) {
+            if ((d < 1.3f * 1.3f || t > 3f && d < 3.4f * 3.4f) && car.v < 1.5f) {
                 state = UP;
                 from();
                 w.feet.sits();

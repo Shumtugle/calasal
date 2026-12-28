@@ -21,6 +21,16 @@ final class Duty {
     boolean aboard;
     /** Its sign was touched: whoever comes up to it means it. */
     boolean called;
+    // for how long it has been, and when
+    private float calledFor, calledAt;
+
+    /** The sign over it was touched: Freedie comes to its side, and up. */
+    void call() {
+        called = true;
+        calledFor = 0f;
+        calledAt = w.pressed;
+        w.log.say("the pickup's sign touched");
+    }
     /** How far the one at the wheel has the head turned, bent; how far the right hand is off to the button. */
     float look, nod, press;
     /** How white the picture is: the button struck. */
@@ -416,8 +426,15 @@ final class Duty {
     boolean boarded(float dt) {
         if (way == null || state != STANDS && state != WAITS && state != ATTENDS || !w.foot || w.feet.state != Foot.GROUND && w.feet.state != Foot.AIR) { touching = 0f; return false; }
         float dx = w.x - car.x, dz = w.z - car.z, c = M4.cos(car.yaw), s = M4.sin(car.yaw), u = dx * c + dz * s, v = dz * c - dx * s, up = w.y - car.y;
+        if (called) {
+            calledFor += dt;
+            // a finger set down since: somewhere else, after all
+            if (w.pressed > calledAt || u * u + v * v > 18f * 18f) called = false;
+            // come as near as the way there lets one, or on the way for long enough
+            else if (!w.feet.led() && calledFor > 0.15f || calledFor > 5f) return true;
+        }
         boolean in = Math.abs(u) < 1.0f && v > Carriage.BED_FROM - 0.1f && v < Carriage.BED_TO + 0.2f && up > 0.5f && up < 1.6f;
-        boolean by = Math.abs(u) < 1.95f && v > -3.7f && v < Carriage.BED_TO + 1.2f && up < 1.7f && (w.down || called);
+        boolean by = Math.abs(u) < 1.95f && v > -3.7f && v < Carriage.BED_TO + 1.2f && up < 1.7f && w.down;
         touching = in || by ? touching + dt : 0f;
         return in && touching > 0.1f || touching > 0.45f;
     }

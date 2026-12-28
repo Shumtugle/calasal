@@ -37,6 +37,11 @@ final class House {
     float[][] way(float tu, float tv) {
         java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
         float u = u(), v = v();
+        // from aside: out past the beds before the wall first, then up to the door
+        if (v < 0.5f && Math.abs(u - Home.DOOR) > 1.7f) {
+            if (v > -2.6f) l.add(new float[]{u, -3.4f});
+            l.add(new float[]{Home.DOOR, -3.4f});
+        }
         if (v < 0.5f) { l.add(new float[]{Home.DOOR, -1.6f}); l.add(new float[]{Home.DOOR, 1.5f}); u = Home.DOOR; v = 1.5f; }
         // before the sofa and behind it are two rooms, as it were; between them one goes by its right end
         boolean front = v > Home.SOFA_Z + 0.6f, to = tv > Home.SOFA_Z + 0.6f, left = u < 1.8f && tu < 1.8f;

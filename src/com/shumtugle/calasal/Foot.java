@@ -33,6 +33,8 @@ final class Foot {
     private float[] ladder;
     // off a ladder: how long ago; how long it has stood at the foot of one; led to one: to which, for how long
     private float letGoT = 9f, stoodBy, ledT;
+    // led somewhere and something in the way: for how long, and where it was
+    private float balked, balkX, balkZ;
     private float[] ledTo;
     // or led along a way of its own: x, z, x, z; which of them is next
     private float[][] way;
@@ -471,6 +473,7 @@ final class Foot {
     void lead(float[][] to) {
         way = to;
         wayAt = 0;
+        balked = 0f;
         if (ledTo == null) { ledT = 0f; standing = false; }
         ledTo = new float[]{to[0][0], to[0][1], 0f, 0f, 0f, 0f};
     }
@@ -493,10 +496,17 @@ final class Foot {
             ledTo[1] = way[wayAt][1];
             ledT = 0f;
         }
-        if (ledT > 8f || state != GROUND) {
+        // off a kerb or over something, it still knows where it was going
+        if (ledT > 8f || state != GROUND && !(way != null && state == AIR)) {
             ledTo = null;
             way = null;
             return false;
+        }
+        // held up by something: over it
+        if (way != null && state == GROUND) {
+            float bx = w.x - balkX, bz = w.z - balkZ;
+            if (bx * bx + bz * bz > 0.25f * 0.25f) { balkX = w.x; balkZ = w.z; balked = 0f; } else balked += dt;
+            if (balked > 0.45f) { balked = 0f; jump(); }
         }
         float to = way == null && d < 0.7f ? (float) Math.atan2(ledTo[4], -ledTo[5]) : (float) Math.atan2(dx, -dz);
         float by = wrap(to - w.yaw);

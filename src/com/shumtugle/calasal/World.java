@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.14.3";
+    static final String VERSION = "0.14.4";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -118,7 +118,9 @@ final class World {
         flicked = false;
     }
 
-    private float pressed, wandered;
+    /** When a finger last came down to steer. */
+    float pressed;
+    private float wandered;
 
     /** A tap anywhere: while there is someone to stop, the mallet; whether it was that. */
     boolean tap() {

@@ -68,7 +68,7 @@ final class Offer {
             Cars.Car c = w.cars.fare.offered();
             if (c != null) {
                 float dx = c.x - w.x, dz = c.z - w.z, s = M4.sin(c.yaw), q = M4.cos(c.yaw);
-                if (nearer(PICKUP, c.x - 1.4f * s, c.y + 3.1f, c.z + 1.4f * q, (float) Math.sqrt(dx * dx + dz * dz) * 0.7f)) car = c;
+                if (nearer(PICKUP, c.x - 1.4f * s, c.y + 3.1f, c.z + 1.4f * q, (float) Math.sqrt(dx * dx + dz * dz) * (c.duty && (w.hunt.phase == Hunt.ERRAND || w.tale.homing) ? 0.25f : 0.7f))) car = c;
             }
         }
     }
