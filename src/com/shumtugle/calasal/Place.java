@@ -34,6 +34,8 @@ final class Place {
     /** Freedie's own door, two leaves of it; the panes of that house. */
     final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
     Mesh panes;
+    /** The plate by it: with the one name, and with the other over it. */
+    final Mesh[] plate = {Plate.of(false), Plate.of(true)};
     /** Those who run and cannot stop; the board on a brow, alight there, gone out by itself; the streets they run. */
     Brum[] runners;
     /** The helicopter from near by and from afar, its blades; a sheet of drawing paper, the folder. */

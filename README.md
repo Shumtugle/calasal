@@ -43,6 +43,7 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
   next comes when this one has been done (`Coach.java`). While the game gets ready, a lighthouse goes round by night and shows its name
   letter by letter; when all is ready the beam comes about, and the game comes out of its light.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
+- The house has a plate by its door, a garage with nothing in it yet (`Garage.java`), and on the table a book that gets a page for every story done (`Book.java`).
 - Signs speak by colour: gold is that way, green is to be touched, dark red burns.
 - The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
   large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and if that is not enough, the pace

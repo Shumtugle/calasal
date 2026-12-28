@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.15.1";
+    static final String VERSION = "0.16";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -56,6 +56,7 @@ final class World {
     final Offer offer = new Offer(this);
     /** Freedie's own house, and what goes on in it. */
     final House house = new House(this);
+    final Book book = new Book(this);
     /** Those who run and cannot stop. */
     final Hunt hunt = new Hunt(this);
     final Folder folder = new Folder(this);
@@ -249,6 +250,7 @@ final class World {
         if (tale.cam != null) seat(tale.cam);
         if (crowd != null) crowd.update(dt);
         house.update(dt);
+        book.update(dt);
         hunt.update(dt);
         folder.update(dt);
         copter.update(dt);

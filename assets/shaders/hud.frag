@@ -216,6 +216,13 @@ void main() {
             float l = length(p - vec2(0.0, -0.10)), g = atan(p.y + 0.10, p.x);
             d = min(d, max(abs(l - 0.135) - 0.035, 0.7 - abs(g)));
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 18 && uWhat == 6) {
+            // a book lying open: two leaves that sag to the middle, lines on one
+            vec2 q = vec2(abs(p.x), p.y - 0.10 * sin(min(abs(p.x) / 0.46, 1.0) * 2.6));
+            float d = max(q.x - 0.46, abs(q.y + 0.03) - 0.27);
+            d = max(d, 0.022 - q.x);
+            for (int i = 0; i < 3; i++) d = max(d, 0.028 - max(abs(q.y + 0.03 - 0.13 * float(i - 1)), abs(p.x + 0.24) - 0.13));
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 15 && uWhat == 6) {
             // up on it: a bench, an arrow over it
             vec2 q = vec2(abs(p.x), p.y);

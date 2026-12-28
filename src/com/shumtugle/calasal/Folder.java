@@ -584,6 +584,13 @@ final class Folder {
             float ya = 0.10f * cube(a[0] / w) + 0.006f, yb = 0.10f * cube(a[2] / w) + 0.006f;
             o.quad(a[0] + px, ya, a[1] + pz, a[2] + px, yb, a[3] + pz, a[2] - px, yb, a[3] - pz, a[0] - px, ya, a[1] - pz);
         }
+        // in its corner an old seal: a gate with three towers, the sun in it
+        o.of(Mesh.PLASTER, 0xA8503C, 0.8f, Mesh.PAINT);
+        float[][] g = {{0.19f, -0.24f, 0.22f, -0.12f}, {0.29f, -0.24f, 0.32f, -0.12f}, {0.19f, -0.12f, 0.32f, -0.09f}, {0.19f, -0.09f, 0.215f, -0.07f}, {0.24f, -0.09f, 0.27f, -0.06f}, {0.295f, -0.09f, 0.32f, -0.07f}, {0.235f, -0.20f, 0.275f, -0.16f}, {0.17f, -0.26f, 0.34f, -0.25f}};
+        for (float[] a : g) {
+            float ya = 0.10f * cube(a[0] / w) + 0.007f, yb = 0.10f * cube(a[2] / w) + 0.007f;
+            o.quad(a[0], ya, -a[1], a[2], yb, -a[1], a[2], yb, -a[3], a[0], ya, -a[3]);
+        }
         return o.trim();
     }
 

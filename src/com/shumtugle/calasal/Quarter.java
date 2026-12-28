@@ -250,7 +250,7 @@ final class Quarter {
     static final ArrayList<float[]> CYPRESSES = new ArrayList<float[]>();
 
     private void cypress(float x, float z, float size) {
-        if (!open(x, z, 0.8f) || Ways.road(x, z) < 0.5f) return;
+        if (!open(x, z, 0.8f) || Ways.road(x, z) < 0.5f || Garage.over(x, z, 5f)) return;
         for (int i = 0; i < CYPRESSES.size(); i++) if (Math.hypot(CYPRESSES.get(i)[0] - x, CYPRESSES.get(i)[2] - z) < 2.6f) return;
         float y = Ways.hill(x, z);
         CYPRESSES.add(new float[]{x, y, z, size});
@@ -422,6 +422,7 @@ final class Quarter {
         homeZ = cz;
         homeY = a.floor;
         homeYaw = a.yaw;
+        Garage.place(a);
     }
 
     // ---- the river, the bridge, the walls ----
@@ -457,6 +458,7 @@ final class Quarter {
             Ways.at(line, s, p);
             Ways.at(line, b, q);
             float ax = p[0] - aside * p[3], az = p[1] + aside * p[2], bx = q[0] - aside * q[3], bz = q[1] + aside * q[2];
+            if (Garage.drive(ax, az) < 0f || Garage.drive(bx, bz) < 0f) continue;
             // not out across another street
             if (line != Ways.BRIDGE && line != Ways.HIGH || Math.abs(aside) > Ways.DECK) if (line != Ways.RIVER && (Ways.front(ax, az) < 0.1f || Ways.front(bx, bz) < 0.1f)) continue;
             float ya = Ways.hill(ax, az), yb = Ways.hill(bx, bz);
@@ -763,6 +765,7 @@ final class Quarter {
     }
 
     private void tree(float x, float z, float size) {
+        if (Garage.over(x, z, 1.8f)) return;
         float y = Ways.hill(x, z);
         TREES.add(new float[]{x, y, z, size});
         Solid.post(x, z, 0.16f * size, y - 1f, y + 1.9f * size);
@@ -890,7 +893,7 @@ final class Quarter {
     /** How far from the vets' forecourt; under 0, on it. */
     private float court(float x, float z) {
         if (z > 200f) {
-            float o = 99f;
+            float o = Garage.drive(x, z);
             for (int k = 0; k < 3; k++) {
                 Lot a = k == 0 ? hall : k == 1 ? concert : workshop;
                 float dx = x - a.x, dz = z - a.z;
@@ -1047,6 +1050,8 @@ final class Quarter {
         l.addAll(lanterns);
         // the lanterns by the vets' door, as one
         l.add(new float[]{vetsX + M4.sin(vetsYaw) * 0.7f, vetsY + 2.5f, vetsZ - M4.cos(vetsYaw) * 0.7f});
+        l.add(Garage.lantern());
+        l.add(new float[]{Home.lot.wx(Home.DOOR + 1.72f, -1.5f), Home.lot.floor + 2.5f, Home.lot.wz(Home.DOOR + 1.72f, -1.5f)});
         lights = new float[l.size() * 3];
         for (int i = 0; i < l.size(); i++) System.arraycopy(l.get(i), 0, lights, i * 3, 3);
     }

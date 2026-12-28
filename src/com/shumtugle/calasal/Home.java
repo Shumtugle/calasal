@@ -14,9 +14,11 @@ final class Home {
     static final float DOOR = 7.65f, DOOR_HALF = 1.05f, DOOR_HIGH = 3.0f;
     /** Every opening: in which wall, from where to where along it, from how high to how high. */
     static final float[][] OPEN = {
-            {FRONT, DOOR - DOOR_HALF, DOOR + DOOR_HALF, 0f, DOOR_HIGH}, {FRONT, 0.95f, 5.75f, 0.62f, 5.35f}, {FRONT, 9.85f, 11.25f, 0.85f, 3.1f}, {FRONT, 6.95f, 8.35f, 4.15f, 5.95f}, {FRONT, 9.85f, 11.25f, 4.15f, 5.95f},
+            {FRONT, DOOR - DOOR_HALF, DOOR + DOOR_HALF, 0f, DOOR_HIGH}, {FRONT, 0.95f, 5.75f, 0.62f, 5.35f}, {FRONT, 10.05f, 11.45f, 0.85f, 3.1f}, {FRONT, 6.95f, 8.35f, 4.15f, 5.95f}, {FRONT, 10.05f, 11.45f, 4.15f, 5.95f},
             {EAST, 1.7f, 3.2f, 0.95f, 5.35f}, {EAST, 5.2f, 6.7f, 0.95f, 5.35f}, {BACK, 8.7f, 10.1f, 1.0f, 3.2f}, {BACK, 8.7f, 10.1f, 4.15f, 5.95f}};
-    private static final int VIEW = 1;
+    private static final int VIEW = 1, BY_DOOR = 2;
+    /** Where the plate with the name is, on the front. */
+    static final float PLATE_X = 9.40f, PLATE_Y = 1.86f;
     /** The sofa: its middle, how high one sits; it looks to the hearth. The window over the town and the sea, the shelf, the table, the hearth: where one stands before each. */
     static final float SOFA_X = 5.0f, SOFA_Z = 4.75f, SEAT = 0.60f, HEARTH_X = 5.0f;
     static final float[] AT_WINDOW = {3.35f, 1.9f}, AT_SHELF = {10.6f, 5.6f}, AT_TABLE = {9.6f, 3.3f}, AT_HEARTH = {5.0f, 7.3f};
@@ -281,7 +283,8 @@ final class Home {
             out(wall, b, b + e, y0, y1 + e, 0.07f);
             out(wall, a, b, y1, y1 + e, 0.07f);
             if (i > 0) out(wall, a - e - 0.05f, b + e + 0.05f, y0 - 0.14f, y0, 0.16f);
-            if (i > 0 && i != VIEW) for (int s = 0; s < 2; s++) {
+            // by the door, where the plate is, no shutter
+            if (i > 0 && i != VIEW) for (int s = i == BY_DOOR ? 1 : 0; s < 2; s++) {
                 float u0 = s == 0 ? a - e - 0.68f : b + e + 0.03f, u1 = u0 + 0.65f;
                 m.of(Mesh.WOOD, Town.TURQUOISE, 0.6f, Mesh.DULL);
                 out(wall, u0, u1, y0, y1, 0.045f);
@@ -392,7 +395,7 @@ final class Home {
             h.piece(wall, o[1], o[2], o[3], o[4], 0.10f, false, 99f);
             if (i == 0 || i == VIEW) continue;
             walls.of(Mesh.WOOD, Town.TURQUOISE, 0.6f, Mesh.DULL);
-            for (int s = 0; s < 2; s++) h.out(wall, s == 0 ? o[1] - 0.82f : o[2] + 0.17f, s == 0 ? o[1] - 0.17f : o[2] + 0.82f, o[3], o[4], 0.045f);
+            for (int s = i == BY_DOOR ? 1 : 0; s < 2; s++) h.out(wall, s == 0 ? o[1] - 0.82f : o[2] + 0.17f, s == 0 ? o[1] - 0.17f : o[2] + 0.82f, o[3], o[4], 0.045f);
         }
         walls.of(Mesh.PLASTER, CORAL, 0.8f, Mesh.CLOTH);
         walls.quad(DOOR + 1.6f, W + 3.42f, F - 1.45f, DOOR - 1.6f, W + 3.42f, F - 1.45f, DOOR - 1.6f, W + 3.95f, F, DOOR + 1.6f, W + 3.95f, F);

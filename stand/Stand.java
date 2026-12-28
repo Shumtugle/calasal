@@ -322,6 +322,10 @@ public final class Stand {
                 d.time = 0.4f;
                 r.frame(dt);
                 save(w, h, new File(out, c[7] + ".png"), "png");
+            } else if (c[0].equals("sign")) {
+                // sign: the sign that floats over the nearest thing is touched
+                System.out.println("sign " + world.offer.what);
+                world.offer.take();
             } else if (c[0].equals("take")) {
                 // the puppy found: the machine put by it, on until it is aboard
                 world.onFoot(false);

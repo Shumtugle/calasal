@@ -83,7 +83,7 @@ final class Prologue {
     }
 
     /** Whether the one who plays has the brum in hand now. */
-    boolean free() { return !reading && !w.hunt.held() && !w.folder.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
+    boolean free() { return !reading && !w.book.open && !w.hunt.held() && !w.folder.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
 
     /** The name has been seen already, while things got ready: on to the film. */
     void titled() { if (step == TITLE) to(CHASE); }
@@ -133,7 +133,7 @@ final class Prologue {
         shut = 0;
         dark = 1f;
         if (what == HOUR) { w.mood(World.AFTER[w.mood]); w.house.still = 0f; }
-        else if (what == HOMEWARD) { if (w.cars != null) w.cars.fare.clear(); w.house.put(false); }
+        else if (what == HOMEWARD) { if (w.cars != null) w.cars.fare.clear(); w.book.shut(); w.house.put(false); }
         else {
             w.house.slept = true;
             if (w.mood != World.MORNING) w.mood(World.MORNING);
@@ -143,6 +143,7 @@ final class Prologue {
 
     /** A touch when it is not the brum's to hear: on with it. */
     void touch() {
+        if (w.book.open) { w.book.touch(1); return; }
         if (reading) {
             reading = false;
             return;
@@ -170,6 +171,7 @@ final class Prologue {
 
     /** The button beside the others: past what is left of it; or, when it is over, all of it again. */
     void button() {
+        w.book.shut();
         if (w.hunt.on()) { w.hunt.skip(); return; }
         if (w.folder.on()) { w.folder.skip(); return; }
         if (step == OVER) { begin(); return; }

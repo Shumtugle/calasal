@@ -12,7 +12,7 @@ import java.util.ArrayList;
 final class Pen implements Letters {
     @Override
     public Page write(String s, float size, int wide, int hand, boolean middle) {
-        Font f = new Font(hand == BOOK ? Font.SERIF : Font.SANS_SERIF, hand == BOLD || hand == HAND ? Font.BOLD : Font.PLAIN, 1).deriveFont(size);
+        Font f = new Font(hand == BOOK || hand == PRINT || hand == PEN ? Font.SERIF : Font.SANS_SERIF, hand == BOLD || hand == HAND ? Font.BOLD : hand == PEN ? Font.ITALIC : Font.PLAIN, 1).deriveFont(size);
         if (hand == BOOK) {
             java.util.HashMap<java.awt.font.TextAttribute, Object> m = new java.util.HashMap<java.awt.font.TextAttribute, Object>();
             m.put(java.awt.font.TextAttribute.TRACKING, 0.22f);

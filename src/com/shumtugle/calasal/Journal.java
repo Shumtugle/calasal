@@ -11,7 +11,7 @@ final class Journal {
     private static final String[] STEPS = {"title", "film", "call", "to the puppy", "back with it", "ashore", "to the vets", "meeting", "given", "free", "pickup calls", "ride home", "at the house", "first morning", "out of the window"};
     private static final String[] STATES = {"on foot", "in the air", "swims", "climbs", "in a lift", "sits"};
     private static final String[] RUNS = {"away", "runs", "struck", "sits", "rises", "walks off", "falls", "lies", "stands in its place"};
-    private static final String[] SIGNS = {"puppy", "machine", "shore", "ladder", "pickup", "lift", "sofa", "hours", "house", "window", "board", "mallet", "again"};
+    private static final String[] SIGNS = {"puppy", "machine", "shore", "ladder", "pickup", "lift", "sofa", "hours", "house", "window", "board", "mallet", "again", "lit board", "dead board", "bench", "sheet", "crest", "book"};
     private static final int KEPT = 60;
     private final World w;
     /** How fast it is drawn, how large, how hot the phone is; told from outside. */

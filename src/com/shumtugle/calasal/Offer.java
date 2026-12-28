@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
@@ -66,6 +66,7 @@ final class Offer {
                     float[] r = second ? Home.RELIC2 : Home.RELIC;
                     nearer(AGAIN, House.x(r[0], r[2]), Home.lot.floor + r[1] + 0.85f, House.z(r[0], r[2]), 0.5f);
                 }
+                else if (!w.busy() && (u - Home.AT_TABLE[0]) * (u - Home.AT_TABLE[0]) + (v - Home.AT_TABLE[1]) * (v - Home.AT_TABLE[1]) < 1.9f * 1.9f) nearer(BOOK, House.x(10.4f, 2.17f), Home.lot.floor + 1.85f, House.z(10.4f, 2.17f), 0.5f);
                 else nearer(SOFA, House.x(Home.SOFA_X, Home.SOFA_Z), Home.lot.floor + 2.15f, House.z(Home.SOFA_X, Home.SOFA_Z), 1f);
             } else {
                 float dx = w.x - House.x(Home.DOOR, 0f), dz = w.z - House.z(Home.DOOR, 0f), d = dx * dx + dz * dz;
@@ -89,6 +90,7 @@ final class Offer {
         else if (what == MALLET) w.hunt.toss();
         else if (what == AGAIN) { if (second) w.folder.begin(); else w.hunt.begin(); }
         else if (what == SOFA) w.house.toSofa();
+        else if (what == BOOK) w.book.go();
         else if (what == HOUSE) w.feet.lead(w.house.way(Home.DOOR, 2.6f));
         else if (what == WINDOW) w.tale.out();
         else if (what == HOUR) w.tale.later();

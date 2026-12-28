@@ -712,6 +712,7 @@ final class Render {
             }
             case 11: {
                 for (int k = 0; k < 2; k++) vOwn[k] = put(place.own[k], null);
+                for (int k = 0; k < 2; k++) vPlate[k] = put(place.plate[k], null);
                 vArm = put(place.arm, null);
                 vPost = put(place.post, null);
                 if (place.driver != null) {
@@ -1388,7 +1389,7 @@ final class Render {
     }
 
     private int brow, vPanes;
-    private final int[] vOwn = new int[2];
+    private final int[] vOwn = new int[2], vPlate = new int[2];
 
     /** The two leaves of Freedie's own door, folded in as far as they are open. */
     private void own(Program p) {
@@ -1400,6 +1401,11 @@ final class Render {
             p.matrix("uPut", leafPut);
             draw(vOwn[k], place.own[k].count);
         }
+        // the plate, as it is in the language of now
+        int k = Lang.say("plate").length() > 0 ? 1 : 0;
+        M4.place(leafPut, a.wx(Home.PLATE_X, -0.012f), a.floor + Home.PLATE_Y, a.wz(Home.PLATE_X, -0.012f), a.yaw, 0f, 0f);
+        p.matrix("uPut", leafPut);
+        draw(vPlate[k], place.plate[k].count);
         p.matrix("uPut", ONE);
     }
 
@@ -2072,7 +2078,7 @@ final class Render {
             pHud.use().set("uWhat", 14).set("uValue", w.folder.has[k]).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
-        if (w.tale.step != Prologue.TITLE) likes(u);
+        if (w.tale.step != Prologue.TITLE && !w.book.open) likes(u);
         coached(u);
         if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
         words(u);
@@ -2267,7 +2273,7 @@ final class Render {
     /** The hearts of those who watch, up the right side; at their foot, how many there have been. */
     private void likes(float u) {
         Hearts h = w.hearts;
-        float foot = sh * (aspect < 1f ? 0.735f : 0.80f), tall = sh * (aspect < 1f ? 0.42f : 0.52f), x = sw - u * 1.35f, half = u * 0.64f;
+        float foot = Math.min(sh * (aspect < 1f ? 0.735f : 0.80f), cardTop - u * 1.5f), tall = sh * (aspect < 1f ? 0.42f : 0.52f), x = sw - u * 1.35f, half = u * 0.64f;
         if (h.count > 0) {
             pHeart.use().fours("uHearts", h.out).set("uColumn", x / sw * 2f - 1f, 1f - foot / sh * 2f, u * 0.75f / sw * 2f, tall / sh * 2f).set("uUnit", half / sw * 2f, half / sh * 2f);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, h.count);
@@ -2416,6 +2422,8 @@ final class Render {
         lay(0, Math.round(sw * 0.5f - p[1] * 0.5f) + p[1] * 0.5f, Math.round(y) + p[2] * 0.5f, p[1], p[2]);
     }
 
+    // how high the card reaches that is shown; the hearts keep over it
+    private float cardTop = 1e9f;
     private boolean asked;
     private float askX, askY;
 
@@ -2442,6 +2450,8 @@ final class Render {
         String card = q.card();
         int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
         asked = false;
+        cardTop = 1e9f;
+        if (w.book.open) { book(u); hint = null; hinted = 0f; return; }
         if ("brief".equals(card) || "gust".equals(card)) {
             // two lines under a living picture, with nothing round them
             int[] b = page(card, u * 0.80f, Math.round(sw * 0.88f), Letters.PLAIN, true);
@@ -2459,6 +2469,9 @@ final class Render {
             float top = aspect < 1f ? sh * 0.90f - high : Math.max(u * 3f, (sh - high) * 0.5f);
             pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.80f * in).set("uRound", u * 0.45f);
             lay(1, sw * 0.5f, top + high * 0.5f, wide + pad * 2f, high);
+            if (aspect < 1f) cardTop = top;
+            // what is told of the old drawings has their seal on it
+            if (card.equals("sheets") || card.equals("leaf")) { pText.set("uInkCol", 0.86f, 0.42f, 0.28f, 0.72f * in); lay(5, sw * 0.5f + wide * 0.5f - u * 0.6f, top + high - pad - u * 0.55f, u * 2.2f, u * 2.2f); }
             float y = top + pad;
             set(h, y, 99f, 0.98f, 0.86f, 0.60f, in);
             if (w.hunt.more() || w.folder.more()) {
@@ -2499,6 +2512,74 @@ final class Render {
         lineHigh = p[2] + u * 0.9f;
         lay(1, sw * 0.5f, y, Math.min(sw * 0.94f, wide + u * 1.4f), p[2] + u * 0.9f);
         set(p, y - p[2] * 0.5f, 99f, 0.96f, 0.94f, 0.90f, hinted);
+    }
+
+    private float leafX, leafY, leafW, leafH;
+
+    /** What a touch there does to the open book: 1 on, -1 back, 0 shuts it. */
+    int leaf(float x, float y) {
+        if (Math.abs(x - leafX) > leafW * 0.5f || Math.abs(y - leafY) > leafH * 0.5f) return 0;
+        if (x > leafX + leafW * 0.5f - unit() * 2.2f && y < leafY - leafH * 0.5f + unit() * 2.2f) return 0;
+        return x < leafX - leafW * 0.16f ? -1 : 1;
+    }
+
+    /** The open book, a leaf of it over the picture; one that turns goes over about its left edge. */
+    private void book(float u) {
+        Book b = w.book;
+        float in = b.seen();
+        if (in <= 0f) return;
+        boolean tall = aspect < 1f;
+        leafH = tall ? Math.min(sh * 0.66f, u * 26f) : sh * 0.90f;
+        leafW = tall ? Math.min(sw * 0.88f, leafH * 0.72f) : Math.min(sw * 0.7f, leafH * 1.05f);
+        leafX = sw * 0.5f;
+        leafY = sh * (tall ? 0.50f : 0.52f);
+        boolean on = b.page > b.last;
+        float k = ease(b.turned), c = M4.cos((on ? k : 1f - k) * 1.5708f);
+        if (b.turned >= 1f) leaf(b, b.page, 1f, in, u);
+        else {
+            leaf(b, on ? b.page : b.last, 1f, in, u);
+            if (c > 0.02f) leaf(b, on ? b.last : b.page, c, in, u);
+        }
+    }
+
+    private void leaf(Book b, int k, float c, float in, float u) {
+        float left = leafX - leafW * 0.5f, top = leafY - leafH * 0.5f, pad = u * 1.45f, edge = u * 0.9f;
+        int wide = Math.round(leafW - pad * 2f);
+        boolean hand = b.hand(k), tall = aspect < 1f;
+        pText.set("uInkCol", 1f, 1f, 1f, in).set("uRound", edge).set("uWritten", c);
+        lay(4, left + leafW * c * 0.5f, leafY, leafW * c + edge * 2f, leafH + edge * 2f);
+        String name = b.text(k);
+        float y = top + pad * 1.15f, r = hand ? 0.10f : 0.17f, g = hand ? 0.16f : 0.13f, d = hand ? 0.34f : 0.10f;
+        if (name != null) {
+            int[] h = page(name + ".head", u * (tall ? 1.12f : 0.95f), wide, hand ? Letters.PEN : Letters.PRINT, !hand), p = page(name, u * (tall ? 0.80f : 0.62f), wide, hand ? Letters.PEN : Letters.PRINT, false);
+            float done = b.written(k);
+            ink(h, left + (pad + h[1] * 0.5f) * c, y + h[2] * 0.5f, c, 99f, r, g, d, in);
+            y += h[2] + u * 0.35f;
+            if (!hand) { pText.set("uInkCol", 0.66f, 0.30f, 0.20f, 0.8f * in).set("uRound", 0f); lay(2, left + leafW * 0.5f * c, y, wide * 0.55f * c, 2.5f); }
+            y += u * 0.55f;
+            ink(p, left + (pad + p[1] * 0.5f) * c, y + p[2] * 0.5f, c, done * (p[3] + 0.05f), r, g, d, in);
+            y += p[2];
+            if (k == 0) {
+                float s = Math.min(u * 6.4f, top + leafH - pad * 1.5f - y - u * 0.3f), at = tall ? (y + top + leafH - pad) * 0.5f : y + s * 0.55f;
+                if (s > u * 1.6f) { pText.set("uInkCol", 0.62f, 0.24f, 0.16f, 0.80f * in); lay(5, left + leafW * 0.5f * c, at, s * c, s); }
+            }
+        }
+        // its number; which way it goes on; the way out
+        float foot = top + leafH - pad * 0.62f, s = u * 0.62f;
+        int box = Math.round(u * 1.4f);
+        if (name != null) sign(Integer.toString(k + 1), left + leafW * 0.5f * c, foot, c, s, box, 0.62f * in);
+        if (k > 0) sign("\u2039", left + pad * 0.75f * c, foot - u * 0.08f, c, s * 1.9f, box, 0.70f * in);
+        if (k + 1 < b.pages()) sign("\u203A", left + (leafW - pad * 0.75f) * c, foot - u * 0.08f, c, s * 1.9f, box, 0.70f * in);
+        sign("\u00D7", left + (leafW - pad * 0.72f) * c, top + pad * 0.62f, c, s * 1.7f, box, 0.60f * in);
+    }
+
+    private void sign(String s, float x, float y, float c, float size, int box, float a) { ink(sheet("#p" + s, s, size, box, Letters.PRINT, true), x, y, c, 99f, 0.17f, 0.13f, 0.10f, a); }
+
+    private void ink(int[] p, float x, float y, float c, float written, float r, float g, float b, float a) {
+        bind(0, GL_TEXTURE_2D, p[0]);
+        pText.set("uInk", 0).set("uInkCol", r, g, b, a).set("uRows", (float) p[3]).set("uWritten", written);
+        if (c >= 1f) { x = Math.round(x - p[1] * 0.5f) + p[1] * 0.5f; y = Math.round(y - p[2] * 0.5f) + p[2] * 0.5f; }
+        lay(0, x, y, p[1] * c, p[2]);
     }
 
     private void count(int n, float x, float y, float half) {

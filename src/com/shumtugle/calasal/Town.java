@@ -67,6 +67,7 @@ final class Town {
         Quarter q = new Quarter(t);
         q.build(all);
         Civic.build(t);
+        Garage.build(t, t.m, t.near);
         Hall.choose(all, q);
         t.laying = true;
         for (int i = 0; i < all.size(); i++) t.raise(all.get(i));

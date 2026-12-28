@@ -21,6 +21,7 @@ final class PhoneLetters implements Letters {
         p.setColor(0xFFFFFFFF);
         p.setTypeface(hand == BOOK ? Typeface.create(Typeface.SERIF, Typeface.NORMAL) : hand == BOLD ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.create("sans-serif", Typeface.NORMAL));
         if (hand == BOOK) p.setLetterSpacing(0.22f);
+        if (hand == PRINT || hand == PEN) p.setTypeface(Typeface.create(Typeface.SERIF, hand == PEN ? Typeface.ITALIC : Typeface.NORMAL));
         if (hand == HAND) {
             // a hand with chalk: the phone's easy type where it has one for these letters
             p.setTypeface(Typeface.create(plain(s) ? "casual" : "sans-serif-light", Typeface.NORMAL));

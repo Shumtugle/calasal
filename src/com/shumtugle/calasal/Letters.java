@@ -2,7 +2,7 @@ package com.shumtugle.calasal;
 
 /** Whoever can write: words into a picture of how much ink there is in each dot. */
 interface Letters {
-    int PLAIN = 0, BOLD = 1, BOOK = 2, HAND = 3;
+    int PLAIN = 0, BOLD = 1, BOOK = 2, HAND = 3, PRINT = 4, PEN = 5;
 
     final class Page {
         final int w, h, rows;

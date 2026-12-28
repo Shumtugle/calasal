@@ -123,13 +123,12 @@ final class House {
         }
     }
 
-    /** What stands before one there, told in a line: a shelf, a hearth, a table; null, nothing. */
+    /** What stands before one there, told in a line: a shelf, a hearth; null, nothing. */
     String tells() {
         if (sits || !in() || w.speed > 0.4f) return null;
         float u = u(), v = v();
         if (by(u, v, Home.AT_SHELF, 1.7f)) return w.folder.done && v > (Home.RELIC[2] + Home.RELIC2[2]) * 0.5f ? "hint.boards" : w.hunt.done ? "hint.relic" : "hint.shelf";
         if (by(u, v, Home.AT_HEARTH, 1.3f)) return "hint.hearth";
-        if (by(u, v, Home.AT_TABLE, 1.7f)) return "hint.table";
         return null;
     }
 
