@@ -47,6 +47,8 @@ public final class Stand {
         r.fps = 60;
         r.swift = 60f;
         r.patient = System.getProperty("patient", "yes").equals("yes");
+        // the same way through as on the phone: a second thread with a context of its own
+        if (System.getProperty("aside", "yes").equals("yes")) r.aside = new Beside(new Runnable() { public void run() { } });
         world.screen(w, h);
         while (!r.ready()) r.prepare();
         check("ready");
@@ -212,12 +214,19 @@ public final class Stand {
                 r.screen(w, h);
                 long from = System.nanoTime(), ready = 0;
                 int n = 0;
-                float was = 0f;
+                float was = 0f, worst = 0f;
+                int late = 0;
+                long last = from;
                 while (!r.dawned()) {
                     if (!r.ready()) r.waiting(r.prepare()); else { if (ready == 0) { ready = System.nanoTime(); was = r.turn; } r.waiting(1f); }
                     n++;
                     android.opengl.GLES30.glFinish();
+                    long now = System.nanoTime();
+                    worst = Math.max(worst, (now - last) / 1e6f);
+                    if (now - last > 50000000L) late++;
+                    last = now;
                 }
+                System.out.printf("boot: the longest between two pictures %.0f ms, over 50 ms %d times%n", worst, late);
                 System.out.printf("boot: %d pictures, ready after %.1f s at %.2f, over after %.1f s at %.2f%n", n, (ready - from) / 1e9, was, (System.nanoTime() - from) / 1e9, r.turn);
                 check("boot");
             } else if (c[0].equals("load")) {

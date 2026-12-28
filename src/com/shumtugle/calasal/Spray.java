@@ -56,6 +56,15 @@ final class Spray {
         }
     }
 
+    /** A drop off a wet coat, straight down. */
+    void drip(float x, float y, float z) { add(x + 0.10f * r(), y, z + 0.10f * r(), w.vx * 0.8f + 0.15f * r(), -0.2f, w.vz * 0.8f + 0.15f * r(), 0.45f, 0.012f + 0.014f * rnd.nextFloat(), 1); }
+
+    /** One flung off all round. */
+    void fling(float x, float y, float z) {
+        float a = 6.283f * rnd.nextFloat(), out = 1.2f + 2.2f * rnd.nextFloat();
+        add(x + 0.12f * M4.cos(a), y + 0.10f * r(), z + 0.12f * M4.sin(a), w.vx + out * M4.cos(a), 0.6f + 1.6f * rnd.nextFloat(), w.vz + out * M4.sin(a), 0.45f, 0.010f + 0.016f * rnd.nextFloat(), 1);
+    }
+
     /** A little sand thrown up. */
     void kick(float x, float y, float z, float ax, float az, float s) {
         add(x + 0.08f * r(), y, z + 0.08f * r(), ax + 0.3f * r(), 0.5f + 0.8f * rnd.nextFloat(), az + 0.3f * r(), 0.35f + 0.25f * rnd.nextFloat(), s * (0.6f + rnd.nextFloat()), 2);

@@ -12,7 +12,6 @@ final class Coach {
     static final int BUTTON = 1, SIGN = 2, OFFER = 5;
 
     private static final int RUN = 0, JUMP = 1, HOP = 2, WHERE = 3, MOUNT = 4, GAS = 5, NEAR = 6, SHORE = 7, LEAVE = 8, AGROUND = 9, SWIM = 10, VETS = 11, BED = 12, DOOR = 13, SOFA = 14, MANY = 15;
-    private static final String[] LINES = {"run", "jump", "hop", "where", "mount", "gas", "near", "shore", "leave", "aground", "swim", "vets", "bed", "door", "sofa"};
     private static final int[] HANDS = {SIDES, UP, UP, LOOK, TAP, HOLD, NONE, LOOK, TAP, TAP, NONE, LOOK, TAP, TAP, TAP};
     private static final int[] LIGHTS = {0, 0, SIGN, SIGN, BUTTON, 0, 0, SIGN, BUTTON, BUTTON, 0, SIGN, OFFER, OFFER, OFFER};
     /** How long a line stays, if what it says is not done before. */
@@ -37,8 +36,8 @@ final class Coach {
         leapt = false;
     }
 
-    /** The line for it, by its name; null, nothing is to be told, or it has been. */
-    String line() { return now < 0 || !fresh || t > (now == RUN ? 60f : now == HOP ? 14f : SAID) ? null : "coach." + LINES[now]; }
+    /** The line for it, by its name: only what a thumb does on the glass is put in words. All else is said by a sign's colour. */
+    String line() { return now != RUN && now != JUMP || !fresh || t > (now == RUN ? 60f : SAID) ? null : now == RUN ? "coach.run" : "coach.jump"; }
 
     // whether the line up now is there for the first time
     private boolean fresh;

@@ -38,7 +38,7 @@ final class Render {
     // programs
     private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart, pBeacon;
     // what stands: arrays and counts
-    private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
+    private int vFall, vBody, vBar, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land, stream;
     private Houses houses;
     private Kind bush, bushFar, tuft, tree, treeFar, treeLast, cypress, cypressFar, cypressLast;
@@ -89,12 +89,15 @@ final class Render {
 
     /** The surface is new: everything on the graphics side is to be made again. */
     void created() {
+        halt();
         began = 0;
-        stage = 0;
+        stage = loaded = vNone = 0;
+        waited = 0f;
         vWait = 0;
         turn = -1.7f;
         white = 0f;
         lamped = 0;
+        owed = 0f;
         measured = faced = hurried = false;
         pBeacon = null;
         mood = -1;
@@ -113,36 +116,89 @@ final class Render {
 
     boolean ready() { return stage > 101; }
 
-    /** Does the next piece of getting ready; how far along, 0 to 1. */
+    /** Someone who does a piece of work on the graphics side beside this one, in a thread of its own; false, it cannot be. */
+    interface Aside {
+        boolean start(Runnable work);
+
+        /** Not to begin anything more; back once it has stopped. */
+        void stop();
+    }
+
+    Aside aside;
+    // how far the work aside has come; it is done; it went wrong
+    private volatile int madeAside;
+    private volatile boolean doneAside, wrongAside, stopAside;
+    private boolean started;
+    private static final int PROGRAMS = 28;
+
+    /** All programs but the lighthouse's, and the stuffs they paint: what holds a thread up longest. */
+    private final Runnable making = new Runnable() {
+        public void run() {
+            try {
+                for (int s = 1; s < PROGRAMS && !stopAside; s++) { program(s); madeAside = s; }
+                if (stopAside) return;
+                chance();
+                stuff();
+                glFinish();
+                doneAside = true;
+            } catch (Throwable e) {
+                wrongAside = true;
+            }
+        }
+    };
+
+    private void halt() {
+        stopAside = true;
+        if (aside != null) aside.stop();
+        stopAside = doneAside = wrongAside = started = false;
+        madeAside = 0;
+    }
+
+    /** Does the next piece of getting ready, a short one, so that the lamp goes on evenly; how far along, 0 to 1. */
     float prepare() {
         if (began == 0) began = System.nanoTime();
         int s = stage;
         if (s < 100) {
-            if (program(s)) { stage++; return 0.02f * s; }
-            stage = 100;
+            if (s == 1 && aside != null && !started && !wrongAside) started = aside.start(making);
+            if (started && !wrongAside) {
+                if (!doneAside) return 0.02f + 0.018f * madeAside;
+                bind(9, GL_TEXTURE_3D, tChance);
+                stage = 100;
+            } else if (program(s)) { stage++; return 0.02f * s; }
+            else {
+                chance();
+                stuff();
+                stage = 100;
+            }
             programs = since();
             vNone = array();
-            return 0.4f;
+            return 0.55f;
         }
         if (s == 100) {
-            if (!place.done) return 0.4f + 0.45f * place.part;
-            waited = since();
-            chance();
-            stuff();
-            upload();
-            targets();
-            stage = 101;
-            // where the eye is going to be
-            w.update(1f / 60f);
-            return 0.9f;
+            if (!place.done) return 0.55f + 0.25f * place.part;
+            if (waited == 0f) waited = since();
+            // as much as goes into a part of one picture's time
+            long from = System.nanoTime();
+            do {
+                if (!upload(loaded++)) {
+                    targets();
+                    stage = 101;
+                    // where the eye is going to be
+                    w.update(1f / 60f);
+                    return 0.9f;
+                }
+            } while (System.nanoTime() - from < 4000000L);
+            return 0.8f + 0.001f * Math.min(90, loaded);
         }
         // the houses close by, before anything is seen
         for (int i = 0; i < 4; i++) {
             if (houses.tend(w.eyeX, w.eyeZ, 110f)) { stage = 102; opened = since(); break; }
-            houses.masons.await();
+            if (aside == null) houses.masons.await();
         }
         return 0.98f;
     }
+
+    private int loaded, tChance;
 
     // the time the getting ready began; how long after it the programs were done, the place was built, all was open; seconds
     private long began;
@@ -245,7 +301,7 @@ final class Render {
         int n = 64;
         ByteBuffer b = ByteBuffer.allocateDirect(n * n * n);
         b.put(Waves.CHANCE).flip();
-        int t = one(0);
+        int t = tChance = one(0);
         bind(9, GL_TEXTURE_3D, t);
         glTexStorage3D(GL_TEXTURE_3D, 1, GL_R8, n, n, n);
         glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, n, n, n, GL_RED, GL_UNSIGNED_BYTE, b);
@@ -587,130 +643,206 @@ final class Render {
 
     private static FloatBuffer floats(int n) { return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); }
 
-    private void upload() {
-        town = new Part(place.town);
-        townNear = new Part(place.townNear);
-        townFar = new Part(place.townFar);
-        stream = new Part(place.stream);
-        houses = new Houses();
-        rocks = new Part(place.rocks);
-        rocksFar = new Part(place.rocksFar);
-        land = new Part(place.land);
-        vFall = put(place.fall, null);
-        vBody = put(place.body, null);
-        vBar = put(place.bar, null);
-        vHands = put(place.hands, null);
-        vBall = put(place.ball, null);
-        vRoom = put(place.room, null);
-        for (int i = 0; i < vCar.length; i++) {
-            vCar[i] = put(place.car[i], null);
-            vCarFar[i] = put(place.carFar[i], null);
-        }
-        for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
-        for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
-        vPanes = put(place.panes, null);
-        for (int k = 0; k < 2; k++) vBoard[k] = put(place.board[k], null);
-        if (place.runners != null) {
-            brow = place.moves.bone("Head");
-            vRunner = new int[place.runners.length][];
-            for (int k = 0; k < vRunner.length; k++) {
-                vRunner[k] = new int[place.runners[k].on.length];
-                for (int i = 0; i < vRunner[k].length; i++) if (place.runners[k].on[i] != null) vRunner[k][i] = put(place.runners[k].on[i], null);
+    /** The next slice of what was built, to the graphics side; false, that was all of it. */
+    private boolean upload(int slice) {
+        switch (slice) {
+            case 0: {
+                town = new Part(place.town);
+                return true;
             }
-        }
-        for (int k = 0; k < 2; k++) vOwn[k] = put(place.own[k], null);
-        vArm = put(place.arm, null);
-        vPost = put(place.post, null);
-        if (place.driver != null) {
-            vDriver = new int[place.driver.on.length];
-            for (int i = 0; i < vDriver.length; i++) if (place.driver.on[i] != null) vDriver[i] = put(place.driver.on[i], null);
-            vDriverFar = put(place.driverFar, null);
-        }
-        vCage = put(place.cage, null);
-        vGate = put(place.gate, null);
-        vCopter[0] = put(place.copter, null);
-        vCopter[1] = put(place.copterFar, null);
-        vCopter[2] = put(place.blades, null);
-        vCopter[3] = put(place.tailBlades, null);
-        vPaper = put(place.paper, null);
-        vFolder = put(place.boards, null);
-        for (int i = 0; i < Pup.PARTS; i++) {
-            vPup[i] = put(place.pup.on[i], null);
-            vPupBare[i] = put(place.pup.bare[i], null);
-        }
-        w.tale.pup = place.pup;
-        w.shore = place;
-        if (place.runners != null) { w.hunt.bring(place.runners, place.streets); w.folder.bring(place.runners); }
-        if (place.brum != null) {
-            vBrum = new int[place.brum.on.length];
-            for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
-            vBrumFar = new int[vBrum.length];
-            for (int i = 0; i < vBrum.length; i++) if (place.brumFar.on[i] != null) vBrumFar[i] = put(place.brumFar.on[i], null);
-            w.brum = place.brum;
-            for (int k = 0; k < 2; k++) {
-                vFolk[k] = new int[place.folk[k].on.length];
-                for (int i = 0; i < vFolk[k].length; i++) if (place.folk[k].on[i] != null) vFolk[k][i] = put(place.folk[k].on[i], null);
-                vCloth[k] = put(place.folk[k].cloth.mesh, null);
-                bCloth[k] = bLast;
+            case 1: {
+                townNear = new Part(place.townNear);
+                return true;
             }
-            for (int k = 0; k < 2; k++) vLeaf[k] = put(place.leaf[k], null);
-            w.folk = place.folk;
-            w.cars = place.cars;
-            w.cars.w = w;
-            w.crowd = place.crowd;
-            w.crowd.w = w;
-            int n = w.crowd.all.size();
-            vTown = new int[n];
-            bTown = new int[n];
-            for (int i = 0; i < n; i++) {
-                vTown[i] = put(w.crowd.all.get(i).f.cloth.mesh, null);
-                bTown[i] = bLast;
-                w.crowd.all.get(i).f.fresh = true;
+            case 2: {
+                townFar = new Part(place.townFar);
+                return true;
             }
-            for (int i = 0; i < vUmbrella.length; i++) {
-                Mesh u = Crowd.umbrella(Crowd.UMBRELLAS[i]);
-                vUmbrella[i] = put(u, null);
-                umbrella = u.count;
+            case 3: {
+                stream = new Part(place.stream);
+                houses = new Houses();
+                return true;
             }
+            case 4: {
+                rocks = new Part(place.rocks);
+                return true;
+            }
+            case 5: {
+                rocksFar = new Part(place.rocksFar);
+                return true;
+            }
+            case 6: {
+                land = new Part(place.land);
+                return true;
+            }
+            case 7: {
+                vFall = put(place.fall, null);
+                vBody = put(place.body, null);
+                vBar = put(place.bar, null);
+                for (int k = 0; k < 2; k++) vHand[k] = put(place.hands[k], null);
+                vUpper = put(place.upper, null);
+                vBall = put(place.ball, null);
+                vRoom = put(place.room, null);
+                return true;
+            }
+            case 8: {
+                for (int i = 0; i < vCar.length; i++) {
+                    vCar[i] = put(place.car[i], null);
+                    vCarFar[i] = put(place.carFar[i], null);
+                }
+                return true;
+            }
+            case 9: {
+                for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
+                for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
+                vPanes = put(place.panes, null);
+                for (int k = 0; k < 2; k++) vBoard[k] = put(place.board[k], null);
+                return true;
+            }
+            case 10: {
+                if (place.runners != null) {
+                    brow = place.moves.bone("Head");
+                    vRunner = new int[place.runners.length][];
+                    for (int k = 0; k < vRunner.length; k++) {
+                        vRunner[k] = new int[place.runners[k].on.length];
+                        for (int i = 0; i < vRunner[k].length; i++) if (place.runners[k].on[i] != null) vRunner[k][i] = put(place.runners[k].on[i], null);
+                    }
+                }
+                return true;
+            }
+            case 11: {
+                for (int k = 0; k < 2; k++) vOwn[k] = put(place.own[k], null);
+                vArm = put(place.arm, null);
+                vPost = put(place.post, null);
+                if (place.driver != null) {
+                    vDriver = new int[place.driver.on.length];
+                    for (int i = 0; i < vDriver.length; i++) if (place.driver.on[i] != null) vDriver[i] = put(place.driver.on[i], null);
+                    vDriverFar = put(place.driverFar, null);
+                }
+                vCage = put(place.cage, null);
+                vGate = put(place.gate, null);
+                return true;
+            }
+            case 12: {
+                vCopter[0] = put(place.copter, null);
+                vCopter[1] = put(place.copterFar, null);
+                vCopter[2] = put(place.blades, null);
+                vCopter[3] = put(place.tailBlades, null);
+                vPaper = put(place.paper, null);
+                vFolder = put(place.boards, null);
+                return true;
+            }
+            case 13: {
+                for (int i = 0; i < Pup.PARTS; i++) {
+                    vPup[i] = put(place.pup.on[i], null);
+                    vPupBare[i] = put(place.pup.bare[i], null);
+                }
+                return true;
+            }
+            case 14: {
+                w.tale.pup = place.pup;
+                w.shore = place;
+                if (place.runners != null) {
+                        // once: on a new surface all goes on where it was
+                        if (w.hunt.all == null) w.hunt.bring(place.runners, place.streets);
+                        if (w.folder.racers == null) w.folder.bring(place.runners);
+                    }
+                return true;
+            }
+            case 15: {
+                if (place.brum != null) {
+                    vBrum = new int[place.brum.on.length];
+                    for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
+                    vBrumFar = new int[vBrum.length];
+                    for (int i = 0; i < vBrum.length; i++) if (place.brumFar.on[i] != null) vBrumFar[i] = put(place.brumFar.on[i], null);
+                    w.brum = place.brum;
+                    for (int k = 0; k < 2; k++) {
+                        vFolk[k] = new int[place.folk[k].on.length];
+                        for (int i = 0; i < vFolk[k].length; i++) if (place.folk[k].on[i] != null) vFolk[k][i] = put(place.folk[k].on[i], null);
+                        vCloth[k] = put(place.folk[k].cloth.mesh, null);
+                        bCloth[k] = bLast;
+                    }
+                    for (int k = 0; k < 2; k++) vLeaf[k] = put(place.leaf[k], null);
+                    w.folk = place.folk;
+                    w.cars = place.cars;
+                    w.cars.w = w;
+                    w.crowd = place.crowd;
+                    w.crowd.w = w;
+                    int n = w.crowd.all.size();
+                    vTown = new int[n];
+                    bTown = new int[n];
+                    for (int i = 0; i < n; i++) {
+                        vTown[i] = put(w.crowd.all.get(i).f.cloth.mesh, null);
+                        bTown[i] = bLast;
+                        w.crowd.all.get(i).f.fresh = true;
+                    }
+                    for (int i = 0; i < vUmbrella.length; i++) {
+                        Mesh u = Crowd.umbrella(Crowd.UMBRELLAS[i]);
+                        vUmbrella[i] = put(u, null);
+                        umbrella = u.count;
+                    }
+                }
+                return true;
+            }
+            case 16: {
+                bush = new Kind(place.bush, place.bushes);
+                bushFar = new Kind(place.bushFar, place.bushes);
+                tuft = new Kind(place.tuft, place.tufts);
+                return true;
+            }
+            case 17: {
+                tree = new Kind(place.tree, place.trees);
+                treeFar = new Kind(place.treeFar, place.trees);
+                treeLast = new Kind(place.treeLast, place.trees);
+                return true;
+            }
+            case 18: {
+                cypress = new Kind(place.cypress, place.cypresses);
+                cypressFar = new Kind(place.cypressFar, place.cypresses);
+                cypressLast = new Kind(place.cypressLast, place.cypresses);
+                return true;
+            }
+            case 19: {
+                for (int k = 0; k < 3; k++) {
+                    palm[k] = new Kind(place.palm[k], place.palms[k]);
+                    palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
+                }
+                return true;
+            }
+            case 20: {
+                fMany = floats(Math.max(place.bushes.length, place.tufts.length));
+                vBuoy = put(place.buoy, null);
+                glBindVertexArray(vBuoy);
+                bBuoy = many(w.buoys, 5);
+                fBuoy = floats(w.buoys.length);
+                vSpray = array();
+                glBindVertexArray(vSpray);
+                bSpray = many(w.spray.out, 0);
+                fSpray = floats(w.spray.out.length);
+                return true;
+            }
+            case 21: {
+                vWater = array();
+                glBindVertexArray(vWater);
+                glBindBuffer(GL_ARRAY_BUFFER, one(3));
+                glBufferData(GL_ARRAY_BUFFER, place.water.limit() * 4, place.water, GL_STATIC_DRAW);
+                ByteBuffer o = place.waterOrder();
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, one(3));
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER, o.limit(), o, GL_STATIC_DRAW);
+                glVertexAttribPointer(0, 3, GL_FLOAT, false, 12, 0);
+                glEnableVertexAttribArray(0);
+                glBindVertexArray(0);
+                tGround = texture(GL_TEXTURE_2D, GL_RG16F, Place.GW, Place.GH, 0, 1, true, false);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.GW, Place.GH, GL_RG, GL_FLOAT, place.ground);
+                tLamps = texture(GL_TEXTURE_2D, GL_RGBA32F, Place.LW * 2, Place.LH, 0, 1, false, false);
+                FloatBuffer l = floats(place.lamps.length);
+                l.put(place.lamps).flip();
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.LW * 2, Place.LH, GL_RGBA, GL_FLOAT, l);
+                return true;
+            }
+            default:
+                return false;
         }
-        bush = new Kind(place.bush, place.bushes);
-        bushFar = new Kind(place.bushFar, place.bushes);
-        tuft = new Kind(place.tuft, place.tufts);
-        tree = new Kind(place.tree, place.trees);
-        treeFar = new Kind(place.treeFar, place.trees);
-        treeLast = new Kind(place.treeLast, place.trees);
-        cypress = new Kind(place.cypress, place.cypresses);
-        cypressFar = new Kind(place.cypressFar, place.cypresses);
-        cypressLast = new Kind(place.cypressLast, place.cypresses);
-        for (int k = 0; k < 3; k++) {
-            palm[k] = new Kind(place.palm[k], place.palms[k]);
-            palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
-        }
-        fMany = floats(Math.max(place.bushes.length, place.tufts.length));
-        vBuoy = put(place.buoy, null);
-        glBindVertexArray(vBuoy);
-        bBuoy = many(w.buoys, 5);
-        fBuoy = floats(w.buoys.length);
-        vSpray = array();
-        glBindVertexArray(vSpray);
-        bSpray = many(w.spray.out, 0);
-        fSpray = floats(w.spray.out.length);
-        vWater = array();
-        glBindVertexArray(vWater);
-        glBindBuffer(GL_ARRAY_BUFFER, one(3));
-        glBufferData(GL_ARRAY_BUFFER, place.water.limit() * 4, place.water, GL_STATIC_DRAW);
-        ByteBuffer o = place.waterOrder();
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, one(3));
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, o.limit(), o, GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 12, 0);
-        glEnableVertexAttribArray(0);
-        glBindVertexArray(0);
-        tGround = texture(GL_TEXTURE_2D, GL_RG16F, Place.GW, Place.GH, 0, 1, true, false);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.GW, Place.GH, GL_RG, GL_FLOAT, place.ground);
-        tLamps = texture(GL_TEXTURE_2D, GL_RGBA32F, Place.LW * 2, Place.LH, 0, 1, false, false);
-        FloatBuffer l = floats(place.lamps.length);
-        l.put(place.lamps).flip();
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Place.LW * 2, Place.LH, GL_RGBA, GL_FLOAT, l);
     }
 
     /** The pictures whose size does not hang on the screen's. */
@@ -911,6 +1043,9 @@ final class Render {
     private boolean paned, clipped;
 
     /** What moves by itself: the machine, with the hands on its bar if it is ridden; the brum, if on foot. */
+    private final int[] vHand = new int[2];
+    private int vUpper;
+
     private void rider(Program p) {
         inside(p, w.x, w.y, w.z);
         if (w.foot && vBrum != null) {
@@ -932,7 +1067,15 @@ final class Render {
         }
         p.matrix("uPut", w.bar);
         draw(vBar, place.bar.count);
-        if (!w.foot) draw(vHands, place.hands.count);
+        if (!w.foot) {
+            draw(vHand[1], place.hands[1].count);
+            if (w.tale.hauls()) p.matrix("uPut", w.tale.hand);
+            draw(vHand[0], place.hands[0].count);
+            if (w.tale.hauls()) {
+                p.matrix("uPut", w.tale.upper);
+                draw(vUpper, place.upper.count);
+            }
+        }
         p.matrix("uPut", w.place);
         draw(vBody, place.body.count);
         p.set("uIn", 0f, 0f);
@@ -1901,7 +2044,7 @@ final class Render {
             return;
         }
         for (int k = 0, n = buttons(); k < n; k++) {
-            pHud.set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot && !w.house.sits && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
+            pHud.set("uTone", k == 2 && meant() ? 1 : 0).set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot && !w.house.sits && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
             // north is behind one who looks out to sea
             pHud.set("uTurn", 3.14159f - w.eyeYaw);
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
@@ -1919,7 +2062,7 @@ final class Render {
             if (w.hunt.on()) for (int k = 0; k < Hunt.MANY; k++) {
                 // a board for each of them: alight, or out
                 float s = u * 0.44f, x = u * (4.0f + 1.02f * k);
-                pHud.use().set("uWhat", 6).set("uValue", w.hunt.all[k].caught() ? 14 : 13).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
+                pHud.use().set("uWhat", 6).set("uTone", 0).set("uValue", w.hunt.all[k].caught() ? 14 : 13).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             }
         }
@@ -1954,7 +2097,7 @@ final class Render {
         if (k != Coach.NONE) { litX = x; litY = y; }
         lit += ((k != Coach.NONE ? 1f : 0f) - lit) * Math.min(1f, 0.12f * swift);
         // the hand on the glass is about something: it is to see where it goes
-        dim += ((k != Coach.NONE && !w.down ? 0.46f : 0f) - dim) * Math.min(1f, 0.10f * swift);
+        dim += ((k != Coach.NONE && !w.down ? 0.26f : 0f) - dim) * Math.min(1f, 0.10f * swift);
         if (lit < 0.02f) return;
         if (dim > 0.01f) {
             float all = Math.max(sw, sh) * 1.5f;
@@ -2041,7 +2184,7 @@ final class Render {
         y = Math.max(-0.45f, Math.min(ey, y));
         // a ring that breathes, so that it is seen to be a thing to touch
         float r = s * (1.10f + 0.05f * M4.sin(w.time * 3.4f));
-        pHud.use().set("uWhat", 6).set("uValue", f.what).set("uPx", r).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
+        pHud.use().set("uWhat", 6).set("uValue", f.what).set("uTone", f.what == Offer.MALLET ? 2 : 1).set("uPx", r).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         offered = true;
         offerS = r;
@@ -2055,6 +2198,16 @@ final class Render {
         return offered && w.offer.what >= 0 && !w.room.open && dx * dx + dy * dy < offerS * offerS * 1.7f;
     }
 
+    /** Whether the third button is what is to be touched now: up on the machine, or down off whatever one is on. */
+    private boolean meant() {
+        if (w.house.sits) return true;
+        if (w.cars != null && w.cars.fare.on()) return true;
+        return w.foot ? w.mayRide() && w.tale.step != Prologue.BACK : w.tale.step == Prologue.BACK ? w.tale.moored() || w.aground > 0f : w.aground > 0f;
+    }
+
+    /** Whether the sign over the goal does something, touched. */
+    private boolean touched(int what) { return what == 1 && w.foot && w.mayRide() || what == 2 && !w.foot && w.tale.moored(); }
+
     /** The sign over where to go, how far it is under it; out of the picture, an arrow at its edge. */
     private void sign(float u) {
         int what = w.tale.goal(goal);
@@ -2067,7 +2220,7 @@ final class Render {
         if (out) x = (ahead < 0.1f ? (a < 0f ? -1f : 1f) : Math.signum(x)) * ex;
         y = Math.max(-0.25f, Math.min(ey, out ? 0.05f : y));
         float s = u * 0.72f, px = (x * 0.5f + 0.5f) * sw, py = (0.5f - y * 0.5f) * sh;
-        pHud.use().set("uWhat", 6).set("uValue", what).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
+        pHud.use().set("uWhat", 6).set("uValue", what).set("uTone", touched(what) ? 1 : 0).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         if (out) {
             float side = x < 0f ? -1f : 1f;
@@ -2230,7 +2383,12 @@ final class Render {
         String key = name + '/' + Math.round(size) + '/' + wide;
         int[] q = pages.get(key);
         if (q != null) return q;
-        Letters.Page p = letters.write(words == null ? Lang.say(name) : words, size, wide, hand, middle);
+        q = sheet(letters.write(words == null ? Lang.say(name) : words, size, wide, hand, middle));
+        pages.put(key, q);
+        return q;
+    }
+
+    private int[] sheet(Letters.Page p) {
         int t = one(0);
         bind(15, GL_TEXTURE_2D, t);
         ByteBuffer b = ByteBuffer.allocateDirect(p.w * p.h);
@@ -2242,9 +2400,7 @@ final class Render {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        q = new int[]{t, p.w, p.h, p.rows};
-        pages.put(key, q);
-        return q;
+        return new int[]{t, p.w, p.h, p.rows};
     }
 
     private void lay(int kind, float x, float y, float wide, float high) {
@@ -2337,7 +2493,7 @@ final class Render {
         if (hint == null || hinted <= 0f) return;
         int[] p = page(hint, u * 0.68f, wide, Letters.PLAIN, true);
         // at the top, under the buttons: the thumb covers the foot of the picture
-        float y = u * (hint.equals("coach.mount") || hint.equals("coach.leave") || hint.equals("coach.aground") ? 5.3f : placed ? 4.4f : 3.2f) + (p[2] + u * 0.9f) * 0.5f;
+        float y = u * (placed ? 4.4f : 3.2f) + (p[2] + u * 0.9f) * 0.5f;
         pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.62f * hinted).set("uRound", u * 0.6f);
         lineY = y;
         lineHigh = p[2] + u * 0.9f;
@@ -2362,9 +2518,12 @@ final class Render {
     /** The lamp's way: 0 at the letters, pi at the eye; how much there is of nothing but light, at the very end; how white the first pictures of the game still are. */
     float turn = -1.7f, white, dawn;
     private long lamped;
+    private float owed;
     private boolean faced;
 
     /** Where in the picture each letter of the name is: the inked columns, one run a letter. */
+    private int[] named;
+
     private void measure(int wide) {
         measured = true;
         Letters.Page p = letters.write(Lang.say("title"), titled(), wide, Letters.BOOK, true);
@@ -2382,8 +2541,27 @@ final class Render {
         float half = Math.min(sw, sh) * 0.5f, high = (foot - head) / half;
         mark[2] = apart && foot > head ? high * 0.60f : 0f;
         mark[0] = cells[1] - high * 0.52f;
-        if (mark[2] > 0f) cells[0] = Math.min(cells[0], mark[0] - mark[2] - 0.01f);
         mark[1] = (sh * 0.5f - sh * TITLE_UP - p.h * 0.5f + p.h * 0.5f - (head + foot) * 0.5f) / half;
+        if (mark[2] > 0f) {
+            mark[2] = Math.min(mark[2], (Math.min((head + foot) * 0.5f, p.h - (head + foot) * 0.5f) - 2f) / half);
+            cells[0] = Math.min(cells[0], mark[0] - mark[2] - 0.01f);
+            brick(p, mark[0] * half + p.w * 0.5f, (head + foot) * 0.5f, mark[2] * half, Math.round(cells[1] * half + p.w * 0.5f) + 3);
+        }
+        named = sheet(p);
+    }
+
+    /** The first letter of the name, laid of seven bricks about a lamp, into the picture of it instead of the one that was written. */
+    private static void brick(Letters.Page p, float cx, float cy, float r, int until) {
+        for (int y = 0; y < p.h; y++) for (int x = 0; x < Math.min(until, p.w); x++) {
+            float dx = (x + 0.5f - cx) / r, dy = (cy - y - 0.5f) / r, l = (float) Math.sqrt(dx * dx + dy * dy), e = 1.4f / r, a = 0f;
+            if (l < 0.30f) a = (0.24f - l) / e + 0.5f;
+            else if (l < 1.05f) {
+                double g = Math.atan2(dy, dx);
+                float k = (float) ((g < 0 ? g + 2 * Math.PI : g) - 0.733) / 4.817f * 7f, f = k - (float) Math.floor(k);
+                if (k > 0f && k < 7f) a = Math.min(Math.min((1f - l) / e, (l - 0.505f) / e) + 0.5f, (Math.min(f, 1f - f) * 0.688f * l - 0.016f) / e + 0.5f);
+            }
+            p.ink[y * p.w + x] = (byte) Math.round(255f * Math.max(0f, Math.min(1f, a)));
+        }
     }
 
     private void cell(int k, int from, int to, int w) {
@@ -2408,7 +2586,7 @@ final class Render {
 
     /** The night, the lighthouse, the name. */
     void beacon() {
-        int[] p = page("title", titled(), sw, Letters.BOOK, true);
+        int[] p = named;
         float half = Math.min(sw, sh) * 0.5f;
         bind(0, GL_TEXTURE_2D, p[0]);
         pBeacon.use().set("uInk", 0).set("uBox", 0f, (sh * 0.5f - sh * TITLE_UP - p[2] * 0.5f) / half, p[1] * 0.5f / half, p[2] * 0.5f / half).set("uView", sw * 0.5f / half, sh * 0.5f / half);
@@ -2430,8 +2608,12 @@ final class Render {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         long now = System.nanoTime();
-        // a long wait between two pictures does not throw it round
-        float dt = lamped == 0 ? 0f : Math.min(0.045f, (now - lamped) / 1e9f);
+        // a long wait between two pictures does not throw it round: it makes that good little by little
+        float gone = lamped == 0 ? 0f : Math.min(0.4f, (now - lamped) / 1e9f), dt = Math.min(0.034f, gone);
+        owed = Math.min(0.8f, owed + gone - dt);
+        float more = Math.min(owed, dt * 0.35f);
+        owed -= more;
+        dt += more;
         lamped = now;
         if (pBeacon == null || letters == null) return;
         if (!measured) measure(sw);

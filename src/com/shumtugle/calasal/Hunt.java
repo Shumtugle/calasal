@@ -211,15 +211,10 @@ final class Hunt {
     }
 
     String hint() {
-        if (phase == ERRAND) return t > 12f ? null : waits() ? "hint.waits" : "hint.shop";
         if (phase != ON) return null;
         int burnt = 0;
-        for (int i = 0; i < MANY; i++) {
-            burnt += all[i].burns;
-            if (all[i].state == Runaway.LIES && near(all[i]) < 40f) return "hint.burnt";
-        }
+        for (int i = 0; i < MANY; i++) burnt += all[i].burns;
         if (target() != null && caught() == 0) return "hint.mallet";
-        if (t < 8f) return "hint.hunt";
         return burnt >= 3 && t % 40f < 6f ? "hint.skip" : null;
     }
 

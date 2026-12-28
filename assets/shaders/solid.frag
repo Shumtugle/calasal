@@ -28,7 +28,7 @@ void main() {
     if (flag == 5) {
         // a leaf: lit through as well as on it
         if (!gl_FrontFacing) n = n;
-        vec3 base = lin(vTint.rgb) * (1.0 - 0.52 * uWet);
+        vec3 base = lin(vTint.rgb) * (1.0 - 0.60 * uWet);
         float sun = sunAt(vPos, uSun * 0.6);
         float d = dot(n, uSun), front = clamp(d * 0.75 + 0.25, 0.0, 1.0);
         float glow = pow(max(dot(-v, uSun), 0.0), 4.0);
@@ -38,7 +38,7 @@ void main() {
         vec3 h = normalize(uSun + v);
         c += uSunCol * sun * 0.05 * pow(max(abs(dot(n, h)), 0.0), 24.0) * 3.0;
         c += lampsOn(vPos, n, v, base, 0.9, 0.0) * 1.3;
-        if (uWet > 0.0) c += skyAt(reflect(-v, n), 4.0) * uWet * (0.03 + 0.22 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * ao;
+        if (uWet > 0.0) c += skyAt(reflect(-v, n), 4.0) * uWet * (0.045 + 0.34 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * ao;
     } else {
         vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos);
         vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);

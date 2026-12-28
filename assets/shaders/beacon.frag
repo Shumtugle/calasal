@@ -18,21 +18,8 @@ float grain(vec2 p) {
     ivec2 c = ivec2(i) + 512;
     return mix(mix(hash2(c), hash2(c + ivec2(1, 0)), f.x), mix(hash2(c + ivec2(0, 1)), hash2(c + ivec2(1, 1)), f.x), f.y);
 }
-// the letter of brick: how much of it there is here; which brick, a little lamp in its middle
-vec2 brick(vec2 p) {
-    vec2 q = (p - uMark.xy) / uMark.z;
-    float l = length(q), g = atan(q.y, q.x);
-    g = g < 0.0 ? g + 6.2831853 : g;
-    float k = (g - 0.733) / 4.817 * 7.0, i = floor(k), f = fract(k);
-    float e = 2.2 / (float(textureSize(uInk, 0).x) * 0.5 * uMark.z);
-    if (l < 0.30) return vec2(smoothstep(0.24 + e, 0.24, l), 9.0);
-    if (i < 0.0 || i > 6.0) return vec2(0.0);
-    float gap = min(f, 1.0 - f) * 0.688 * l - 0.016;
-    return vec2(smoothstep(0.0, e, gap) * smoothstep(1.0 + e, 1.0, l) * smoothstep(0.505 - e, 0.505, l), i);
-}
 bool first(vec2 p) { return uMark.z > 0.0 && p.x < uMark.x + uMark.z * 0.86 && abs(p.y - uMark.y) < uMark.z * 1.3; }
 float ink(vec2 p) {
-    if (first(p)) return brick(p).x;
     vec2 q = (p - uBox.xy) / uBox.zw * vec2(0.5, -0.5) + 0.5;
     if (q.x <= 0.0 || q.x >= 1.0 || q.y <= 0.0 || q.y >= 1.0) return 0.0;
     return texture(uInk, q).r;
@@ -71,7 +58,8 @@ void main() {
         float edge = dot(-r, to), stone = 0.70 + 0.22 * grain(p * 58.0) + 0.16 * grain(p * 150.0) - 0.10 * step(0.80, grain(p * 34.0 + 9.0));
         vec3 rock = vec3(0.86, 0.76, 0.60) * stone;
         if (first(p)) {
-            float i = brick(p).y, l = length(p - uMark.xy) / uMark.z;
+            vec2 m = (p - uMark.xy) / uMark.z;
+            float l = length(m), g = atan(m.y, m.x), i = l < 0.30 ? 9.0 : floor(((g < 0.0 ? g + 6.2831853 : g) - 0.733) / 4.817 * 7.0);
             bool grey = i == 0.0 || i == 3.0 || i == 6.0;
             rock = (grey ? vec3(0.80, 0.74, 0.64) : vec3(0.74, 0.25, 0.13) * (0.9 + 0.2 * mod(i, 2.0))) * stone * (1.55 - 0.55 * smoothstep(0.5, 1.0, l));
             edge = edge * 0.45 + 0.25;

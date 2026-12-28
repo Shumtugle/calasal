@@ -74,6 +74,12 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.folder.found = keptFound = kept.getBoolean("found", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
+        // tried last time and never come to an end: better not
+        if (!kept.getBoolean("aside", false)) render.aside = new Beside(new Runnable() {
+            // on disk before anything is risked
+            public void run() { kept.edit().putBoolean("aside", true).commit(); }
+        });
+        else kept.edit().putBoolean("aside", false).commit();
         setEGLContextClientVersion(3);
         setEGLConfigChooser(8, 8, 8, 0, 0, 0);
         setPreserveEGLContextOnPause(true);
@@ -211,6 +217,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             if (!settled) {
                 // it begins at home, on the sofa
                 settled = true;
+                kept.edit().putBoolean("aside", false).apply();
                 if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
                 world.tale.dark = 0f;
                 world.tale.titled();

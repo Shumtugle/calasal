@@ -12,6 +12,7 @@ uniform mat4 uVP;
 uniform mat4 uPut;
 uniform float uTime;
 uniform float uWind;
+uniform float uWet;                      // a coat of hair, how wet
 out vec3 vPos;
 out vec3 vNormal;
 out vec4 vTint;
@@ -48,7 +49,17 @@ void main() {
     vPos = p;
     vNormal = n;
 #else
-    vPos = (uPut * vec4(aPos, 1.0)).xyz;
+    vec3 p = aPos;
+    bool hair = uWet > 0.0 && aUv.y > 0.0 && int(aStuff.y + 0.5) == 5;
+    if (hair) {
+        // wet, the hair lies close and hangs together in points
+        float wet = uWet * aUv.y;
+        p -= aNormal * aUv.x * uWet * 0.86;
+        vec3 lock = (floor(p * 46.0) + 0.5) / 46.0 - p;
+        p += (lock - aNormal * dot(lock, aNormal)) * wet * 0.85;
+    }
+    vPos = (uPut * vec4(p, 1.0)).xyz;
+    if (hair) vPos.y -= uWet * aUv.y * 0.010;
     vNormal = mat3(uPut) * aNormal;
     vTint = aTint;
 #endif

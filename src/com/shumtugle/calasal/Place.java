@@ -11,7 +11,10 @@ final class Place {
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f, STREETS = 60f;
-    Mesh tree, treeFar, treeLast, cypress, cypressFar, cypressLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, hands, ball, room, cage, gate, buoy, bush, bushFar, tuft;
+    Mesh tree, treeFar, treeLast, cypress, cypressFar, cypressLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, ball, room, cage, gate, buoy, bush, bushFar, tuft;
+    /** The rider's hands on the bar, the left, the right. */
+    final Mesh[] hands = new Mesh[2];
+    Mesh upper;
     final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
     final float[][] palms = new float[3][];
     float[] bushes, tufts, trees, cypresses;
@@ -107,7 +110,9 @@ final class Place {
             void work() {
                 body = Rig.body();
                 bar = Rig.bar();
-                hands = Rig.hands();
+                hands[0] = Rig.hand(-1);
+                hands[1] = Rig.hand(1);
+                upper = Rig.upper();
                 if (moves != null) {
                     brum = new Brum(moves, 0.8f);
                     brumFar = new Brum(moves, 0.42f);

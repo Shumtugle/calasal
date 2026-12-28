@@ -10,13 +10,13 @@ package com.shumtugle.calasal;
 final class Prologue {
     static final int TITLE = 0, CHASE = 1, CALL = 2, GO = 3, BACK = 4, ASHORE = 5, WAY = 6, HAND = 7, GIVEN = 8, OVER = 9, CALLED = 10, RIDE = 11, HOME = 12, MORNING = 13, WINDOW = 14;
     /** The town calls: the bell, and the camera looks where the trouble is, so long before the words. */
-    static final float LOOK = 5.2f;
+    static final float LOOK = 4.4f;
     /** The one on duty sounds its horn, and the camera looks there, so long; by the last house, a look back. */
     private static final float HORN = 2.8f, GAZE = 2.1f, LIGHT = 7.5f, OUT = 13f;
-    private static final float TITLE_LONG = 2.58f, CHASE_LONG = 20.6f;
+    private static final float TITLE_LONG = 2.58f, CHASE_LONG = 12.5f;
     // the ball's way over the sand and into the sea: when, x, z
     private static final float[][] BALL_WAY = {{-2f, 90f, -26f}, {0f, 78f, -27f}, {2.5f, 66.5f, -29f}, {5f, 55f, -32.5f}, {7.5f, 45.5f, -37f}, {9f, 41f, -40.6f}, {10.2f, 38.6f, -44.6f}, {12f, 36.5f, -50f}, {16f, 31.5f, -59f}, {24f, 25f, -76f}};
-    private static final float LAG = 1.25f, STOP = 10.1f, JUMP = 13.6f, IN = JUMP + 1.45f;
+    private static final float LAG = 1.25f, STOP = 10.1f;
     private static final float STOP_X = 40.4f, STOP_Z = -41.1f;
 
     final World w;
@@ -42,7 +42,7 @@ final class Prologue {
     boolean rode;
     private boolean paid;
     float heardPan, heardLoud;
-    private float next, moved, wasX, wasZ, ridden, bolt = 6f, shook = 9f, wander;
+    private float next, moved, wasX, wasZ, ridden, bolt = 6f, shook = 9f, wander, ballGone;
     private boolean mounted, set;
     private final float[] film = new float[5], by = new float[16], one = new float[16];
 
@@ -83,7 +83,7 @@ final class Prologue {
     }
 
     /** Whether the one who plays has the brum in hand now. */
-    boolean free() { return !reading && !w.hunt.held() && !w.folder.held() && shut == 0 && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
+    boolean free() { return !reading && !w.hunt.held() && !w.folder.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
 
     /** The name has been seen already, while things got ready: on to the film. */
     void titled() { if (step == TITLE) to(CHASE); }
@@ -147,6 +147,7 @@ final class Prologue {
             reading = false;
             return;
         }
+        if (hauls()) { hauled = HAUL; shook = -0.35f; return; }
         if (w.hunt.held()) { w.hunt.touch(); return; }
         if (w.folder.held()) { w.folder.touch(); return; }
         if (t < 0.45f) return;
@@ -236,8 +237,6 @@ final class Prologue {
         w.release();
     }
 
-    private float rideT;
-
     /** The line as last shown; for the journal. */
     String lined;
 
@@ -245,31 +244,13 @@ final class Prologue {
 
     private String line() {
         if (free() && coach.line() != null) return coach.line();
-        if (free() && step != GO && step != BACK && !w.foot && w.aground > 0f) return "hint.aground";
-        if (free() && w.foot && !w.lift.known && w.lift.near()) return "hint.lift";
-        if (step == OVER && w.cars != null) {
-            // once told, it is known
-            Fare f = w.cars.fare;
-            if (f.on()) { rideT += 1f / 60f; if (f.wants) return "hint.soon"; if (rideT < 9f) return "hint.off"; }
-            else if (rideT == 0f && w.offer.what == Offer.PICKUP && !w.offer.car.duty) return "hint.fare";
-        }
-        if (leads()) {
-            // which way to go: up from the shore; at the second crossing, to the right
-            if (step == OVER && t < 7f) return "hint.vets";
-            float dx = w.x + 35f, dz = w.z - 138f;
-            return dx * dx + dz * dz < 22f * 22f ? "hint.turn" : null;
-        }
+        if (step != OVER) return null;
+        // asked to be let off where nobody can be
+        if (w.cars != null && w.cars.fare.on() && w.cars.fare.wants) return "hint.soon";
         if (tired()) return null;
-        if (step == OVER && w.hunt.on() && w.hunt.hint() != null) return w.hunt.hint();
-        if (step == OVER && w.folder.on() && w.folder.hint() != null) return w.folder.hint();
-        if (step == OVER && w.house.tells() != null) return w.house.tells();
-        if (step == OVER && w.house.sits && w.house.still > 1.2f && w.house.still < 7f) return "hint.hours";
-        if (step == OVER && attended() && !w.busy() && duty().t < 12f) return "hint.attends";
-        if (step == OVER && home && duty() != null && duty().state == Duty.STANDS && w.foot) {
-            float dx = w.x - duty().car.x, dz = w.z - duty().car.z;
-            if (rode && dx * dx + dz * dz < 64f) return "hint.bed";
-        }
-        return null;
+        if (w.hunt.on() && w.hunt.hint() != null) return w.hunt.hint();
+        if (w.folder.on() && w.folder.hint() != null) return w.folder.hint();
+        return w.house.tells();
     }
 
     /** Where to: its place into o; what sign stands over it (0 the puppy, 1 the machine, 2 the shore); -1, nowhere. */
@@ -408,10 +389,9 @@ final class Prologue {
             if (t > TITLE_LONG) to(CHASE);
         } else if (step == CHASE) {
             // about to leap: and there it is among the waves already
-            if (t > JUMP - 0.12f && t < IN) { t = IN; splashes = 2; w.spray.burst(STOP_X - 2.0f, w.water(STOP_X - 2.0f, STOP_Z - 5.5f), STOP_Z - 5.5f, 0.42f); voice(0, STOP_X, STOP_Z, 0.9f); }
-            dark = Math.max(1f - t / 1.3f, ease((t - CHASE_LONG + 1.1f) / 1f));
+            dark = Math.max(1f - t / 1.3f, ease((t - CHASE_LONG + 0.25f) / 0.22f));
             chase(dt);
-            if (t > CHASE_LONG) to(CALL);
+            if (t > CHASE_LONG) { to(CALL); dark = 0.3f; }
         } else {
             dark = Math.max(0f, dark - dt * 0.9f);
             if (step == CALL) call(dt);
@@ -503,7 +483,7 @@ final class Prologue {
             p.look = p.nod = 0f;
             p.blown = 0.4f;
             p.wag = 0.35f;
-            p.wet = 0f;
+            p.wet = 0.55f;
             sands(dt, pv);
         } else {
             gx = STOP_X;
@@ -512,44 +492,26 @@ final class Prologue {
             way(t, p2);
             float to = (float) Math.atan2(p2[0] - gx, -(p2[1] - gz)), after = t - STOP - LAG;
             p.yaw += (to - p.yaw) * Math.min(1f, dt * 5f);
-            // after the ball; back at whoever is not there; after the ball again
-            p.look = -0.9f * ease((after - 0.7f) / 0.35f) * (1f - ease((after - 1.35f) / 0.3f));
-            p.nod = 0.14f - 0.10f * ease((after - 0.7f) / 0.35f);
+            // after the ball
+            p.look = 0f;
+            p.nod = 0.14f;
             p.blown = 0.85f;
-            p.crouch = ease((t - JUMP + 0.55f) / 0.45f);
+            p.crouch = ease((t - CHASE_LONG + 0.5f) / 0.45f);
             p.wag = 0.15f + 0.6f * p.crouch;
-            float j1 = (t - JUMP) / 0.55f, j2 = (t - JUMP - 0.62f) / 0.55f;
-            if (j1 > 0f) {
-                float a1 = Math.min(1f, j1), a2 = Math.max(0f, Math.min(1f, j2)), on = Math.max(0f, t - JUMP - 1.17f);
-                gx = STOP_X - 0.9f * a1 - 1.0f * a2 - 0.62f * on;
-                gz = STOP_Z - 2.6f * a1 - 2.7f * a2 - 1.55f * on;
-                p.look = 0f;
-                p.crouch *= 1f - Math.min(1f, j1 * 5f);
-                float arc = a1 < 1f ? M4.sin(3.1416f * a1) : a2 > 0f && a2 < 1f ? 0.8f * M4.sin(3.1416f * a2) : 0f;
-                p.leap = Math.min(1f, arc * 2.2f);
-                p.pitch = 0.45f * (a1 < 1f ? M4.cos(3.1416f * a1) : a2 > 0f && a2 < 1f ? M4.cos(3.1416f * a2) : 0f);
-                p.swim = j2 > 1f ? Math.min(1f, (j2 - 1f) * 3f) : 0f;
-                p.wet = Math.min(1f, Math.max(0f, j1 - 0.9f) * 1.5f);
-                height = 0.55f * arc;
-                if (j1 >= 1f && splashes == 0) { splashes = 1; w.spray.burst(gx, w.water(gx, gz), gz, 0.30f); whines++; heardLoud = 0f; voice(0, gx, gz, 0.9f); }
-                if (j2 >= 1f && splashes == 1) { splashes = 2; w.spray.burst(gx, w.water(gx, gz), gz, 0.42f); }
-            }
+            p.wet = 0.6f;
         }
-        if (t < JUMP) { height = 0f; splashes = 0; }
         p.x = gx;
         p.z = gz;
-        ground(p, height);
+        ground(p, 0f);
         next -= dt;
         if (next < 0f) {
             next = t < 9f ? 1.1f + 0.7f * Noise.hash((int) (t * 7f), 1, 9) : 1.9f;
-            voice(t > STOP + LAG && t < JUMP ? 1 : 0, p.x, p.z, 1f);
+            voice(t > STOP + LAG ? 1 : 0, p.x, p.z, 1f);
         }
         p.pose();
         film();
     }
 
-    private float height;
-    private int splashes;
 
     /** Its height: on the sand, or as deep in the water as it floats. */
     private void ground(Pup p, float up) {
@@ -559,8 +521,10 @@ final class Prologue {
         if (floats > g + 0.02f && p.leap < 0.5f) p.swim = Math.max(p.swim, Math.min(1f, (floats - g) * 6f));
         if (p.swim > 0.4f) {
             float e = 0.35f, fx = M4.sin(p.yaw), fz = -M4.cos(p.yaw);
-            p.pitch = 0.6f * tilt(w.water(p.x + fx * e, p.z + fz * e) - w.water(p.x - fx * e, p.z - fz * e), 2 * e);
+            p.pitch = 0.95f * tilt(w.water(p.x + fx * e, p.z + fz * e) - w.water(p.x - fx * e, p.z - fz * e), 2 * e);
             p.roll = 0.5f * tilt(w.water(p.x - fz * e, p.z + fx * e) - w.water(p.x + fz * e, p.z - fx * e), 2 * e);
+            // on a steep face of a wave it lies lower, not hung out over it
+            p.y -= 0.16f * Math.min(1f, Math.abs(p.pitch) + Math.abs(p.roll));
         }
     }
 
@@ -591,16 +555,11 @@ final class Prologue {
             lens = 0.50f;
             float k = ease((t - 4.7f) / 4.9f), tx = Noise.mix(ballX, p.x, 0.5f), tz = Noise.mix(ballZ, p.z, 0.5f);
             at(47.5f - 5.5f * k, Land.WALK + 2.9f - 0.5f * k, -17.0f, tx, 0.3f, tz - 1.5f);
-        } else if (t < JUMP - 0.2f) {
-            // from behind, from up the beach: it has stopped, the sea goes on
-            lens = 0.68f;
-            float k = ease((t - 9.6f) / (JUMP - 9.8f));
-            at(STOP_X + 5.2f - 0.9f * k, 1.75f - 0.15f * k, STOP_Z + 9.0f - 1.0f * k, STOP_X - 0.6f, 0.75f, STOP_Z - 2.5f);
         } else {
-            // from the side: in it goes; and up, and back: so small a head, so much sea
-            lens = 0.66f;
-            float k = ease((t - IN + 0.9f) / 7.0f);
-            at(STOP_X + 7.0f + 3.0f * k, 1.35f + 4.6f * k, STOP_Z + 3.4f + 2.2f * k, Noise.mix(STOP_X - 1.5f, p.x - 1.0f, k), 0.5f - 0.2f * k, Noise.mix(STOP_Z - 2.0f, p.z - 2.0f, k));
+            // from behind, from up the beach: it has stopped, the ball is out there among the waves
+            lens = 0.68f;
+            float k = ease((t - 9.6f) / (CHASE_LONG - 9.6f));
+            at(STOP_X + 5.2f - 0.9f * k, 1.75f - 0.15f * k, STOP_Z + 9.0f - 1.0f * k, STOP_X - 0.6f, 0.75f, STOP_Z - 2.5f);
         }
         // held in the hand, in a wind
         film[3] += 0.006f * M4.sin(t * 2.3f) + 0.003f * M4.sin(t * 5.9f);
@@ -622,18 +581,18 @@ final class Prologue {
     /** The bell; and the eye goes out along the slipway, over the breakers, to a small head among the waves. */
     private void call(float dt) {
         if (t < 0.1f) rung = 0;
-        if (rung < 3 && t > 0.25f + 1.55f * rung) {
+        if (rung < 3 && t > 0.6f + 1.45f * rung) {
             rung++;
             bells++;
         }
         if (t > LOOK + 1f) { cam = null; return; }
-        // there in a long breath, a while over it, and back
-        float out = ease((t - 0.7f) / 1.9f) * (1f - ease((t - LOOK + 0.5f) / 1.4f));
+        // far out already, close to it; then back, over all that water
+        float out = 1f - ease((t - 2.9f) / 1.7f);
         float x = w.eye.x, y = w.eye.y, z = w.eye.z, dx = pup.x - x, dz = pup.z - z, d = (float) Math.sqrt(dx * dx + dz * dz);
-        float to = (float) Math.atan2(dx, -dz), turn = (float) Math.IEEEremainder(to - w.eye.yaw, 2 * Math.PI), go = Math.max(0f, d - 12f) / d * out;
+        float to = (float) Math.atan2(dx, -dz), turn = (float) Math.IEEEremainder(to - w.eye.yaw, 2 * Math.PI), go = Math.max(0f, d - 10f) / d * out;
         film[0] = x + dx * go;
         film[2] = z + dz * go;
-        film[1] = Math.max(Noise.mix(y, 4.2f, out) + 9f * out * (1f - out), w.water(film[0], film[2]) + 1.4f);
+        film[1] = Math.max(Noise.mix(y, 4.4f, out) + 14f * out * (1f - out), w.water(film[0], film[2]) + 2.2f);
         // turned toward it before the way is half gone
         film[3] = w.eye.yaw + turn * Math.min(1f, out * 2.2f);
         lens = Noise.mix(1f, 0.44f, out);
@@ -657,6 +616,11 @@ final class Prologue {
         p.look = 0.6f * M4.sin(wander * 0.6f);
         p.nod = 0.12f;
         ground(p, 0f);
+        ballGone += dt;
+        ballX = p.x + 2.6f + 0.2f * ballGone;
+        ballZ = p.z - 5.5f - 0.9f * ballGone;
+        ballY = w.water(ballX, ballZ) + Pup.BALL * 0.45f;
+        ballTurn += dt * 0.5f;
         p.pose();
         next -= dt;
         if (next < 0f) {
@@ -681,9 +645,11 @@ final class Prologue {
             fromX = pup.x;
             fromY = pup.y;
             fromZ = pup.z;
-            w.spray.burst(pup.x, w.water(pup.x, pup.z), pup.z, 0.4f);
-            voice(0, pup.x, pup.z, 1f);
-            shook = -1.2f;
+            fromYaw = pup.yaw;
+            voice(1, pup.x, pup.z, 1f);
+            hauled = 0f;
+            shook = -HAUL - 0.35f;
+            w.release();
             w.hearts.add(liked ? 0 : 10000, 26);
             to(BACK);
             return;
@@ -703,6 +669,113 @@ final class Prologue {
     // where in the water it was when it leapt aboard
     private float fromX, fromY, fromZ;
 
+    // ---- out of the water, over the side, by hand ----
+
+    /** How long that takes; how far on it is. */
+    private static final float SWIMS = 0.7f, HAUL = 2.9f + SWIMS;
+    float hauled = HAUL;
+    private float fromYaw, dripped;
+    /** The left hand while it is off the bar: where it is, whole. */
+    final float[] hand = new float[16], upper = new float[16];
+    private final float[] side = new float[3], rail = new float[3];
+
+    boolean hauls() { return carried && hauled < HAUL; }
+
+    /** How far the eye has gone down over the side after it, 0 to 1. */
+    private float bent() { return ease((hauled - 0.15f) / 1.05f) * (1f - ease((hauled - SWIMS - 1.62f) / 0.85f)); }
+
+    /**
+     * It paddles up to the side; its paws come up on the edge; the hand leaves the bar, goes under
+     * its chest, and it is lifted, dripping, its legs hanging, and set down in front.
+     */
+    private void haul(float dt) {
+        Pup p = pup;
+        hauled += dt;
+        float h = hauled - SWIMS, near = ease(hauled / (1.0f + SWIMS)), paws = ease((h - 0.75f) / 0.45f), lift = ease((h - 1.45f) / 0.85f), set = ease((h - 2.2f) / 0.35f);
+        w.speed *= (float) Math.exp(-2.6f * dt);
+        // beside the hull, as the water has it there
+        M4.point(side, w.place, -0.70f, 0f, -0.56f);
+        // round to that side, not under the hull
+        float wide = 2f * near * (1f - near), first = (1f - near) * (1f - near), last = near * near, c = M4.cos(w.yaw), s = M4.sin(w.yaw);
+        float x = first * fromX + wide * (side[0] - 1.7f * c + 0.9f * s) + last * side[0], z = first * fromZ + wide * (side[2] - 1.7f * s - 0.9f * c) + last * side[2];
+        float y = w.water(x, z) - 0.02f + 0.24f * paws;
+        // from there over the edge to its place
+        M4.point(rail, w.place, 0f, 0.98f, -1.02f);
+        x += (rail[0] - x) * lift;
+        z += (rail[2] - z) * lift;
+        y += (rail[1] - y) * lift + 0.42f * 4f * lift * (1f - lift) * (1f - 0.5f * lift);
+        // nose to the hull, then on end against it, then hanging, then as it sits
+        float hull = w.yaw + 1.5708f - 0.5f, turned = fromYaw + (float) Math.IEEEremainder(hull - fromYaw, 2 * Math.PI) * near;
+        turned += (float) Math.IEEEremainder(w.yaw - turned, 2 * Math.PI) * lift;
+        p.sit = set;
+        p.swim = 1f - lift;
+        p.leap = 0f;
+        p.crouch = 0f;
+        p.look = -0.25f * (1f - set);
+        p.nod = 0.22f * paws * (1f - set);
+        p.wet = 1f;
+        p.shake = 0f;
+        p.blown = 0f;
+        p.wag = 0.1f + 0.3f * set;
+        p.pose();
+        M4.place(by, x, y - 0.31f * (1f - set), z, turned, 0.72f * paws * (1f - set) + w.pitch * set, w.roll * set);
+        // the hand: held out to it over the side while it swims; then under its chest, and with it
+        float reach = ease((hauled - 0.2f) / 0.8f) * (1f - ease((h - 2.35f) / 0.55f)), under = ease((h - 0.8f) / 0.5f);
+        M4.point(rail, w.place, -0.70f, 0.78f, -0.84f);
+        hold(reach, Noise.mix(rail[0], x, under), Noise.mix(rail[1], y, under), Noise.mix(rail[2], z, under));
+        dripped += dt * (h > 1.5f ? 46f : h > 0.8f ? 16f : 0f);
+        while (dripped > 1f) { dripped -= 1f; w.spray.drip(x, y - 0.05f, z); }
+        if (h > 1.45f && h - dt <= 1.45f) { w.spray.burst(side[0], w.water(side[0], side[2]), side[2], 0.32f); voice(0, x, z, 0.8f); }
+        // the eye goes after it
+        float b = bent();
+        film[0] = w.eyeX - 0.26f * b * M4.cos(w.yaw) + 0.10f * b * M4.sin(w.yaw);
+        film[1] = w.eyeY - 0.10f * b;
+        film[2] = w.eyeZ - 0.26f * b * M4.sin(w.yaw) - 0.10f * b * M4.cos(w.yaw);
+        film[3] = w.eyeYaw - 0.62f * b;
+        film[4] = w.eyePitch - 0.50f * b;
+        lens = 1f;
+        cam = hauled < HAUL ? film : null;
+        shoulder();
+    }
+
+    /** The rest of that arm: from the shoulder, beside and under the eye, to wherever the elbow has got to. */
+    private void shoulder() {
+        float c = M4.cos(w.yaw), s = M4.sin(w.yaw);
+        float x = film[0] - 0.36f * c - 0.10f * s, y = film[1] - 0.40f, z = film[2] - 0.36f * s + 0.10f * c;
+        M4.point(side, hand, Rig.ELBOW[0], Rig.ELBOW[1], Rig.ELBOW[2]);
+        float dx = side[0] - x, dy = side[1] - y, dz = side[2] - z, l = Math.max(0.05f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+        M4.place(upper, x, y, z, (float) Math.atan2(-dx, dz), (float) Math.asin(-dy / l), 0f);
+        for (int i = 8; i < 11; i++) upper[i] *= l / Rig.REACH;
+    }
+
+    /** The left hand so far from the bar to under it: the grip's place moved over to there. */
+    private void hold(float k, float x, float y, float z) {
+        System.arraycopy(w.bar, 0, hand, 0, 16);
+        if (k <= 0f) return;
+        // where the fingers are on the bar, in the world; where they are to be
+        M4.point(side, w.bar, -0.345f, 0.078f, 0.10f);
+        float dx = x + 0.04f * M4.cos(w.yaw) - side[0], dy = y - 0.05f - side[1], dz = z + 0.04f * M4.sin(w.yaw) - side[2];
+        // the forearm comes round after it: turned in the wrist about the fingers
+        M4.place(one, 0f, 0f, 0f, -0.55f * k, -0.35f * k, 0.75f * k);
+        float[] about = new float[16], off = new float[16];
+        M4.place(off, 0.345f, -0.078f, -0.10f, 0f, 0f, 0f);
+        M4.mul(about, one, off);
+        about[12] -= 0.345f;
+        about[13] += 0.078f;
+        about[14] += 0.10f;
+        M4.mul(hand, w.bar, about);
+        hand[12] += dx * k;
+        hand[13] += dy * k;
+        hand[14] += dz * k;
+    }
+
+    /** What flies off a coat that is shaken. */
+    private void drops(float dt) {
+        dripped += dt * 150f;
+        M4.point(side, by, 0f, 0.25f, 0f);
+        while (dripped > 1f) { dripped -= 1f; w.spray.fling(side[0], side[1], side[2]); }
+    }
+
     /** With the brum: on the nose of the machine, or on a stone shoulder. */
     private void aboard(float dt) {
         Pup p = pup;
@@ -710,7 +783,8 @@ final class Prologue {
         p.x = p.y = p.z = p.yaw = p.pitch = p.roll = p.run = p.swim = p.leap = p.crouch = 0f;
         p.sit = 1f;
         p.shake = shook > 0f && shook < 1.1f ? M4.sin(3.1416f * shook / 1.1f) : 0f;
-        p.wet = Math.max(0.25f, 1f - Math.max(0f, shook) * 0.02f);
+        p.wet = Math.max(0.7f, 1f - 0.12f * ease(shook) - Math.max(0f, shook) * 0.004f);
+        if (p.shake > 0.3f && by[15] > 0f) drops(dt);
         p.look = 0.55f * M4.sin(w.time * 0.43f) * (0.5f + 0.5f * M4.sin(w.time * 0.17f));
         p.nod = 0.05f;
         p.blown = Math.min(1f, 0.25f + Math.abs(w.speed) / 16f);
@@ -720,17 +794,19 @@ final class Prologue {
             M4.place(one, -0.27f, 1.60f, 0.02f, 0f, 0f, 0f);
             for (int i = 0; i < 12; i++) one[i] /= Brum.SIZE;
             M4.mul(by, w.brum.put[4], one);
+            hauled = Math.min(HAUL, hauled + dt);
+            float k = 1f - ease(hauled / HAUL);
+            if (k > 0f) {
+                // swimming, it scrambles up over the arm onto the shoulder
+                by[12] += (fromX - by[12]) * k;
+                by[13] += (fromY + 0.31f - by[13]) * k + 0.25f * k * (1f - k) * 4f;
+                by[14] += (fromZ - by[14]) * k;
+            }
+        } else if (hauled < HAUL) {
+            haul(dt);
         } else {
             M4.place(one, 0f, 0.98f, -1.02f, 0f, 0f, 0f);
             M4.mul(by, w.place, one);
-        }
-        float u = (shook + 1.2f) / 0.6f;
-        if (u < 1f) {
-            // out of the water and up, in one leap
-            float k = 1f - ease(u), up = 4f * u * (1f - u) * 0.9f;
-            by[12] += (fromX - by[12]) * k;
-            by[13] += (fromY - by[13]) * k + up;
-            by[14] += (fromZ - by[14]) * k;
         }
         p.carry(by);
     }
@@ -751,7 +827,7 @@ final class Prologue {
         pup.yaw = w.yaw + 3.14f;
         pup.y = Solid.floor(pup.x, pup.z, w.y + 0.5f);
         pup.run = pup.sit = pup.swim = 0f;
-        pup.wet = 0.8f;
+        pup.wet = 0.85f;
     }
 
     // where the brum went, every so far, for the puppy to come after: round corners, up steps
@@ -861,7 +937,7 @@ final class Prologue {
         Pup p = pup;
         shook += dt;
         p.shake = shook < 1.3f ? M4.sin(3.1416f * shook / 1.3f) : 0f;
-        p.wet = Math.max(0f, p.wet - dt * 0.02f);
+        p.wet = Math.max(w.mood == World.STORM ? 0.5f : 0f, p.wet - dt * 0.008f);
         p.leap = p.crouch = 0f;
         if (w.foot && w.feet.state == Foot.LIFT) {
             // into the cage with the brum, if it was close behind; up sitting

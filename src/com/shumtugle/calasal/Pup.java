@@ -99,11 +99,11 @@ final class Pup {
         float hx = p[0] + dx * len * 0.55f, hy = p[1] + dy * len * 0.55f, hz = p[2] + dz * len * 0.55f;
         m.open = 0.9f;
         m.tint(col).shade(tone);
-        int c = m.corner(hx - sx * 0.7f, hy - sy * 0.7f, hz - sz * 0.7f, nx + dx * 0.4f, ny + dy * 0.4f, nz + dz * 0.4f, 0f, 0f);
-        int d = m.corner(hx + sx * 0.7f, hy + sy * 0.7f, hz + sz * 0.7f, nx + dx * 0.4f, ny + dy * 0.4f, nz + dz * 0.4f, 0f, 0f);
+        int c = m.corner(hx - sx * 0.7f, hy - sy * 0.7f, hz - sz * 0.7f, nx + dx * 0.4f, ny + dy * 0.4f, nz + dz * 0.4f, len * 0.55f * (dx * nx + dy * ny + dz * nz), 0.55f);
+        int d = m.corner(hx + sx * 0.7f, hy + sy * 0.7f, hz + sz * 0.7f, nx + dx * 0.4f, ny + dy * 0.4f, nz + dz * 0.4f, len * 0.55f * (dx * nx + dy * ny + dz * nz), 0.55f);
         m.open = 1f;
         m.tint(col).shade(tone * 1.12f);
-        int e = m.corner(p[0] + dx * len - nx * len * 0.10f, p[1] + dy * len - ny * len * 0.10f, p[2] + dz * len - nz * len * 0.10f, nx + dx * 0.8f, ny + dy * 0.8f, nz + dz * 0.8f, 0f, 0f);
+        int e = m.corner(p[0] + dx * len - nx * len * 0.10f, p[1] + dy * len - ny * len * 0.10f, p[2] + dz * len - nz * len * 0.10f, nx + dx * 0.8f, ny + dy * 0.8f, nz + dz * 0.8f, len * (dx * nx + dy * ny + dz * nz - 0.10f), 1f);
         m.tri(a, b, d); m.tri(a, d, c); m.tri(c, d, e);
     }
 
@@ -276,7 +276,7 @@ final class Pup {
             float sd = e == 0 ? -1f : 1f, flap = gait * 0.45f * Math.max(0f, M4.sin(ph + 2.6f)) + 0.9f * Math.abs(quake) + blown * (0.5f + 0.18f * M4.sin(time * 17f + e));
             hang(EAR_L + e, put[HEAD], sd * 0.063f, 0.132f, -0.036f, 0f, -0.55f * blown - 0.3f * gait * c1 * 0.5f, sd * -(0.24f + flap));
         }
-        hang(TAIL, put[RUMP], 0f, 0.050f, 0.155f, wag * 0.75f * M4.sin(time * 13f), 0.25f * sit + 0.35f * swim + 0.5f * gait * 0.3f - 0.5f * crouch, 0f);
+        hang(TAIL, put[RUMP], 0f, 0.050f, 0.155f, wag * 0.75f * M4.sin(time * 13f), 0.25f * sit + 1.15f * swim + 0.5f * gait * 0.3f - 0.5f * crouch, 0f);
         for (int l = 0; l < 4; l++) {
             boolean hind = l >= 2;
             float sd = (l & 1) == 0 ? -1f : 1f, a = ph + (hind ? 2.5f : 0f) + sd * (hind ? 0.18f : 0.32f), sa = M4.sin(a), ca = M4.cos(a);

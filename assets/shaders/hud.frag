@@ -2,6 +2,7 @@
 in vec2 vUv;
 uniform int uWhat;                       // 0 the weather, 1 the picture's quality, 2 the sound, 3 the count, 4 on foot or riding
 uniform int uValue;
+uniform int uTone;                       // a sign's colour: 0 that way, 1 to be touched, 2 it burns
 uniform float uTurn;                     // an arrow's way
 uniform float uPx;                       // half its size, in pixels
 uniform float uFade;                     // how much of it there is, for the one who leads
@@ -292,7 +293,13 @@ void main() {
             a = smoothstep(e, 0.0, d);
         }
         if (uWhat == 6) {
-            // a sign over a place: gold on dark glass
+            // a sign over a place: gold on dark glass; to be touched, cream on green; on fire, cream on dark red
+            if (uTone > 0) {
+                vec3 deep = uTone == 1 ? vec3(0.055, 0.36, 0.20) : vec3(0.42, 0.045, 0.10), pale = uTone == 1 ? vec3(0.10, 0.52, 0.30) : vec3(0.62, 0.10, 0.15);
+                float disc = smoothstep(1.0, 1.0 - e, r);
+                o = vec4(mix(mix(deep, pale, clamp(p.y * 0.5 + 0.5, 0.0, 1.0)), vec3(1.0, 0.97, 0.88), max(a, rim)), max(0.90 * disc, max(a, rim)));
+                return;
+            }
             o = vec4(mix(vec3(0.05, 0.06, 0.07), vec3(1.0, 0.86, 0.55), max(a, rim)), max(0.55 * smoothstep(1.0, 1.0 - e, r), max(a, rim)));
             return;
         }
@@ -315,6 +322,11 @@ void main() {
                 a = max(a, smoothstep(e, 0.0, w));
             }
         } else a = max(a, max(smoothstep(0.04 + e, 0.04, seg(p, vec2(0.14, -0.16), vec2(0.46, 0.16))), smoothstep(0.04 + e, 0.04, seg(p, vec2(0.14, 0.16), vec2(0.46, -0.16)))));
+    }
+    if (uWhat == 4 && uTone == 1) {
+        float disc = smoothstep(1.0, 1.0 - e, r);
+        o = vec4(mix(mix(vec3(0.055, 0.36, 0.20), vec3(0.10, 0.52, 0.30), clamp(p.y * 0.5 + 0.5, 0.0, 1.0)), vec3(1.0, 0.97, 0.88), max(a, rim)), max(0.92 * disc, max(a, rim)));
+        return;
     }
     o = vec4(mix(vec3(0.02, 0.04, 0.06), vec3(1.0), max(a, rim * 0.6)), max(glass, max(a * 0.95, rim * 0.5)));
 }

@@ -154,10 +154,23 @@ final class Rig {
     }
 
     /** The rider's hands, on the bar and with it; not there when no one rides. */
-    static Mesh hands() {
+    /** The arm from the shoulder, at nought, to the elbow, REACH away behind: seen only when that hand is off the bar. */
+    static Mesh upper() {
         Mesh m = new Mesh();
-        arm(m, -1);
-        arm(m, 1);
+        m.of(Mesh.GRANITE, 0xC6B7AA, 0.82f, Mesh.DULL);
+        m.stone(0f, 0f, 0.03f, 0.105f, 0.100f, 0.105f, 4.5f, 0.03f, 41, 16);
+        m.stone(0f, 0f, 0.235f, 0.080f, 0.076f, 0.125f, 5f, 0.03f, 43, 16);
+        m.stone(0f, 0f, 0.455f, 0.066f, 0.062f, 0.115f, 5f, 0.03f, 47, 14);
+        return m;
+    }
+
+    static final float REACH = 0.55f;
+    /** Where the elbow of the left arm is, as its mesh has it. */
+    static final float[] ELBOW = {-0.47f, -0.055f, 0.62f};
+
+    static Mesh hand(int side) {
+        Mesh m = new Mesh();
+        arm(m, side);
         return m;
     }
 

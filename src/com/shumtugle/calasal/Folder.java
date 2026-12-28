@@ -29,7 +29,7 @@ final class Folder {
     private float[][] place;
     private Hall up;
     private Lot hall;
-    private float idle, rang, sweep, horned, hung;
+    private float idle, rang, sweep, horned;
     private int shown = -1, mine, passed;
     private boolean paid, leapt;
     private float angle = Float.NaN, side = Float.NaN;
@@ -222,15 +222,7 @@ final class Folder {
         return phase == RACE && k >= 0 && w.y < at[k][1] - 9f && (w.feet.state == Foot.GROUND || w.feet.state == Foot.LIFT || w.feet.state == Foot.CLIMB);
     }
 
-    String hint() {
-        if (phase == ERRAND) return t > 12f ? null : waits() ? "hint.waits" : "hint.lifted";
-        if (phase == RACE) {
-            if (fell()) return hung > 0.7f && hung < 9f ? "hint.fell" : null;
-            if (!leapt && passed >= 1) return "hint.leap";
-            return t < 8f ? "hint.roofs" : null;
-        }
-        return phase == BRING && t < 10f ? "hint.hall" : null;
-    }
+    String hint() { return phase == RACE && !fell() && !leapt && passed >= 1 ? "hint.leap" : null; }
 
     /** Where to: the pickup, the lift, the next sheet, the town hall's door; which sign that is; -1, none. */
     int goal(float[] o) {
@@ -335,15 +327,13 @@ final class Folder {
     private void race() {
         phase = RACE;
         t = 0f;
-        sweep = hung = 0f;
+        sweep = 0f;
         w.cars.horns++;
         w.log.say("on the roof: the race is on");
     }
 
     /** Whatever sheet one comes by is one's own. */
     private void sheets(float dt) {
-        boolean down = fell();
-        hung = down ? hung + dt : 0f;
         sweep += dt;
         for (int i = 0; i < MANY; i++) {
             float d = far(at[i][0], at[i][2]);
