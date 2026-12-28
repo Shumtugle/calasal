@@ -45,6 +45,9 @@ final class Sound {
         synth.chop = w.room.open ? 0.3f * w.copter.loud : w.copter.loud;
         synth.chopPan = w.copter.pan;
         synth.rustles = w.folder.rustles;
+        synth.clinks = w.glass.clinks;
+        synth.rings = w.lamps.rings;
+        if (w.cars != null) synth.thuds = w.cars.truck.thuds;
         synth.chase = w.room.open ? 0f : w.folder.phase == Folder.RACE || w.folder.phase == Folder.BRING ? 0.62f : g != null ? 0.55f + 0.45f * Math.max(0f, Math.min(1f, (70f - d) / 45f)) : 0f;
         synth.fire = b == null || w.room.open ? 0f : b.burning() / (1f + (float) Math.hypot(b.x - w.eyeX, b.z - w.eyeZ) / 7f);
         synth.hiss = w.heat.hiss;

@@ -141,6 +141,13 @@ void main() {
             d = min(d, min(seg(p, vec2(-0.50, 0.16), vec2(-0.30, 0.16)), seg(p, vec2(0.50, 0.16), vec2(0.30, 0.16))) - 0.075);
             d = min(d, min(seg(p, vec2(-0.12, -0.02), vec2(0.12, -0.02)) - 0.05, max(abs(length(p - vec2(0.0, -0.30)) - 0.15) - 0.05, -1.0)));
         }
+        if (uValue == 3) {
+            // from where it is seen: an eye
+            vec2 q = vec2(p.x, abs(p.y));
+            d = abs(length(q - vec2(0.0, -0.36)) - 0.62) - 0.045;
+            d = max(d, -q.y);
+            d = min(d, length(p) - 0.14);
+        }
         a = smoothstep(e, 0.0, d) * (uValue == 2 ? 0.3 : 1.0);
     } else if (uWhat == 9) {
         // a compass: marks round it, the needle's red half to the north
@@ -215,6 +222,29 @@ void main() {
             for (int i = -1; i <= 1; i++) d = min(d, max(abs(p.x - 0.25 * float(i)) - 0.075, max(0.27 - p.y, p.y - 0.42 - (i == 0 ? 0.07 : 0.0))));
             float l = length(p - vec2(0.0, -0.10)), g = atan(p.y + 0.10, p.x);
             d = min(d, max(abs(l - 0.135) - 0.035, 0.7 - abs(g)));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 19 && uWhat == 6) {
+            // a steering wheel
+            float l = length(p), d = abs(l - 0.43) - 0.065;
+            d = min(d, l - 0.13);
+            d = min(d, max(abs(p.y) - 0.055, l - 0.42));
+            d = min(d, max(max(abs(p.x) - 0.055, l - 0.42), p.y));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 20 && uWhat == 6) {
+            // a street lamp: a tall thin post, a small lantern under a pointed hood, its light to both sides
+            float w = 0.12 + 0.10 * clamp((p.y - 0.02) / 0.28, 0.0, 1.0), d = abs(max(abs(p.x) - w, abs(p.y - 0.16) - 0.14)) - 0.028;
+            d = min(d, max(max(abs(p.x) * 0.55 + p.y - 0.53, 0.32 - p.y), abs(p.x) - 0.30));
+            d = min(d, length(p - vec2(0.0, 0.15)) - 0.065);
+            d = min(d, max(abs(p.x) - 0.040, abs(p.y + 0.29) - 0.28));
+            d = min(d, max(abs(p.x) - 0.15, abs(p.y + 0.56) - 0.04));
+            for (int i = 0; i < 2; i++) d = min(d, seg(vec2(abs(p.x), p.y), vec2(0.37, 0.24 - 0.17 * float(i)), vec2(0.52, 0.29 - 0.27 * float(i))) - 0.030);
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 21 && uWhat == 6) {
+            // a crate, a glass in it
+            vec2 q = vec2(abs(p.x), p.y + 0.16);
+            float d = abs(max(q.x - 0.40, abs(q.y) - 0.24)) - 0.045;
+            d = min(d, max(q.x - 0.40, abs(q.y) - 0.035));
+            d = min(d, max(q.x - 0.10 - 0.16 * clamp((p.y - 0.10) / 0.34, 0.0, 1.0), abs(p.y - 0.29) - 0.19));
             a = smoothstep(e, 0.0, d);
         } else if (uValue == 18 && uWhat == 6) {
             // a book lying open: two leaves that sag to the middle, lines on one

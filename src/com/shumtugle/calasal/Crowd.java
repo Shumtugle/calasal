@@ -239,6 +239,21 @@ final class Crowd {
             f.x = body[0];
             f.z = body[1];
         }
+        // round a pickup that stands there; out of the way of one that comes
+        Truck c = w.cars == null ? null : w.cars.truck;
+        if (c != null && c.there && p[2] != p[2] && Math.abs(c.car.y - f.y) < 2f) {
+            float cx = f.x - c.car.x, cz = f.z - c.car.z, cs = M4.cos(c.car.yaw), sn = M4.sin(c.car.yaw), u = cx * cs + cz * sn, v = cx * sn - cz * cs;
+            float ahead = c.drives() ? 8f + 1.4f * Math.abs(c.v) : 4.4f, wide = c.drives() ? 1.95f : 1.4f;
+            if (v < ahead && v > -4.4f && Math.abs(u) < wide) {
+                float side = u < 0f ? -1f : 1f, go = Math.min(wide - Math.abs(u), 2.9f * dt);
+                body[0] = f.x + side * go * cs;
+                body[1] = f.z + side * go * sn;
+                Solid.keepOut(body, 0.28f, f.y + 0.45f, f.y + 1.7f);
+                // by a wall it goes on the way it was going, and is past the sooner
+                f.x = body[0];
+                f.z = body[1];
+            }
+        }
         float rx = p[0] - q[0], rz = p[1] - q[1], l = rx * rx + rz * rz, k = l < 1e-4f ? 1f : Math.max(0f, Math.min(1f, ((f.x - q[0]) * rx + (f.z - q[1]) * rz) / l));
         float y = p[2] == p[2] && q[2] == q[2] ? q[2] + (p[2] - q[2]) * k : Solid.floor(f.x, f.z, f.y + 0.5f);
         f.y += (y - f.y) * Math.min(1f, dt * 14f);

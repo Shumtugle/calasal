@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.16";
+    static final String VERSION = "0.17";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -61,9 +61,14 @@ final class World {
     final Hunt hunt = new Hunt(this);
     final Folder folder = new Folder(this);
     final Copter copter = new Copter(this);
+    final Glass glass = new Glass(this);
+    final Lamps lamps = new Lamps(this);
 
     /** Whether there is a job on, whichever. */
-    boolean busy() { return hunt.on() || folder.on(); }
+    boolean busy() { return hunt.on() || folder.on() || glass.on(); }
+
+    /** Whether the brum is in its own pickup. */
+    boolean wheeled() { return cars != null && cars.truck.on(); }
 
     /** Whether a place may be in the picture: ahead of the eye, that is. */
     boolean sees(float px, float py, float pz) { return (px - eyeX) * M4.sin(eyeYaw) - (pz - eyeZ) * M4.cos(eyeYaw) > 0f; }
@@ -100,6 +105,8 @@ final class World {
 
     void mood(int m) {
         mood = m;
+        // by the next hour the town has set up again what was run down
+        lamps.mend(false);
         waves.set(m == STORM ? 2.5f : m == DAY || m == MORNING ? 0.85f : m == NIGHT ? 0.75f : 1.1f);
     }
 
@@ -141,7 +148,7 @@ final class World {
     /** Up off the ground; the machine does not. */
     void jump() {
         if (!foot || !tale.free()) return;
-        if (cars != null && cars.fare.on()) cars.fare.off(); else if (house.sits) house.rise(); else feet.jump();
+        if (wheeled()) { if (cars.truck.drives()) cars.truck.horn(); } else if (cars != null && cars.fare.on()) cars.fare.off(); else if (house.sits) house.rise(); else feet.jump();
     }
 
     /** A flick: far enough up or down, quickly enough, more so than aside; one at a time. */
@@ -229,7 +236,9 @@ final class World {
             alone = feet.state != Foot.SWIM && dx * dx + dz * dz > 45f * 45f ? alone + dt : 0f;
             if (alone > 4f) moor();
         } else aground = Math.max(0f, aground - dt);
+        lamps.update(dt);
         if (cars != null) {
+            cars.truck.update(dt);
             cars.update(dt);
             tale.carry();
         }
@@ -253,6 +262,7 @@ final class World {
         book.update(dt);
         hunt.update(dt);
         folder.update(dt);
+        glass.update(dt);
         copter.update(dt);
         offer.update();
         if (tale.cam != null) seat(tale.cam);
@@ -593,7 +603,7 @@ final class World {
             eyeZ = eye.z;
             eyeYaw = eye.yaw;
             eyePitch = eye.pitch;
-            eyeRoll = 0f;
+            eyeRoll = eye.roll;
             return;
         }
         // the head rides on a softer spring than the saddle

@@ -731,6 +731,14 @@ final class Render {
                 vCopter[3] = put(place.tailBlades, null);
                 vPaper = put(place.paper, null);
                 vFolder = put(place.boards, null);
+                vLampPost = put(place.lampPost, null);
+                vLampDark = put(place.lampDark, null);
+                vLampLit = put(place.lampLit, null);
+                vPane = put(place.lampPane, null);
+                vCrate = put(place.crate, null);
+                vRim = put(place.rim, null);
+                vCabin = put(place.cabin, null);
+                vKey = put(place.key, null);
                 return true;
             }
             case 13: {
@@ -747,6 +755,7 @@ final class Render {
                         // once: on a new surface all goes on where it was
                         if (w.hunt.all == null) w.hunt.bring(place.runners, place.streets);
                         if (w.folder.racers == null) w.folder.bring(place.runners);
+                        if (w.glass.many() == 0) w.glass.bring(place.runners);
                     }
                 return true;
             }
@@ -811,7 +820,8 @@ final class Render {
                 return true;
             }
             case 20: {
-                fMany = floats(Math.max(place.bushes.length, place.tufts.length));
+                fMany = floats(Math.max(place.posts.length, Math.max(place.bushes.length, place.tufts.length)));
+                lamp = new Kind(place.lampWhole, place.posts);
                 vBuoy = put(place.buoy, null);
                 glBindVertexArray(vBuoy);
                 bBuoy = many(w.buoys, 5);
@@ -1008,6 +1018,7 @@ final class Render {
         pDepths.use().matrix("uVP", shadowMat);
         for (int k = 0; k < 3; k++) palm[k].all();
         bush.all();
+        lamp.all();
         tree.all();
         cypressFar.all();
         glDisable(GL_POLYGON_OFFSET_FILL);
@@ -1047,8 +1058,36 @@ final class Render {
     private final int[] vHand = new int[2];
     private int vUpper;
 
+    /** Whether the eye is that of who drives. */
+    private boolean within() { return w.wheeled() && w.cars.truck.drives() && w.cars.truck.cabin && w.tale.cam == null && w.held5 == null && !w.room.open; }
+
+    /** How much of a small lamp is on in the cab, by the mood. */
+    private static final float[] LIT = {0.35f, 0f, 0.35f, 0.55f, 0.15f};
+
     private void rider(Program p) {
         inside(p, w.x, w.y, w.z);
+        if (within() && p != pDepth) {
+            // of oneself, the hands on the rim, and round with it
+            Cars.Car c = w.cars.truck.car;
+            p.set("uIn", LIT[mood], 0f).set("uNear", 1f);
+            for (int k = 0; k < 2; k++) {
+                float a = (k == 0 ? 2.60f : 0.54f) - c.steer * 2.6f, r = Carriage.RIM;
+                M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, Cars.slope(c) + c.pitch, c.roll + c.lean);
+                M4.place(onePut, Carriage.SEAT_X, 1.58f, -0.60f, 0f, -Carriage.LEANT, 0f);
+                M4.mul(turned, carPut, onePut);
+                M4.place(onePut, r * M4.cos(a), r * M4.sin(a), 0f, 0f, 0f, (k == 0 ? -0.10f : 0.10f) - c.steer * 1.1f);
+                M4.mul(turned, turned, onePut);
+                M4.place(onePut, 0f, 0f, 0f, 0f, 1.15f, 0f);
+                M4.mul(turned, turned, onePut);
+                M4.place(onePut, k == 0 ? 0.345f : -0.345f, -0.078f, -0.114f, 0f, 0f, 0f);
+                M4.mul(turned, turned, onePut);
+                p.matrix("uPut", turned);
+                draw(vHand[k], place.hands[k].count);
+            }
+            p.set("uIn", 0f, 0f).set("uNear", 0f);
+            p.matrix("uPut", ONE);
+            return;
+        }
         if (w.foot && vBrum != null) {
             // plainer in its shadow, in the mirror, and from far off
             float ex = w.x - w.eyeX, ey = w.y - w.eyeY, ez = w.z - w.eyeZ;
@@ -1193,9 +1232,13 @@ final class Render {
             if (d > (shade ? 49f : 280f * 280f) || !shade && !seen(c.x, c.y + 0.8f, c.z, 2.8f)) continue;
             boolean near = d < NEAR * NEAR && !shade;
             float slope = Cars.slope(c);
-            M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, slope + c.pitch, c.roll);
+            M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, slope + c.pitch, c.roll + c.lean);
             p.matrix("uPut", carPut);
-            draw((near ? vCar : vCarFar)[c.look], (near ? place.car : place.carFar)[c.look].count);
+            if (!shade && c.look == Cars.OWN && within()) {
+                p.set("uIn", LIT[mood], 0f);
+                draw(vCabin, place.cabin.count);
+            }
+            else draw((near ? vCar : vCarFar)[c.look], (near ? place.car : place.carFar)[c.look].count);
             if (c.duty && vDriver != null) {
                 boolean fine = d < 60f * 60f && !shade;
                 if (fine) {
@@ -1212,9 +1255,16 @@ final class Render {
                     draw(vDriverFar, place.driverFar.count);
                 }
             }
+            if (c.look == Cars.OWN && near) {
+                M4.place(onePut, Carriage.SEAT_X, 1.58f, -0.60f, 0f, -Carriage.LEANT, -c.steer * 2.6f);
+                M4.mul(wheelPut, carPut, onePut);
+                p.matrix("uPut", wheelPut);
+                draw(vRim, place.rim.count);
+                p.set("uIn", 0f, 0f);
+            }
             // farther off its wheels are of one piece with it
             if (!near) continue;
-            M4.place(carPut, c.x, c.y, c.z, c.yaw, slope, 0f);
+            M4.place(carPut, c.x, c.y, c.z, c.yaw, slope, c.lean);
             float[] m = Carriage.DIMS[c.kind];
             for (int k = 0; k < 4; k++) {
                 int side = k % 2;
@@ -1261,7 +1311,9 @@ final class Render {
             float dx = c.x - w.eyeX, dz = c.z - w.eyeZ;
             if (dx * dx + dz * dz >= NEAR * NEAR || !seen(c.x, c.y + 0.8f, c.z, 2.8f)) continue;
             if (p == null) p = clear();
-            M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, Cars.slope(c) + c.pitch, c.roll);
+            // the windscreen one looks through is not to be seen
+            if (c.look == Cars.OWN && within()) continue;
+            M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, Cars.slope(c) + c.pitch, c.roll + c.lean);
             p.matrix("uPut", carPut);
             draw(vGlass[c.kind], place.glass[c.kind].count);
         }
@@ -1324,6 +1376,9 @@ final class Render {
 
     private final int[] vCopter = new int[4];
     private int vPaper, vFolder;
+    private int vLampPost, vLampDark, vLampLit, vPane, vCrate, vRim, vKey, vCabin;
+    private Kind lamp;
+    private final float[] lampSent = new float[2];
     private final float[] flown = new float[16], turned = new float[16], both = new float[16];
 
     /** The helicopter, its blades about. */
@@ -1382,6 +1437,95 @@ final class Render {
                 for (int i = 0; i < 12; i++) turned[i] *= 1.75f;
                 p.matrix("uPut", turned);
                 draw(vFolder, place.boards.count);
+                p.set("uIn", 0f, 0f);
+            }
+        }
+        p.matrix("uPut", ONE);
+    }
+
+    /** The lamps that are not as the rest are: dark, leaning, lying. */
+    private void lamps(Program p) {
+        for (int i = 0; i < Lamps.ALL.size(); i++) {
+            Lamps.One a = Lamps.ALL.get(i);
+            if (!a.odd()) continue;
+            float dx = a.x - w.eyeX, dz = a.z - w.eyeZ;
+            if (dx * dx + dz * dz > 300f * 300f || !seen(a.x, a.y + 2f, a.z, 5f)) continue;
+            Lamps.put(a, turned);
+            p.matrix("uPut", turned);
+            draw(vLampPost, place.lampPost.count);
+            if (a.glass) draw(a.lit > 0.5f ? vLampLit : vLampDark, place.lampLit.count);
+        }
+        p.matrix("uPut", ONE);
+    }
+
+    private final float[] lampWas = new float[512];
+    private final float[] dead = new float[4];
+
+    /** What of the lamps is otherwise than it was: into the many, and onto the map of the lights. */
+    private void lights() {
+        int n = 0;
+        java.util.Arrays.fill(dead, 9999f);
+        int least = Place.LH, most = -1;
+        for (int i = 0; i < Lamps.ALL.size() && i < lampWas.length; i++) {
+            Lamps.One a = Lamps.ALL.get(i);
+            float on = a.lit > 0.5f ? 1f : 0f;
+            place.posts[i * 8 + 4] = a.odd() ? 0f : 1f;
+            if (a.light < 0) { if (on == 0f && n < 4) dead[n++] = a.x + (a.inner ? 1000f : 0f); continue; }
+            // told as how much there is less than one, so that at first nothing is
+            if (lampWas[i] == 1f - on) continue;
+            lampWas[i] = 1f - on;
+            int cz = (int) ((a.z - Place.LZ) / Place.LC), reach = (int) (38f / Place.LC) + 1;
+            for (int j = Math.max(0, cz - reach); j <= Math.min(Place.LH - 1, cz + reach); j++) for (int k = 0; k < Place.LW * 2; k++) {
+                int o = j * Place.LW * 2 + k;
+                if (place.whose[o] == a.light) place.lamps[o * 4 + 3] = on;
+            }
+            least = Math.min(least, Math.max(0, cz - reach));
+            most = Math.max(most, Math.min(Place.LH - 1, cz + reach));
+        }
+        if (most < least) return;
+        if (fLamps == null) fLamps = floats(place.lamps.length);
+        int row = Place.LW * 8;
+        fLamps.clear();
+        fLamps.put(place.lamps, least * row, (most - least + 1) * row).flip();
+        bind(10, GL_TEXTURE_2D, tLamps);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, least, Place.LW * 2, most - least + 1, GL_RGBA, GL_FLOAT, fLamps);
+    }
+
+    private FloatBuffer fLamps;
+
+    /** The third job's things: crates, the glass in the air, who rides behind; the key on its peg, the glass on the shelf. */
+    private void glass(Program p) {
+        Glass g = w.glass;
+        if (g.phase >= Glass.LOAD || g.phase == Glass.CALL && g.page >= 1) for (int i = 0; i < Glass.CRATES; i++) {
+            float[] a = g.crate[i];
+            if (!seen(a[0], a[1] + 0.3f, a[2], 0.8f)) continue;
+            Cars.Car c = w.cars.truck.car;
+            boolean in = g.at[i] == 3;
+            M4.place(turned, a[0], a[1], a[2], a[3], in && i != 2 ? c.was + c.pitch : 0f, in && i != 2 ? c.roll + c.lean : 0f);
+            p.matrix("uPut", turned);
+            draw(vCrate, place.crate.count);
+        }
+        if (g.phase == Glass.DRIVE && g.pane(turned)) {
+            p.matrix("uPut", turned);
+            draw(vPane, place.lampPane.count);
+        }
+        if (g.helps() && vRunner != null && seen(g.helperX(), g.helperY() + 1.2f, g.helperZ(), 1.8f)) for (int i = 0; i < vRunner[g.who].length; i++) if (g.helper.on[i] != null) {
+            p.matrix("uPut", g.helper.put[i]);
+            draw(vRunner[g.who][i], g.helper.on[i].count);
+        }
+        if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 45f) {
+            if (w.cars != null && w.cars.truck.kept() && !w.cars.truck.on()) {
+                Garage.peg(turned);
+                p.matrix("uPut", turned);
+                draw(vKey, place.key.count);
+            }
+            if (g.done) {
+                float x = House.x(Home.RELIC3[0], Home.RELIC3[2]), y = Home.lot.floor + Home.RELIC3[1], z = House.z(Home.RELIC3[0], Home.RELIC3[2]);
+                inside(p, x, y - 0.8f, z);
+                M4.place(turned, x, y + 0.012f, z, 0.4f, 0f, 0f);
+                p.matrix("uPut", turned);
+                draw(vPane, place.lampPane.count);
                 p.set("uIn", 0f, 0f);
             }
         }
@@ -1480,7 +1624,7 @@ final class Render {
         p.set("uSun", sun[0], sun[1], sun[2]).set("uSunCol", m[2], m[3], m[4]);
         p.matrix("uShadowMat", shadowMat).matrix("uCloseMat", closeMat);
         p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, Town.MIRROR_Z).set("uFog", m[8]).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uSkyLod", (float) SKY_LODS);
-        p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT);
+        p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT).set("uDead", dead[0], dead[1], dead[2], dead[3]);
         if (w.room.open) {
             // the lantern on its beam, turned to the slate: from over and behind, a little to the left
             float[] o = roomPut;
@@ -1492,6 +1636,8 @@ final class Render {
             float best = 70f * 70f;
             for (int i = 0; i < w.cars.all.length; i++) {
                 Cars.Car a = w.cars.all[i];
+                // one's own, left standing, has its lamps out
+                if (a.look == Cars.OWN && !w.wheeled()) continue;
                 float dx = a.x - w.x, dz = a.z - w.z, d = dx * dx + dz * dz;
                 if (d < best) { best = d; c = a; }
             }
@@ -1560,6 +1706,7 @@ final class Render {
         glDisable(GL_CULL_FACE);
         if ((without & Trial.PLANTS) == 0) {
             scene(pPlant, eyeVP, clip);
+            lamp.show(0f, ALL, 0.6f, 2.3f, false);
             for (int k = 0; k < 3; k++) {
                 if (!mirror) palm[k].show(0f, PALM_NEAR, 6f, 5f, false);
                 palmFar[k].show(mirror ? 0f : PALM_NEAR, ALL, 6f, 5f, false);
@@ -1587,6 +1734,8 @@ final class Render {
             racers(pSolid);
             copter(pSolid);
             cage(pSolid);
+            lamps(pSolid);
+            glass(pSolid);
             town(pSolid);
             cars(pSolid);
         }
@@ -1811,6 +1960,7 @@ final class Render {
             lo[2] = Math.min(lo[2], f.z - 0.9f); hi[2] = Math.max(hi[2], f.z + 0.9f);
             lo[1] = Math.min(lo[1], f.y - 0.3f); hi[1] = Math.max(hi[1], f.y + 2f);
         }
+        lights();
         light(closeMat, lo, hi);
         glBindFramebuffer(GL_FRAMEBUFFER, fClose);
         glViewport(0, 0, CLOSE, CLOSE);
@@ -1979,13 +2129,13 @@ final class Render {
         if (w.room.open) return -1;
         for (int k = 0; k < buttons(); k++) {
             float dx = x - buttonX(k), dy = y - u * 1.6f;
-            if (dx * dx + dy * dy < u * u * 1.35f) return w.tale.filmed() ? 2 : k == 0 ? 0 : k == 1 ? 4 : 1;
+            if (dx * dx + dy * dy < u * u * 1.35f) return w.tale.filmed() ? 2 : k == 0 ? 0 : k == 1 ? 4 : k == 3 ? 5 : 1;
         }
         return -1;
     }
 
     /** From the right: all stands still, or past the film; the compass; and, when it is of use, the machine's. */
-    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.mayRide() || w.house.sits || w.cars != null && w.cars.fare.on() ? 3 : 2; }
+    private int buttons() { return w.tale.filmed() || w.tale.cam != null ? 1 : w.wheeled() ? w.cars.truck.drives() ? 4 : 2 : w.mayRide() || w.house.sits || w.cars != null && w.cars.fare.on() ? 3 : 2; }
 
     /** Whether the place is told in numbers under the compass. */
     boolean placed;
@@ -2050,7 +2200,7 @@ final class Render {
             return;
         }
         for (int k = 0, n = buttons(); k < n; k++) {
-            pHud.set("uTone", k == 2 && meant() ? 1 : 0).set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 2 && w.foot && !w.house.sits && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
+            pHud.set("uTone", k == 2 && meant() ? 1 : 0).set("uWhat", filmed ? 5 : k == 0 ? 8 : k == 1 ? 9 : 4).set("uValue", k == 3 ? 3 : k == 2 && w.foot && !w.wheeled() && !w.house.sits && !(w.cars != null && w.cars.fare.on()) ? 1 : 0).set("uPx", u);
             // north is behind one who looks out to sea
             pHud.set("uTurn", 3.14159f - w.eyeYaw);
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
@@ -2207,6 +2357,7 @@ final class Render {
     /** Whether the third button is what is to be touched now: up on the machine, or down off whatever one is on. */
     private boolean meant() {
         if (w.house.sits) return true;
+        if (w.wheeled()) return Math.abs(w.cars.truck.v) < 1f;
         if (w.cars != null && w.cars.fare.on()) return true;
         return w.foot ? w.mayRide() && w.tale.step != Prologue.BACK : w.tale.step == Prologue.BACK ? w.tale.moored() || w.aground > 0f : w.aground > 0f;
     }
@@ -2226,7 +2377,7 @@ final class Render {
         if (out) x = (ahead < 0.1f ? (a < 0f ? -1f : 1f) : Math.signum(x)) * ex;
         y = Math.max(-0.25f, Math.min(ey, out ? 0.05f : y));
         float s = u * 0.72f, px = (x * 0.5f + 0.5f) * sw, py = (0.5f - y * 0.5f) * sh;
-        pHud.use().set("uWhat", 6).set("uValue", what).set("uTone", touched(what) ? 1 : 0).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
+        pHud.use().set("uWhat", 6).set("uValue", what).set("uTone", w.glass.hurried() ? 2 : touched(what) ? 1 : 0).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         if (out) {
             float side = x < 0f ? -1f : 1f;
@@ -2452,7 +2603,7 @@ final class Render {
         asked = false;
         cardTop = 1e9f;
         if (w.book.open) { book(u); hint = null; hinted = 0f; return; }
-        if ("brief".equals(card) || "gust".equals(card)) {
+        if ("brief".equals(card) || "gust".equals(card) || "dark".equals(card)) {
             // two lines under a living picture, with nothing round them
             int[] b = page(card, u * 0.80f, Math.round(sw * 0.88f), Letters.PLAIN, true);
             float y = sh * (aspect < 1f ? 0.80f : 0.76f), in = Math.min(1f, q.t * 3f);

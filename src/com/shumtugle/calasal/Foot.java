@@ -106,6 +106,7 @@ final class Foot {
     void turn(float by) {
         if (state == CLIMB || state == LIFT) return;
         if (state == SITS) {
+            if (w.wheeled()) return;
             if (w.cars != null && w.cars.fare.on()) w.cars.fare.turn(by); else if (w.house.sits) w.house.turn(by);
             return;
         }
@@ -613,6 +614,12 @@ final class Foot {
         }
         if (state == SITS) {
             b.hung(true, dt);
+            if (w.wheeled() && w.cars.truck.drives()) {
+                Truck c = w.cars.truck;
+                Duty.hold(v, -1.4f * c.lead, c.nod, Math.max(-1.1f, Math.min(1.1f, c.car.steer * 2.6f)), b.q, b.p);
+                b.set(w.x, w.y + 0.55f, w.z, w.yaw);
+                return;
+            }
             float a = 0.05f * M4.sin(w.time * 0.9f);
             Poses.sit(v, -0.05f + 0.03f * M4.sin(w.time * 1.3f), 1.25f, 1.05f, 0.35f * M4.sin(w.time * 0.43f), 0.05f, SEAT_L, SEAT_R, b.q, b.p);
             cast(b);
@@ -657,6 +664,7 @@ final class Foot {
         float land = landT < 0.45f ? (1f - ease(0.2f, 0.45f, landT)) * (1f - ease(1.5f, 4.5f, w.speed)) : 0f;
         b.over(v.motion("jump_land"), 0.08f + landT * 1.3f, land);
         cast(b);
+        if (w.glass.carries()) { b.swing(8, 10, 8, 1.15f, 0.12f); b.swing(12, 14, 12, 1.15f, -0.12f); }
         b.bow = bow;
         b.sway = sway;
         b.reach = reach;

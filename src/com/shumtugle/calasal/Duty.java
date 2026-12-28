@@ -230,7 +230,16 @@ final class Duty {
                 if (Math.abs(c.x - car.x) + Math.abs(c.z - car.z) > 40f) continue;
                 for (int e = -1; e <= 1; e += 2) stop = Math.min(stop, waited > 5f ? 99f : cars.clear(car, c.x + 1.3f * e * M4.sin(c.yaw), c.y, c.z - 1.3f * e * M4.cos(c.yaw), 0.95f) - 2.4f);
             }
-            if (!aboard && w.foot) {
+            if (cars.truck.there) {
+                // one's own, left standing or going before it
+                Cars.Car c = cars.truck.car;
+                float d = 99f;
+                for (int e = -1; e <= 1; e++) d = Math.min(d, cars.clear(car, c.x + 1.9f * e * M4.sin(c.yaw), c.y, c.z - 1.9f * e * M4.cos(c.yaw), 0.95f));
+                stop = Math.min(stop, d - 2.6f);
+                if (d < 5f && waited > 2.5f && car.wantAside == 0f) car.wantAside = 2.7f;
+                else if (car.wantAside > 2f && d > 40f && !cars.by(car, c.x, c.z)) car.wantAside = 0f;
+            }
+            if (!aboard && w.foot && !cars.truck.on()) {
                 float d = cars.clear(car, w.x, w.y, w.z, 0.8f) - 3.5f;
                 stop = Math.min(stop, d);
                 if (d < 5f && waited > 2.5f && horned > 4.5f) { horned = 0f; cars.horns++; }
@@ -273,7 +282,7 @@ final class Duty {
                 w.tale.dark = 0.7f;
             } else if (car.s > shop - 0.4f && car.v < 0.15f) { state = DROPS; t = 0f; }
         } else if (state == DROPS) {
-            if (!aboard && !w.hunt.held() && !w.folder.held() && t > 6f && dx * dx + dz * dz > 5f * 5f) { state = ROUND; t = 0f; }
+            if (!aboard && !w.hunt.held() && !w.folder.held() && !w.glass.held() && t > 6f && dx * dx + dz * dz > 5f * 5f) { state = ROUND; t = 0f; }
         } else if (state == ATTENDS) {
             if (dx * dx + dz * dz > 60f * 60f || t > 60f) { state = ROUND; t = 0f; }
         } else if (state == HOMES) {
@@ -593,7 +602,7 @@ final class Duty {
 
     // ---- who drives ----
 
-    private static final float[] LEFT = new float[3], RIGHT = new float[3];
+    static final float[] LEFT = new float[3], RIGHT = new float[3];
 
     /** The one at the wheel as it sits now: into its bones, on the car as it stands. */
     void pose(Brum b) {
@@ -601,6 +610,14 @@ final class Duty {
         sit(b.moves, -look, nod, press, car.steer, b.q, b.p);
         M4.point(p3, put, Carriage.SEAT_X, Carriage.SEAT_Y, Carriage.SEAT_Z);
         b.set(p3[0], p3[1], p3[2], car.yaw);
+    }
+
+    /** The same at one's own wheel, which is wider: the hands go round with its rim. */
+    static void hold(Moves v, float look, float nod, float turn, float[] q, float[] p) {
+        float r = Carriage.RIM - 0.01f, c = r * M4.cos(turn), s = r * M4.sin(turn), up = M4.cos(Carriage.LEANT), on = M4.sin(Carriage.LEANT);
+        LEFT[0] = -c; LEFT[1] = 0.40f - s * up; LEFT[2] = -0.50f + s * on;
+        RIGHT[0] = c; RIGHT[1] = 0.40f + s * up; RIGHT[2] = -0.50f - s * on;
+        Poses.sit(v, 0.06f, 1.35f, 1.0f, look, nod, LEFT, RIGHT, q, p);
     }
 
     static void sit(Moves v, float look, float nod, float press, float steer, float[] q, float[] p) {

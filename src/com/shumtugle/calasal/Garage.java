@@ -224,6 +224,24 @@ final class Garage {
         return Math.max(g, e * k);
     }
 
+    /** Where the first peg is, in the world; which way it looks. */
+    static void peg(float[] o) { M4.place(o, wx(1.88f, DEEP - WALL - 0.135f), floor + 1.80f, wz(1.88f, DEEP - WALL - 0.135f), yaw, 0f, 0f); }
+
+    /** A key on a ring with a tag, hung from nought. */
+    static Mesh key() {
+        final Mesh m = new Mesh();
+        m.of(Mesh.PLASTER, 0xC79A48, 0.28f, Mesh.METAL);
+        float[] ring = new float[13 * 4];
+        for (int i = 0; i <= 12; i++) { ring[i * 4] = 0.042f * M4.cos(i * 0.5236f); ring[i * 4 + 1] = -0.042f + 0.042f * M4.sin(i * 0.5236f); ring[i * 4 + 2] = 0f; ring[i * 4 + 3] = 0.006f; }
+        m.pipe(ring, 6);
+        m.pipe(new float[]{0f, -0.08f, 0f, 0.012f, 0.015f, -0.26f, 0f, 0.012f}, 7);
+        m.box(0.015f, -0.26f, -0.007f, 0.070f, -0.235f, 0.007f);
+        m.box(0.013f, -0.225f, -0.007f, 0.055f, -0.205f, 0.007f);
+        m.of(Mesh.PLASTER, 0x2C8A82, 0.5f, Mesh.PAINT);
+        m.box(-0.075f, -0.215f, -0.006f, -0.020f, -0.085f, 0.006f);
+        return m.trim();
+    }
+
     // ---- what is in it ----
 
     /** A stripe of paint on the floor from one place to another, so broad. */

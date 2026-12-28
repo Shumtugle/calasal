@@ -35,6 +35,11 @@ final class Place {
     final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
     Mesh panes;
     /** The plate by it: with the one name, and with the other over it. */
+    /** A street lamp: whole and burning, its post, its glass dark and burning; a glass off its post, a crate of them; one's own steering wheel, a key. */
+    Mesh lampWhole, lampPost, lampDark, lampLit, lampPane, crate, rim, key, cabin;
+    /** All the lamps, as many of one; which of them each light on the map is. */
+    float[] posts;
+    int[] whose;
     final Mesh[] plate = {Plate.of(false), Plate.of(true)};
     /** Those who run and cannot stop; the board on a brow, alight there, gone out by itself; the streets they run. */
     Brum[] runners;
@@ -156,6 +161,15 @@ final class Place {
                 blades = Copter.blades(false);
                 tailBlades = Copter.blades(true);
                 paper = Folder.paper();
+                lampPost = Lamps.post();
+                lampLit = Lamps.glass(true);
+                lampDark = Lamps.glass(false);
+                lampWhole = Mesh.join(new Mesh[]{lampPost, lampLit});
+                lampPane = Lamps.pane();
+                crate = Glass.box();
+                rim = Carriage.rim();
+                cabin = Carriage.cabin();
+                key = Garage.key();
                 boards = Folder.boards();
                 ground();
                 water();
@@ -210,6 +224,11 @@ final class Place {
             System.arraycopy(new float[]{a[0], a[1], a[2], i * 1.9f, a[3], 0.1f * Noise.hash(i, 5, 2), i * 2.3f, 0f}, 0, cypresses, i * 8, 8);
         }
         lamps();
+        posts = new float[Lamps.ALL.size() * 8];
+        for (int i = 0; i < Lamps.ALL.size(); i++) {
+            Lamps.One a = Lamps.ALL.get(i);
+            System.arraycopy(new float[]{a.x, a.y, a.z, i * 0.7f, 1f, 0f, 0f, 0f}, 0, posts, i * 8, 8);
+        }
         bush = Plants.bush(2, false);
         bushFar = Plants.bush(2, true);
         bushes = Plants.bushes(0);
@@ -371,6 +390,8 @@ final class Place {
 
     private void lamps() {
         lamps = new float[LW * LH * 8];
+        whose = new int[LW * LH * 2];
+        java.util.Arrays.fill(whose, -1);
         float[] l = Quarter.lights;
         for (int j = 0; j < LH; j++) for (int i = 0; i < LW; i++) {
             float x = LX + (i + 0.5f) * LC, z = LZ + (j + 0.5f) * LC;
@@ -386,6 +407,7 @@ final class Place {
                 if (k < 0) continue;
                 System.arraycopy(l, k, lamps, o, 3);
                 lamps[o + 3] = 1f;
+                whose[o / 4] = k / 3;
             }
         }
     }

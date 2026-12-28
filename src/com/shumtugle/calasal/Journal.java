@@ -11,7 +11,7 @@ final class Journal {
     private static final String[] STEPS = {"title", "film", "call", "to the puppy", "back with it", "ashore", "to the vets", "meeting", "given", "free", "pickup calls", "ride home", "at the house", "first morning", "out of the window"};
     private static final String[] STATES = {"on foot", "in the air", "swims", "climbs", "in a lift", "sits"};
     private static final String[] RUNS = {"away", "runs", "struck", "sits", "rises", "walks off", "falls", "lies", "stands in its place"};
-    private static final String[] SIGNS = {"puppy", "machine", "shore", "ladder", "pickup", "lift", "sofa", "hours", "house", "window", "board", "mallet", "again", "lit board", "dead board", "bench", "sheet", "crest", "book"};
+    private static final String[] SIGNS = {"puppy", "machine", "shore", "ladder", "pickup", "lift", "sofa", "hours", "house", "window", "board", "mallet", "again", "lit board", "dead board", "bench", "sheet", "crest", "book", "wheel", "lamp", "crate"};
     private static final int KEPT = 60;
     private final World w;
     /** How fast it is drawn, how large, how hot the phone is; told from outside. */
@@ -80,7 +80,7 @@ final class Journal {
             air = 0f;
         }
         if (s == Foot.AIR) air += dt;
-        boolean r = w.cars != null && w.cars.fare.on();
+        boolean r = w.cars != null && w.cars.fare.on() && w.cars.fare.car != null;
         if (r != rides) { rides = r; say(r ? "gets up on a pickup" : "gets off the pickup"); }
         if (w.house.in() != in) { in = w.house.in(); say(in ? "in at the house's door" : "out of the house"); }
         if (w.house.sits != sits) { sits = w.house.sits; say(sits ? "on the sofa" : "up from the sofa"); }
@@ -94,7 +94,7 @@ final class Journal {
         if (slowT == 0f && fps > 40) slow = false;
         if ((next -= dt) < 0f) {
             next = 5f;
-            say(String.format(java.util.Locale.ROOT, ". %s %.1f m/s to %d, %d fps %d%%%s", s == -2 ? "scooter" : r ? "rides" : of(STATES, s), r ? w.cars.fare.car.v : w.speed, Math.floorMod(Math.round((float) Math.toDegrees(w.yaw)), 360), fps, percent, heat > 0 ? " heat " + heat : ""));
+            say(String.format(java.util.Locale.ROOT, ". %s %.1f m/s to %d, %d fps %d%%%s", s == -2 ? "scooter" : w.wheeled() ? "drives" : r ? "rides" : of(STATES, s), r ? w.cars.fare.car.v : w.speed, Math.floorMod(Math.round((float) Math.toDegrees(w.yaw)), 360), fps, percent, heat > 0 ? " heat " + heat : ""));
         }
     }
 

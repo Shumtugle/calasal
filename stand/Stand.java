@@ -322,6 +322,116 @@ public final class Stand {
                 d.time = 0.4f;
                 r.frame(dt);
                 save(w, h, new File(out, c[7] + ".png"), "png");
+            } else if (c[0].equals("glass")) {
+                // glass SECONDS: the third job called, so far into the call; glass load: at the crates; glass drive S: at the wheel on the boulevard, so far along it
+                world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.sits = false;
+                world.foot = true;
+                if (!world.glass.on()) world.glass.begin();
+                if (c[1].equals("load") || c[1].equals("drive")) {
+                    for (int i = 0; i < 1500 && world.glass.phase == Glass.CALL; i++) { world.update(1f / 60f); if (i % 40 == 39) world.tale.touch(); }
+                    world.put(Quarter.workshop.wx(24f, -4f), Quarter.workshop.wz(24f, -4f), 0f);
+                    world.feet.place();
+                    for (int i = 0; i < 30; i++) world.update(1f / 60f);
+                    if (c[1].equals("drive")) {
+                        for (int i = 0; i < 3; i++) { world.glass.at[i] = 2; }
+                        for (int i = 0; i < 100; i++) world.update(1f / 60f);
+                        float[] q = new float[4];
+                        Ways.at(Ways.BOULEVARD, f(c[2]), q);
+                        world.cars.truck.put(q[0] + 2.8f * q[3], q[1] - 2.8f * q[2], (float) Math.atan2(-q[2], q[3]));
+                        world.cars.truck.enter();
+                        for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                    }
+                } else if (c[1].equals("done")) {
+                    // glass done SECONDS: all of it alight, so far into the last of the film
+                    for (int i = 0; i < 1500 && world.glass.phase == Glass.CALL; i++) { world.update(1f / 60f); if (i % 40 == 39) world.tale.touch(); }
+                    world.put(Quarter.workshop.wx(24f, -4f), Quarter.workshop.wz(24f, -4f), 0f);
+                    world.feet.place();
+                    for (int i = 0; i < 30; i++) world.update(1f / 60f);
+                    for (int i = 0; i < 3; i++) world.glass.at[i] = 2;
+                    for (int i = 0; i < 100; i++) world.update(1f / 60f);
+                    float[] q = new float[4];
+                    Ways.at(Ways.BOULEVARD, 14f, q);
+                    world.cars.truck.put(q[0] + 2.8f * q[3], q[1] - 2.8f * q[2], (float) Math.atan2(-q[2], q[3]));
+                    world.cars.truck.enter();
+                    for (Lamps.One l : Lamps.ALL) if (!l.glass) world.lamps.glaze(l);
+                    for (float t = 0f; t < f(c[2]) + 1f; t += 1f / 60f) world.update(1f / 60f);
+                } else for (float q = 0f; q < f(c[1]); q += 1f / 60f) world.update(1f / 60f);
+            } else if (c[0].equals("wheel")) {
+                // wheel X Z DEG: at the wheel of one's own there; gas SEC ASIDE: the finger down so long, drawn so far aside; view: from within or behind
+                world.tale.home = world.tale.rode = world.house.slept = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.sits = false;
+                world.tale.cam = null;
+                world.held5 = null;
+                world.foot = true;
+                world.cars.truck.put(f(c[1]), f(c[2]), (float) Math.toRadians(f(c[3])));
+                world.cars.truck.enter();
+                world.update(0.02f);
+            } else if (c[0].equals("ram")) {
+                // ram N METERS SEC: one's own before the Nth lamp of the boulevard, so far off, and into it for so long
+                int n = 0;
+                Lamps.One l = null;
+                for (Lamps.One q : Lamps.ALL) if (q.line == Ways.BOULEVARD && n++ == (int) f(c[1])) l = q;
+                float[] q = new float[4];
+                Ways.at(Ways.BOULEVARD, l.s, q);
+                float bx = l.x - q[0], bz = l.z - q[1], bl = (float) Math.hypot(bx, bz), sn = -q[2] * 0.82f + bx / bl * 0.57f, cs = -q[3] * 0.82f + bz / bl * 0.57f, yaw = (float) Math.atan2(sn, -cs);
+                world.tale.home = world.tale.rode = world.house.slept = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.sits = false;
+                world.foot = true;
+                world.cars.truck.put(l.x - sn * f(c[2]), l.z - cs * f(c[2]), yaw);
+                world.cars.truck.enter();
+                world.press(500f, 1500f);
+                for (int i = 0; i < f(c[3]) * 60; i++) {
+                    float d = (float) Math.IEEEremainder(Math.atan2(l.x - world.cars.truck.car.x, -(l.z - world.cars.truck.car.z)) - world.cars.truck.car.yaw, 2 * Math.PI);
+                    if (l.state == Lamps.UP) world.move(500f + world.unit * Math.max(-1f, Math.min(1f, d * 3f)), 1500f);
+                    world.update(1f / 60f);
+                }
+                world.release();
+            } else if (c[0].equals("fells")) {
+                // fells N SEC: the Nth lamp of the boulevard run down, the pickup before it, so long ago
+                int n = 0;
+                Lamps.One l = null;
+                for (Lamps.One q : Lamps.ALL) if (q.line == Ways.BOULEVARD && n++ == (int) f(c[1])) l = q;
+                float[] q = new float[4];
+                Ways.at(Ways.BOULEVARD, l.s, q);
+                world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = world.glass.done = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.sits = false;
+                world.foot = true;
+                float bx = l.x - q[0], bz = l.z - q[1], bl = (float) Math.hypot(bx, bz);
+                world.cars.truck.put(q[0] - bx / bl * 2.8f + q[2] * 16f, q[1] - bz / bl * 2.8f + q[3] * 16f, (float) Math.atan2(q[2], -q[3]));
+                world.put(q[0] - 1f * bx / bl - q[2] * 3f, q[1] - 1f * bz / bl - q[3] * 3f, (float) Math.atan2(bx + q[2] * 5f, -(bz + q[3] * 5f)));
+                world.feet.place();
+                world.eye.cut();
+                for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                world.lamps.strike(l, bx / bl * 0.8f - q[2] * 0.6f, bz / bl * 0.8f - q[3] * 0.6f, 8f);
+                for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f);
+            } else if (c[0].equals("bay")) {
+                // bay U V Y TU TV TY: the eye by the garage, looking at a place there, one's own pickup at home
+                world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = world.glass.done = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.put(false);
+                world.cars.truck.garage();
+                for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                float gx = Garage.wx(f(c[1]), f(c[2])), gz = Garage.wz(f(c[1]), f(c[2])), hx = Garage.wx(f(c[4]), f(c[5])) - gx, hz = Garage.wz(f(c[4]), f(c[5])) - gz;
+                world.held5 = new float[]{gx, Garage.floor + f(c[3]), gz, (float) Math.atan2(hx, -hz), (float) Math.atan2(f(c[6]) - f(c[3]), Math.hypot(hx, hz))};
+                world.look5();
+            } else if (c[0].equals("gas")) {
+                world.press(500f, 1500f);
+                world.move(500f + world.unit * f(c[2]), 1500f);
+                for (int i = 0; i < f(c[1]) * 60; i++) world.update(1f / 60f);
+                world.release();
+            } else if (c[0].equals("view")) {
+                world.cars.truck.cabin = !world.cars.truck.cabin;
+                world.update(0.02f);
             } else if (c[0].equals("sign")) {
                 // sign: the sign that floats over the nearest thing is touched
                 System.out.println("sign " + world.offer.what);

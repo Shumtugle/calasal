@@ -72,6 +72,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.hunt.done = keptHunted = kept.getBoolean("hunted", false);
         world.folder.done = keptFolded = kept.getBoolean("folded", false);
         world.folder.found = keptFound = kept.getBoolean("found", false);
+        world.glass.done = keptGlass = kept.getBoolean("glass", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
         // tried last time and never come to an end: better not
@@ -101,7 +102,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
 
     private boolean settled;
-    private boolean keptHome, keptRode, keptSlept, keptHunted, keptFolded, keptFound;
+    private boolean keptHome, keptRode, keptSlept, keptHunted, keptFolded, keptFound, keptGlass;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -220,6 +221,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 settled = true;
                 kept.edit().putBoolean("aside", false).apply();
                 if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
+                if (world.glass.done && world.cars != null) { world.cars.truck.cabin = kept.getBoolean("cabin", true); world.cars.truck.garage(); }
                 world.tale.dark = 0f;
                 world.tale.titled();
                 render.dawn = 1f;
@@ -284,6 +286,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 keptFound = world.folder.found;
                 kept.edit().putBoolean("folded", keptFolded).putBoolean("found", keptFound).apply();
             }
+            if (world.glass.done != keptGlass) {
+                keptGlass = world.glass.done;
+                kept.edit().putBoolean("glass", keptGlass).apply();
+            }
             if (world.house.slept != keptSlept) {
                 keptSlept = world.house.slept;
                 kept.edit().putBoolean("slept", keptSlept).putInt("mood", world.mood).apply();
@@ -347,8 +353,9 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             trial = new Trial(world, render, Float.isNaN(room) ? "" : String.format(java.util.Locale.ROOT, " (%.2f of what it bears)", room), probe.told());
             return;
         }
+        if (b == 5) { world.cars.truck.cabin = !world.cars.truck.cabin; kept.edit().putBoolean("cabin", world.cars.truck.cabin).apply(); return; }
         if (b == 0) { world.release(); world.room.enter(); }
-        else if (b == 1) { if (world.cars != null && world.cars.fare.on()) world.cars.fare.off(); else if (world.house.sits) world.house.rise(); else world.onFoot(!world.foot); }
+        else if (b == 1) { if (world.wheeled()) world.cars.truck.off(); else if (world.cars != null && world.cars.fare.on()) world.cars.fare.off(); else if (world.house.sits) world.house.rise(); else world.onFoot(!world.foot); }
         else if (b == 4) render.placed = !render.placed;
         else world.tale.button();
         keep();

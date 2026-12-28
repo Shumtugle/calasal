@@ -1022,7 +1022,10 @@ final class Quarter {
                 float d = k == Ways.BACK ? Ways.WIDE[k] - 0.55f : Ways.HALF[k] + 0.55f, x = p[0] - side * p[3] * d, z = p[1] + side * p[2] * d;
                 if (Ways.road(x, z) < 0.35f || Ways.river(x, z) < 10.5f) continue;
                 float y = Ways.hill(x, z);
-                t.lampAt(x, y, z);
+                Lamps.One a = t.lampAt(x, y, z);
+                a.light = l.size();
+                a.line = k;
+                a.s = s;
                 l.add(new float[]{x, y + 3.98f, z});
             }
             // the boulevard: a tree on either side every so far

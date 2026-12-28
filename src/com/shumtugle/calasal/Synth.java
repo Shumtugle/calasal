@@ -154,6 +154,37 @@ final class Synth {
         return (p91 - p92) * e * 0.13f;
     }
 
+    /** How many times glass clinked in its crate, a lamp got its glass, a car struck something. */
+    volatile int clinks, rings, thuds;
+    private int clinked, rang, thudded;
+    private float ck = 9f, rk = 9f, dk = 9f, d1, d2;
+
+    /** Glass on glass, two knocks close together; a glass set home, clear and long; a blow on a body of steel. */
+    private float knock(float w) {
+        if (clinks != clinked) { clinked = clinks; ck = 0f; }
+        if (rings != rang) { rang = rings; rk = 0f; }
+        if (thuds != thudded) { thudded = thuds; dk = 0f; }
+        float o = 0f;
+        if (ck < 0.5f) {
+            ck += 1f / RATE;
+            for (int k = 0; k < 3; k++) {
+                float t = ck - 0.062f * k - 0.02f * k * k;
+                if (t > 0f) o += 0.030f / (k + 1) * (float) Math.exp(-t * 34f) * (M4.sin(t * 6.2832f * (3120f + 410f * k)) + 0.7f * M4.sin(t * 6.2832f * (5230f - 280f * k)));
+            }
+        }
+        if (rk < 1.8f) {
+            rk += 1f / RATE;
+            o += Math.min(1f, rk / 0.002f) * (0.050f * (float) Math.exp(-rk * 3.4f) * M4.sin(rk * 6.2832f * 1568f) + 0.030f * (float) Math.exp(-rk * 5.5f) * M4.sin(rk * 6.2832f * 3151f) + 0.018f * (float) Math.exp(-rk * 9f) * M4.sin(rk * 6.2832f * 5610f));
+        }
+        if (dk < 0.5f) {
+            dk += 1f / RATE;
+            d1 += (w - d1) * 0.05f;
+            d2 += (d1 - d2) * 0.02f;
+            o += (float) Math.exp(-dk * 11f) * (0.22f * M4.sin(dk * 6.2832f * (74f - 40f * dk)) + 0.9f * (d1 - d2) + 0.05f * M4.sin(dk * 6.2832f * 391f) * (float) Math.exp(-dk * 14f));
+        }
+        return o;
+    }
+
     private float hi, h1, h2;
 
     private float steam(float w) {
@@ -280,7 +311,7 @@ final class Synth {
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
             float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w) + motor(w);
             float rotor = blades(w2), aside = Math.max(-0.8f, Math.min(0.8f, chopPan));
-            mid += rustle(w);
+            mid += rustle(w) + knock(w);
             float road = car(w) + horn() + steam(w), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
             float song = drive(), hot = burns(w2, w);
             mid += hot;

@@ -31,12 +31,13 @@ final class Fare {
     /** The pickup close by that would stop for one; null, none. */
     Cars.Car offered() {
         World w = cars.w;
-        if (state != NONE || !w.tale.home || cars.riding != null) return null;
+        if (state != NONE || !w.tale.home || cars.riding != null || cars.truck.on()) return null;
         float best = NEAR * NEAR;
         Cars.Car o = null;
         for (int i = 0; i < cars.all.length; i++) {
             Cars.Car c = cars.all[i];
-            if (c.kind != Carriage.PICKUP || c.duty && !(cars.duty.state == Duty.STANDS && !cars.w.busy() || cars.duty.state == Duty.ATTENDS || cars.duty.state == Duty.WAITS && (cars.w.hunt.phase == Hunt.ERRAND || cars.w.folder.phase == Folder.ERRAND)) || !c.duty && cars.shut(c)) continue;
+            if (c == cars.truck.car) continue;
+            if (c.kind != Carriage.PICKUP || c.duty && !(cars.duty.state == Duty.STANDS && !cars.w.busy() || cars.duty.state == Duty.ATTENDS || cars.duty.state == Duty.WAITS && (cars.w.hunt.phase == Hunt.ERRAND || cars.w.folder.phase == Folder.ERRAND || cars.w.glass.phase == Glass.ERRAND)) || !c.duty && cars.shut(c)) continue;
             float dx = c.x - w.x, dz = c.z - w.z, d = dx * dx + dz * dz;
             if (d < best && Math.abs(c.y - w.y) < 1.6f) { best = d; o = c; }
         }

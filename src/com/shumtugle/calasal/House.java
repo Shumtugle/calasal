@@ -104,6 +104,8 @@ final class House {
 
     void update(float dt) {
         if (Home.lot == null) return;
+        // one's own is put in its place while one is indoors
+        if (in() && door < 0.05f && w.cars != null && w.cars.truck.there && !w.cars.truck.on() && !w.glass.on() && !w.cars.truck.kept()) w.cars.truck.garage();
         float dx = w.x - x(Home.DOOR, 0f), dz = w.z - z(Home.DOOR, 0f);
         boolean near = w.foot && dx * dx + dz * dz < 4.6f * 4.6f && Math.abs(w.y - Home.lot.floor) < 2.2f;
         door += Math.max(-1.6f * dt, Math.min(2.2f * dt, (near ? 1f : 0f) - door));
@@ -127,9 +129,18 @@ final class House {
     String tells() {
         if (sits || !in() || w.speed > 0.4f) return null;
         float u = u(), v = v();
-        if (by(u, v, Home.AT_SHELF, 1.7f)) return w.folder.done && v > (Home.RELIC[2] + Home.RELIC2[2]) * 0.5f ? "hint.boards" : w.hunt.done ? "hint.relic" : "hint.shelf";
+        if (by(u, v, Home.AT_SHELF, 1.7f)) { int k = kept(v); return k == 1 ? "hint.boards" : k == 2 ? "hint.pane" : w.hunt.done ? "hint.relic" : "hint.shelf"; }
         if (by(u, v, Home.AT_HEARTH, 1.3f)) return "hint.hearth";
         return null;
+    }
+
+    /** Which of the things on the shelf stands nearest there: 0 the board, 1 the folder, 2 the glass. */
+    int kept(float v) {
+        int n = 0;
+        float best = Math.abs(v - Home.RELIC[2]);
+        if (w.folder.done && Math.abs(v - Home.RELIC2[2]) < best) { best = Math.abs(v - Home.RELIC2[2]); n = 1; }
+        if (w.glass.done && Math.abs(v - Home.RELIC3[2]) < best) n = 2;
+        return n;
     }
 
     private static boolean by(float u, float v, float[] at, float r) { return (u - at[0]) * (u - at[0]) + (v - at[1]) * (v - at[1]) < r * r; }

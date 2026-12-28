@@ -31,6 +31,7 @@ final class Town {
      */
     static Mesh[] build() {
         Solid.clear();
+        Lamps.ALL.clear();
         Town t = new Town(false);
         t.street();
         t.promenade();
@@ -1039,15 +1040,11 @@ final class Town {
     /** The street's lamps: the first one along it, twenty-four meters apart; the row by the houses, the row by the sea (the light's shader knows them too). */
     static final float LAMPS = Land.TOWN_EAST + 12f, LAMP_IN = Land.ROAD + 0.7f, LAMP_OUT = Land.PARAPET + 1.3f;
 
-    private void lamp(float x, float z, float way) { lampAt(x, Land.WALK, z); }
+    private void lamp(float x, float z, float way) { lampAt(x, Land.WALK, z).inner = z > 0f; }
 
-    void lampAt(float x, float y, float z) {
+    Lamps.One lampAt(float x, float y, float z) {
         Solid.post(x, z, 0.18f, y - 1f, y + 4.6f);
-        m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
-        m.lathe(x, z, new float[]{0.2f, y, 0.2f, y + 0.12f, 0.13f, y + 0.2f, 0.12f, y + 0.8f, 0.08f, y + 0.95f, 0.06f, y + 1.1f, 0.05f, y + 3.6f, 0.1f, y + 3.66f, 0.04f, y + 3.75f}, 12);
-        m.lathe(x, z, new float[]{0.2f, y + 4.28f, 0.26f, y + 4.3f, 0.12f, y + 4.48f, 0.03f, y + 4.52f, 0.03f, y + 4.64f, 0.0f, y + 4.66f}, 12);
-        m.of(Mesh.PLASTER, 0xFFE2B0, 0.3f, Mesh.LAMP);
-        m.lathe(x, z, new float[]{0.09f, y + 3.75f, 0.19f, y + 4.28f}, 12);
+        return Lamps.add(x, y, z, Solid.POSTS.get(Solid.POSTS.size() - 1));
     }
 
     private void promenade() {

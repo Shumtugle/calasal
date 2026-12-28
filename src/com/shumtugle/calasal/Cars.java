@@ -12,12 +12,14 @@ final class Cars {
     private static final float CRUISE = 10.5f, SLOW = 4.2f, PICK = 2.2f, BRAKE = 5.5f, SEE = 26f;
     /** The colour of the one on duty. */
     static final int DUTY = 0xD9992E;
+    /** The colour of one's own. */
+    static final int MINE = 0x2C8A82;
     /** A kind, a colour, whose clay sits at a pickup's wheel. */
-    static final int[][] KINDS = {{Carriage.SEDAN, 0x1F2C47}, {Carriage.SMALL, 0x8C9C86}, {Carriage.VAN, 0xA03A28}, {Carriage.HATCH, 0x74202A}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xC2963F}, {Carriage.HATCH, 0xC2B8A0}, {Carriage.SEDAN, 0x5B6C66}, {Carriage.SMALL, 0x9A4632}, {Carriage.PICKUP, 0x4F6874, Brum.OCHRE}, {Carriage.PICKUP, 0x75493A, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.GREEN}};
+    static final int[][] KINDS = {{Carriage.SEDAN, 0x1F2C47}, {Carriage.SMALL, 0x8C9C86}, {Carriage.VAN, 0xA03A28}, {Carriage.HATCH, 0x74202A}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xC2963F}, {Carriage.HATCH, 0xC2B8A0}, {Carriage.SEDAN, 0x5B6C66}, {Carriage.SMALL, 0x9A4632}, {Carriage.PICKUP, 0x4F6874, Brum.OCHRE}, {Carriage.PICKUP, 0x75493A, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.GREEN}, {Carriage.PICKUP, MINE}};
     /** Who of the town drives the ones that are not pickups. */
     static final int[] PEOPLE = {10, 5, 2, 8, 6, 4, 9, 11, 5};
     /** How many of those are in the traffic; the last is the one on duty, by itself. */
-    static final int LOOKS = KINDS.length - 1;
+    static final int LOOKS = KINDS.length - 2, OWN = KINDS.length - 1;
 
     /** One of the two ways round: a place every meter, closed; how fast one may go there. */
     static final class Ring {
@@ -47,19 +49,22 @@ final class Cars {
         float x, y, z, yaw, pitch, roll, spin, steer;
         float s, v, aside, dip;
         float wantAside;
-        private float wait, horned, dipV, was;
+        /** How the ground lies under it, along it and across. */
+        float was, lean, dipV;
+        private float met, wait, horned;
         private boolean trodden;
         final float[][] solid = {{0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}, {0f, 0f, 0f, 0f, 0f, -99f, 0f, 1f, 0f, 0f, 0f}};
     }
 
     final Ring[] rings = new Ring[COUNT.length];
-    /** All of them; the last is the one on duty. */
+    /** All of them; after them the one on duty, and one's own. */
     static final int MANY = 33;
-    final Car[] all = new Car[MANY + 1];
+    final Car[] all = new Car[MANY + 2];
     /** The barriers cars alone go through: x, y, z, the way across the road, half its breadth; how far each is up. */
     static final float[][] BARS = new float[2][];
     final float[] up = new float[2];
     final Duty duty;
+    final Truck truck;
     /** Freedie taken along by one of them. */
     final Fare fare = new Fare(this);
     /** For the ear: the nearest one's noise, from which side; how many times a horn was sounded. */
@@ -86,6 +91,8 @@ final class Cars {
         }
         all[MANY] = new Car();
         duty = new Duty(this, all[MANY]);
+        all[MANY + 1] = new Car();
+        truck = new Truck(this, all[MANY + 1]);
         float[] p = new float[4];
         BARS[0] = new float[]{Land.EAST - 1f, Land.STREET, 0f, 1.5708f, Land.ROAD};
         Ways.at(Ways.DOWN, 38.8f, p);
@@ -283,12 +290,19 @@ final class Cars {
             Ring r = c.ring;
             float want = r.fast[(int) c.s % r.n] * (storm ? 0.82f : 1f), gap = ((next.s - c.s) % r.n + r.n) % r.n - Carriage.DIMS[c.kind][0] - Carriage.DIMS[next.kind][0];
             float dx = c.x - w.eyeX, dz = c.z - w.eyeZ, far = dx * dx + dz * dz, stop = gap - 3f;
-            boolean blocked = false;
-            if (c != under && c != fare.car && w.foot) {
+            boolean blocked = false, nose = false;
+            // who is in its way now, to be gone round
+            float qx = px, qy = py, qz = pz;
+            if (c != under && c != fare.car && w.foot && !truck.on()) {
                 float d = clear(c, px, py, pz, 0.75f);
                 // behind one who runs it leaves room for whoever films
                 float room = w.speed > 2f ? 8.6f : 4.2f;
                 if (d < stop) { stop = d - room; blocked = d < 9f && w.speed <= 2f; }
+            }
+            if (truck.there && Math.abs(truck.car.x - c.x) + Math.abs(truck.car.z - c.z) < 44f) for (int e = -1; e <= 1; e++) {
+                Car m = truck.car;
+                float mx = m.x + 1.9f * e * M4.sin(m.yaw), mz = m.z - 1.9f * e * M4.cos(m.yaw), d = clear(c, mx, m.y, mz, 1.0f);
+                if (d < stop) { stop = d - 3.4f; blocked = d < 9f && Math.abs(truck.v) < 0.5f; nose = d < 2.6f && truck.drives() && Math.abs(truck.v) < 1.2f; qx = mx; qy = m.y; qz = mz; }
             }
             if (w.tale.pup != null && !w.tale.carried && w.tale.pup.y < c.y + 1f) {
                 float d = clear(c, w.tale.pup.x, w.tale.pup.y, w.tale.pup.z, 0.35f);
@@ -313,6 +327,14 @@ final class Cars {
             }
             if (fare.holds(c)) stop = 0f;
             float back = duty.waited > 1.2f && c.v < 0.1f && Math.abs(y.x - c.x) + Math.abs(y.z - c.z) < 9f ? 1.3f : 0f;
+            // nose to nose with who is new at the wheel: back a little, and to its own kerb
+            if (nose && c.v < 0.4f) c.met += dt; else c.met = Math.max(0f, c.met - dt * 0.7f);
+            if (c.met > 0.7f) {
+                Car last = all[FROM[c.of] + (i - FROM[c.of] + COUNT[c.of] - 1) % COUNT[c.of]];
+                if (((c.s - last.s) % r.n + r.n) % r.n - Carriage.DIMS[c.kind][0] - Carriage.DIMS[last.kind][0] > 1.6f && nose) back = 1.5f;
+                c.met = Math.min(c.met, 2.2f);
+                c.wantAside = -0.75f;
+            }
             if (blocked && c.v < 0.4f) c.wait += dt; else if (!blocked) c.wait = Math.max(0f, c.wait - dt * 2f);
             c.horned += dt;
             // no barrier is raised for one with a rider on the roof
@@ -323,17 +345,17 @@ final class Cars {
             if (c.wait > 2.2f && c.horned > 4.5f && far < 3600f) { c.horned = 0f; horns++; }
             // waited long enough: round it, on the other side, if no one comes there
             if (c.wait > 5f && c.wantAside == 0f) {
-                if (room(c, -0.75f, px, py, pz)) c.wantAside = -0.75f;
+                if (room(c, -0.75f, qx, qy, qz)) c.wantAside = -0.75f;
                 else if (free(c, c.wait > 9f)) c.wantAside = side(c);
                 if (c.wantAside != 0f) blocked = false;
             }
-            if (c.wantAside != 0f && !blocked && !by(c, px, pz)) c.wantAside = 0f;
+            if (c.wantAside != 0f && !blocked && !by(c, px, pz) && !(truck.there && by(c, truck.car.x, truck.car.z))) c.wantAside = 0f;
             want = Math.min(want, (float) Math.sqrt(Math.max(0f, 2f * BRAKE * 0.7f * stop)));
             if (c.wantAside != 0f || Math.abs(c.aside) > 0.3f) want = Math.min(want, Math.abs(c.wantAside - c.aside) > 0.5f ? 1.9f : 4.5f);
             float a = want > c.v ? PICK : -BRAKE;
             float v0 = c.v;
             c.v = want > c.v ? Math.min(want, c.v + PICK * dt) : Math.max(want, c.v - BRAKE * dt);
-            c.aside += Math.max(-1.7f * dt, Math.min(1.7f * dt, c.wantAside - c.aside)) * Math.min(1f, c.v);
+            c.aside += Math.max(-1.7f * dt, Math.min(1.7f * dt, c.wantAside - c.aside)) * Math.min(1f, Math.max(c.v, back));
             // nose to nose with it: a little back
             c.s = (c.s + c.v * dt - back * dt + r.n) % r.n;
             // what is on it presses it down on its springs; braking, it nods
@@ -393,15 +415,18 @@ final class Cars {
 
     private int near;
 
+    /** One's own, while one sits in it: it is in no way of its own. */
+    private boolean mine(int i) { return i == MANY + 1 && (truck.on() || !truck.there); }
+
     /** What of it is solid now, for those close by. */
     private void movers() {
         int n = 0;
-        for (int i = 0; i < all.length; i++) if (Math.abs(all[i].x - w.x) + Math.abs(all[i].z - w.z) < 30f) n += all[i].kind == Carriage.PICKUP ? 3 : 2;
+        for (int i = 0; i < all.length; i++) if (!mine(i) && Math.abs(all[i].x - w.x) + Math.abs(all[i].z - w.z) < 30f) n += all[i].kind == Carriage.PICKUP ? 3 : 2;
         float[][] l = Solid.MOVERS.length == n ? Solid.MOVERS : new float[n][];
         n = 0;
         for (int i = 0; i < all.length; i++) {
             Car c = all[i];
-            if (Math.abs(c.x - w.x) + Math.abs(c.z - w.z) >= 30f) continue;
+            if (mine(i) || Math.abs(c.x - w.x) + Math.abs(c.z - w.z) >= 30f) continue;
             l[n++] = c.solid[0];
             l[n++] = c.solid[1];
             if (c.kind == Carriage.PICKUP) l[n++] = c.solid[2];
@@ -423,6 +448,12 @@ final class Cars {
         c.roll += (-0.02f * (float) Math.IEEEremainder(yaw - c.yaw, 2 * Math.PI) / Math.max(dt, 1e-3f) * Math.min(1f, c.v / 6f) - c.roll) * Math.min(1f, dt * 5f);
         c.yaw = yaw;
         c.was = (float) Math.atan2(fy - o[1], 2f * a);
+        solids(c);
+    }
+
+    /** Its boxes put where it is. */
+    void solids(Car c) {
+        float yaw = c.yaw;
         float[] d = Carriage.DIMS[c.kind];
         for (int k = 0; k < 3; k++) {
             float[] b = c.solid[k];

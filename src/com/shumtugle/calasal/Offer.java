@@ -6,14 +6,15 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
     float x, y, z;
     private float[] ladder;
-    /** The second thing on the shelf, not the first. */
-    private boolean second;
+    /** Which of the things on the shelf: the first, the second, the third. */
+    private int kept;
+    private Lamps.One lamp;
     /** The pickup, if it is one. */
     Cars.Car car;
     private final float[] o = new float[3];
@@ -31,9 +32,24 @@ final class Offer {
         return true;
     }
 
+    // the lamp gone to, to be set up again
+    private Lamps.One up;
+
+    private void raise() {
+        if (up == null) return;
+        float dx = up.x - w.x, dz = up.z - w.z;
+        if (up.state == Lamps.LIES && dx * dx + dz * dz < 1.9f * 1.9f) {
+            w.lamps.raise(up);
+            w.feet.nod();
+            w.hearts.add(500, 10);
+            up = null;
+        } else if (!w.feet.led()) up = null;
+    }
+
     void update() {
         what = NONE;
         best = 99f;
+        raise();
         if (w.foot && w.tale.free()) {
             // the mallet before all else, from the bed of a pickup or in the middle of a leap too
             Runaway a = w.hunt.target();
@@ -56,14 +72,32 @@ final class Offer {
             float dx = o[0] - w.x, dz = o[2] - w.z;
             nearer(LIFT, o[0], o[1], o[2], (float) Math.sqrt(dx * dx + dz * dz) * 0.5f);
         }
+        if (w.glass.phase == Glass.LOAD) {
+            int k = w.glass.next();
+            if (w.glass.carries()) {
+                Cars.Car c = w.cars.truck.car;
+                nearer(CRATE, c.x - 2.9f * M4.sin(c.yaw), c.y + 2.2f, c.z + 2.9f * M4.cos(c.yaw), 0.1f);
+            } else if (k >= 0) {
+                float[] c = w.glass.crate[k];
+                float dx = c[0] - w.x, dz = c[2] - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+                if (d < 14f) nearer(CRATE, c[0], c[1] + 1.35f, c[2], 0.1f);
+            }
+        }
+        lamp = w.lamps.down(w.x, w.z, w.y, 10f);
+        if (lamp != null) nearer(LAMP, lamp.x, lamp.y + 1.7f, lamp.z, 0.25f * (float) Math.hypot(lamp.x - w.x, lamp.z - w.z));
+        if (w.cars != null && w.cars.truck.there && w.glass.phase != Glass.LOAD && !w.house.in()) {
+            Cars.Car c = w.cars.truck.car;
+            float dx = c.x - w.x, dz = c.z - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+            if (d < 14f && Math.abs(c.y - w.y) < 2f) nearer(WHEEL, c.x, c.y + 3.0f, c.z, d * (w.glass.on() ? 0.2f : 0.55f));
+        }
         if (Home.lot != null && w.tale.rode) {
             if (w.house.in()) {
                 float u = Home.inX(w.x, w.z), v = Home.inZ(w.x, w.z), a = u - Home.AT_WINDOW[0], b = v - Home.AT_WINDOW[1];
                 if (a * a + b * b < 2.6f * 2.6f) nearer(WINDOW, House.x(3.35f, 0.4f), Home.lot.floor + 2.9f, House.z(3.35f, 0.4f), 0.5f);
                 else if (w.hunt.done && !w.busy() && (u - Home.AT_SHELF[0]) * (u - Home.AT_SHELF[0]) + (v - Home.AT_SHELF[1]) * (v - Home.AT_SHELF[1]) < 1.9f * 1.9f) {
                     // which of the things on the shelf one stands before
-                    second = w.folder.done && v > (Home.RELIC[2] + Home.RELIC2[2]) * 0.5f;
-                    float[] r = second ? Home.RELIC2 : Home.RELIC;
+                    kept = w.house.kept(v);
+                    float[] r = kept == 1 ? Home.RELIC2 : kept == 2 ? Home.RELIC3 : Home.RELIC;
                     nearer(AGAIN, House.x(r[0], r[2]), Home.lot.floor + r[1] + 0.85f, House.z(r[0], r[2]), 0.5f);
                 }
                 else if (!w.busy() && (u - Home.AT_TABLE[0]) * (u - Home.AT_TABLE[0]) + (v - Home.AT_TABLE[1]) * (v - Home.AT_TABLE[1]) < 1.9f * 1.9f) nearer(BOOK, House.x(10.4f, 2.17f), Home.lot.floor + 1.85f, House.z(10.4f, 2.17f), 0.5f);
@@ -77,7 +111,7 @@ final class Offer {
             Cars.Car c = w.cars.fare.offered();
             if (c != null) {
                 float dx = c.x - w.x, dz = c.z - w.z, s = M4.sin(c.yaw), q = M4.cos(c.yaw);
-                if (nearer(PICKUP, c.x - 1.4f * s, c.y + 3.1f, c.z + 1.4f * q, (float) Math.sqrt(dx * dx + dz * dz) * (c.duty && (w.hunt.phase == Hunt.ERRAND || w.folder.phase == Folder.ERRAND || w.tale.homing) ? 0.25f : 0.7f))) car = c;
+                if (nearer(PICKUP, c.x - 1.4f * s, c.y + 3.1f, c.z + 1.4f * q, (float) Math.sqrt(dx * dx + dz * dz) * (c.duty && (w.hunt.phase == Hunt.ERRAND || w.folder.phase == Folder.ERRAND || w.glass.phase == Glass.ERRAND || w.tale.homing) ? 0.25f : 0.7f))) car = c;
             }
         }
     }
@@ -88,7 +122,10 @@ final class Offer {
         else if (what == LIFT) w.feet.lead(w.lift.way());
         else if (what == PICKUP) w.cars.fare.hail(car);
         else if (what == MALLET) w.hunt.toss();
-        else if (what == AGAIN) { if (second) w.folder.begin(); else w.hunt.begin(); }
+        else if (what == AGAIN) { if (kept == 1) w.folder.begin(); else if (kept == 2) w.glass.begin(); else w.hunt.begin(); }
+        else if (what == WHEEL) w.cars.truck.call();
+        else if (what == LAMP) { up = lamp; w.feet.lead(new float[][]{{lamp.x - 0.9f * M4.sin(lamp.way), lamp.z + 0.9f * M4.cos(lamp.way)}}); }
+        else if (what == CRATE) { if (w.glass.carries()) w.glass.bear(); else w.glass.take(); }
         else if (what == SOFA) w.house.toSofa();
         else if (what == BOOK) w.book.go();
         else if (what == HOUSE) w.feet.lead(w.house.way(Home.DOOR, 2.6f));

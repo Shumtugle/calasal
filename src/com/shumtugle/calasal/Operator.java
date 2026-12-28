@@ -11,7 +11,7 @@ final class Operator {
     private static final float BALL = 0.32f, HEAD = 1.9f;
 
     private final World w;
-    float x, y, z, yaw, pitch;
+    float x, y, z, yaw, pitch, roll;
     // where the eye is round the brum: its way (0 behind), its rise, how far; how fast each is going
     private float round, rise = 0.17f, far = 5f, roundV, riseV, farV;
     // the heading it goes by, following after; where it has chosen to stand; how long nothing has happened
@@ -98,7 +98,46 @@ final class Operator {
         roundV = riseV = farV = atRound = atUp = idle = 0f;
     }
 
+    /** At the wheel: through the brum's own eyes, or from behind the pickup. */
+    private void wheel(float dt, Truck t) {
+        if (t.cabin && t.drives()) {
+            t.eye(film);
+            x = film[0];
+            y = film[1];
+            z = film[2];
+            yaw = film[3];
+            pitch = film[4];
+            roll = film[5];
+            rode = true;
+            behind = false;
+            return;
+        }
+        Cars.Car c = t.car;
+        if (!behind) { heading = c.yaw; far = 8.2f; rise = 0.24f; behind = true; }
+        heading += wrap(c.yaw + (t.v < -0.5f ? 0.5f * t.steer : 0f) - heading) * Math.min(1f, dt * 3.2f);
+        far += (7.6f + 0.13f * Math.abs(t.v) - far) * Math.min(1f, dt * 3f);
+        float px = c.x, py = c.y + 2.3f, pz = c.z;
+        put(px, py, pz, 0f, rise, far);
+        float open = Solid.open(px, py, pz, at[0], at[1], at[2], BALL);
+        if (open < 1f) put(px, py, pz, 0f, rise, Math.max(3.4f, open * far - 0.1f));
+        x = at[0];
+        z = at[2];
+        y = Math.max(at[1], Land.drive(x, z) + 0.6f) + 0.02f * t.shake * M4.sin(w.time * 41f);
+        float tx = c.x + M4.sin(c.yaw) * 3.2f, tz = c.z - M4.cos(c.yaw) * 3.2f, dx = tx - x, dz = tz - z;
+        yaw = (float) Math.atan2(dx, -dz);
+        pitch = (float) Math.atan2(c.y + 1.7f - y, Math.sqrt(dx * dx + dz * dz));
+        rode = true;
+    }
+
+    private boolean behind;
+
     void shoot(float dt, Foot f) {
+        roll = 0f;
+        if (w.wheeled()) {
+            wheel(dt, w.cars.truck);
+            return;
+        }
+        behind = false;
         if (f.state == Foot.LIFT) {
             ride(dt);
             return;
