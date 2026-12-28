@@ -119,6 +119,41 @@ final class Synth {
         return fm * ((fl - fq) * 1.1f + w * fp * 0.22f);
     }
 
+    /** The helicopter: how near, on which side; how many times paper rustled. */
+    volatile float chop, chopPan;
+    volatile int rustles;
+    private float km, kn, ko, kl;
+    private double kt, ku;
+    private int rustled;
+    private float pt9 = 9f, p91, p92;
+
+    /** Its blades beat the air, the motors whine over them; far off only the beat is left. */
+    private float blades(float w) {
+        km += (chop - km) * 0.0002f;
+        if (km < 0.003f) return 0f;
+        kt += 14.6 / RATE;
+        if (kt >= 1) kt -= 1;
+        ku += 412.0 / RATE;
+        if (ku >= 1) ku -= 1;
+        float p = (float) kt, e = (float) Math.exp(-p * 9f) + 0.55f * (float) Math.exp(-((p + 0.5f) % 1f) * 9f);
+        kn += (w - kn) * (0.03f + 0.10f * km);
+        ko += (kn - ko) * 0.006f;
+        kl += ((kn - ko) * (0.25f + 1.9f * e) - kl) * 0.35f;
+        float thud = M4.sin(6.2831853f * (float) ((kt * 2) % 1.0)) * e * 0.10f, t = (float) ku * 6.2831853f;
+        return km * (kl * 0.95f + thud + km * km * 0.012f * (M4.sin(t) + 0.6f * M4.sin(2f * t + 1f)));
+    }
+
+    /** A sheet of paper taken up: three short breaths of hiss. */
+    private float rustle(float w) {
+        if (rustles != rustled) { rustled = rustles; pt9 = 0f; }
+        if (pt9 > 0.5f) return 0f;
+        pt9 += 1f / RATE;
+        p91 += (w - p91) * 0.55f;
+        p92 += (p91 - p92) * 0.16f;
+        float e = M4.sin(Math.min(1f, pt9 / 0.5f) * 3.1416f) * (0.35f + 0.65f * Math.abs(M4.sin(pt9 * 21f)));
+        return (p91 - p92) * e * 0.13f;
+    }
+
     private float hi, h1, h2;
 
     private float steam(float w) {
@@ -244,10 +279,12 @@ final class Synth {
             // rain on everything near: a hiss, single drops in it
             drops += ((Math.abs(w) > 0.9985f ? w * 2.2f : 0f) - drops) * 0.22f;
             float rain = st * (0.030f * (w2 - wind1) + 0.16f * drops), dog = dog(w), mid = engine + rush + wind + rain + thunder(w2) + bell() + clang(w) + motor(w);
+            float rotor = blades(w2), aside = Math.max(-0.8f, Math.min(0.8f, chopPan));
+            mid += rustle(w);
             float road = car(w) + horn() + steam(w), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
             float song = drive(), hot = burns(w2, w);
             mid += hot;
-            float a1 = (mid + song + surfL + dog * vl + road * (1f - 0.6f * side)) * l, a2 = (mid + song + surfR + dog * vr + road * (1f + 0.6f * side)) * l;
+            float a1 = (mid + song + surfL + dog * vl + road * (1f - 0.6f * side) + rotor * (1f - 0.6f * aside)) * l, a2 = (mid + song + surfR + dog * vr + road * (1f + 0.6f * side) + rotor * (1f + 0.6f * aside)) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;
             in2 += (a2 - in2) * 0.045f;

@@ -33,6 +33,8 @@ final class Place {
     Mesh panes;
     /** Those who run and cannot stop; the board on a brow, alight there, gone out by itself; the streets they run. */
     Brum[] runners;
+    /** The helicopter from near by and from afar, its blades; a sheet of drawing paper, the folder. */
+    Mesh copter, copterFar, blades, tailBlades, paper, boards;
     final Mesh[] board = {Brum.board(true, false), Brum.board(false, true)};
     Streets streets;
     Pup pup;
@@ -142,6 +144,12 @@ final class Place {
                 post = Carriage.post();
                 cars = new Cars();
                 gate = Hall.gate();
+                copter = Copter.build(true);
+                copterFar = Copter.build(false);
+                blades = Copter.blades(false);
+                tailBlades = Copter.blades(true);
+                paper = Folder.paper();
+                boards = Folder.boards();
                 ground();
                 water();
                 ready(0.15f);

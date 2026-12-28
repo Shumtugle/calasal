@@ -1,5 +1,7 @@
 # Calasal
 
+![Calasal](art/name.svg)
+
 A game for Android: an old southern town by the sea, and those who live in it, people and brums.
 A brum is a giant of brick and stone, put together in a workshop, with a mind of its own. Freedie
 is one, and does the jobs nobody else can. The town and the game share a name.
@@ -7,8 +9,8 @@ is one, and does the jobs nobody else can. The town and the game share a name.
 What there is so far: the shore, with its beach, street, pier and headland; the first quarter up the
 hill, an avenue, two streets and a lane of steps, every roof of it to be run on, ways through the
 houses and lifts in them up to the ridge; a river with its weirs, a stone bridge over it, and the road up to
-the terrace; the upper town, a broad boulevard with houses of five and six storeys, the town hall, the concert hall,
-the workshop where brums are put together, and a second bridge from there to the terrace; people who come out of doors and go in at doors; cars that give way, and carry whoever
+the terrace; the upper town, a broad boulevard with houses of five and six storeys, the town hall with the town's crest on its balcony, the concert hall,
+the workshop where brums are put together, and a second bridge from there to the terrace; people who come out of doors and go in at doors; a helicopter that goes round over it all; cars that give way, and carry whoever
 lands on the roof; Freedie on foot; a
 water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
 brought ashore and up to the vets' white house; and after it a ride home in the bed of the pickup

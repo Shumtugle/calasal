@@ -451,7 +451,7 @@ final class Render {
                 if (mirror || !whole(i) || !seen(lots[i].box, 0)) continue;
                 int[] n = many[i];
                 glBindVertexArray(v[i]);
-                if (off[i] < TOWN_NEAR) run(n[0], n[1] + n[2]); else run(0, n[0] + n[1]);
+                if (off[i] < (high() ? 34f : TOWN_NEAR)) run(n[0], n[1] + n[2]); else run(0, n[0] + n[1]);
             }
             glBindVertexArray(vWalls);
             plain(mirror, false);
@@ -463,7 +463,7 @@ final class Render {
             glDisable(GL_POLYGON_OFFSET_FILL);
         }
 
-        private boolean whole(int i) { return v[i] != 0 && off[i] < WHOLE; }
+        private boolean whole(int i) { return v[i] != 0 && off[i] < (high() ? 88f : WHOLE); }
 
         private void plain(boolean mirror, boolean over) {
             int start = 0, end = -1;
@@ -628,13 +628,19 @@ final class Render {
         }
         vCage = put(place.cage, null);
         vGate = put(place.gate, null);
+        vCopter[0] = put(place.copter, null);
+        vCopter[1] = put(place.copterFar, null);
+        vCopter[2] = put(place.blades, null);
+        vCopter[3] = put(place.tailBlades, null);
+        vPaper = put(place.paper, null);
+        vFolder = put(place.boards, null);
         for (int i = 0; i < Pup.PARTS; i++) {
             vPup[i] = put(place.pup.on[i], null);
             vPupBare[i] = put(place.pup.bare[i], null);
         }
         w.tale.pup = place.pup;
         w.shore = place;
-        if (place.runners != null) w.hunt.bring(place.runners, place.streets);
+        if (place.runners != null) { w.hunt.bring(place.runners, place.streets); w.folder.bring(place.runners); }
         if (place.brum != null) {
             vBrum = new int[place.brum.on.length];
             for (int i = 0; i < vBrum.length; i++) if (place.brum.on[i] != null) vBrum[i] = put(place.brum.on[i], null);
@@ -998,12 +1004,12 @@ final class Render {
     /** Those in the streets, one piece each; what they hold over their heads. In the shadows by the brum, only those beside it. */
     private void town(Program p) {
         if (vTown == null) return;
-        boolean shade = p == pDepth;
+        boolean shade = p == pDepth, below = high();
         for (int i = 0; i < vTown.length; i++) {
             Crowd.One o = w.crowd.all.get(i);
             Folk f = o.f;
             float dx = f.x - (shade ? w.x : w.eyeX), dz = f.z - (shade ? w.z : w.eyeZ), d = dx * dx + dz * dz;
-            if (f.gone || d > (shade ? 36f : 5600f) || !shade && !seen(f.x, f.y + 1f, f.z, 1.3f)) continue;
+            if (f.gone || d > (shade ? 36f : below ? 1600f : 5600f) || !shade && !seen(f.x, f.y + 1f, f.z, 1.3f)) continue;
             if (f.fresh) {
                 glBindBuffer(GL_ARRAY_BUFFER, bTown[i]);
                 f.cloth.now.clear();
@@ -1172,6 +1178,72 @@ final class Render {
         p.matrix("uPut", ONE).set("uIn", 0f, 0f);
     }
 
+    private final int[] vCopter = new int[4];
+    private int vPaper, vFolder;
+    private final float[] flown = new float[16], turned = new float[16], both = new float[16];
+
+    /** The helicopter, its blades about. */
+    private void copter(Program p) {
+        Copter c = w.copter;
+        if (!c.up || vCopter[0] == 0 || w.room.open) return;
+        float dx = c.x - w.eyeX, dy = c.y - w.eyeY, dz = c.z - w.eyeZ, d = dx * dx + dy * dy + dz * dz;
+        if (d > 1100f * 1100f || !seen(c.x, c.y + 1.8f, c.z, 9f)) return;
+        boolean near = d < 75f * 75f;
+        M4.place(flown, c.x, c.y, c.z, c.yaw, c.nose(), c.lean());
+        p.matrix("uPut", flown);
+        draw(vCopter[near ? 0 : 1], (near ? place.copter : place.copterFar).count);
+        M4.place(turned, 0f, Copter.MAST, 0f, c.spin, 0f, 0f);
+        M4.mul(both, flown, turned);
+        p.matrix("uPut", both);
+        draw(vCopter[2], place.blades.count);
+        if (near) {
+            M4.place(turned, 0.24f, Copter.TAIL_Y, Copter.TAIL_Z, 0f, c.spin * 2f, 0f);
+            M4.mul(both, flown, turned);
+            p.matrix("uPut", both);
+            draw(vCopter[3], place.tailBlades.count);
+        }
+        p.matrix("uPut", ONE);
+    }
+
+    /** Those who run over the roofs, the sheets that lie there; the folder, falling or on the shelf. */
+    private void racers(Program p) {
+        Folder f = w.folder;
+        if (vRunner == null || f.racers == null) return;
+        boolean shade = p == pDepth;
+        for (Racer a : f.racers) {
+            float dx = a.x - w.eyeX, dz = a.z - w.eyeZ, d = dx * dx + dz * dz;
+            if (a.state == Racer.AWAY || d > (shade ? 180f : 200f * 200f) || !shade && !seen(a.x, a.y + 1.2f, a.z, 1.8f)) continue;
+            for (int i = 0; i < vRunner[a.who].length; i++) if (a.b.on[i] != null) {
+                p.matrix("uPut", a.b.put[i]);
+                draw(vRunner[a.who][i], a.b.on[i].count);
+            }
+        }
+        if (!shade) {
+            for (int i = 0; i < Folder.ALL; i++) if (f.sheet(i, turned)) {
+                float dx = turned[12] - w.eyeX, dz = turned[14] - w.eyeZ;
+                if (dx * dx + dz * dz > 170f * 170f || !seen(turned[12], turned[13], turned[14], 1f)) continue;
+                p.matrix("uPut", turned);
+                draw(vPaper, place.paper.count);
+            }
+            if (f.falling()) {
+                M4.place(turned, f.thing[0], f.thing[1], f.thing[2], f.t * 3f, f.t * 5f, 0.4f);
+                for (int i = 0; i < 12; i++) turned[i] *= 2.2f;
+                p.matrix("uPut", turned);
+                draw(vFolder, place.boards.count);
+            }
+            if (f.done && Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 30f) {
+                float x = House.x(Home.RELIC2[0], Home.RELIC2[2]), y = Home.lot.floor + Home.RELIC2[1], z = House.z(Home.RELIC2[0], Home.RELIC2[2]);
+                inside(p, x, y - 0.8f, z);
+                M4.place(turned, x, y + 0.012f, z, Home.lot.yaw - 1.5708f, 0.16f, 0f);
+                for (int i = 0; i < 12; i++) turned[i] *= 1.75f;
+                p.matrix("uPut", turned);
+                draw(vFolder, place.boards.count);
+                p.set("uIn", 0f, 0f);
+            }
+        }
+        p.matrix("uPut", ONE);
+    }
+
     private int brow, vPanes;
     private final int[] vOwn = new int[2];
 
@@ -1291,6 +1363,9 @@ final class Render {
     }
 
     // from how far off the plain kinds of things do
+    /** From up among the roofs much more is in view, and the small things of the fronts are not made out: less of them is drawn. */
+    private boolean high() { return w.eyeY > Land.drive(w.eyeX, w.eyeZ) + 15f; }
+
     private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, TREE_NEAR = 26f, TREE_LAST = 90f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
 
     /** 0: the sea is drawn last; else, within what stands, before the ground: 2, with its mirror. */
@@ -1360,6 +1435,8 @@ final class Render {
             leaves(pSolid);
             own(pSolid);
             runaways(pSolid);
+            racers(pSolid);
+            copter(pSolid);
             cage(pSolid);
             town(pSolid);
             cars(pSolid);
@@ -1604,6 +1681,7 @@ final class Render {
             if (!w.tale.filmed()) town(pDepth);
             if (!w.tale.filmed()) cars(pDepth);
             if (!w.tale.filmed()) runaways(pDepth);
+            racers(pDepth);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
 
@@ -1845,6 +1923,12 @@ final class Render {
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             }
         }
+        if (!filmed && w.folder.on() && w.folder.phase != Folder.CALL && w.folder.phase != Folder.TRIP) for (int k = 0; k < Folder.ALL; k++) {
+            // a sheet for each there was: whose it is now, or nobody's yet
+            float s = u * 0.31f, x = u * (3.85f + 0.55f * k);
+            pHud.use().set("uWhat", 14).set("uValue", w.folder.has[k]).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
         if (w.tale.step != Prologue.TITLE) likes(u);
         coached(u);
         if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
@@ -2081,7 +2165,7 @@ final class Render {
         slateY1 = foot;
         pText.use();
         float left = slateX0 + 0.10f * px, wide = slateX1 - slateX0 - 0.20f * px, size = Math.min(Math.min(u * 0.80f, high / 11.5f), wide / 12.3f);
-        boolean job = w.tale.step != Prologue.OVER || w.hunt.on();
+        boolean job = w.tale.step != Prologue.OVER || w.busy();
         String head = w.tale.head();
         int[] h = page(head, size * 1.12f, Math.round(wide), Letters.HAND, false);
         chalk(h, left, top + high * 0.055f, 1.0f, 0.88f, 0.60f, a);
@@ -2182,7 +2266,7 @@ final class Render {
     /** Whether a place on the screen is the sign of the card that there is more to be told. */
     boolean ask(float x, float y) {
         float r = unit() * 1.15f;
-        return asked && !w.room.open && w.hunt.more() && (x - askX) * (x - askX) + (y - askY) * (y - askY) < r * r;
+        return asked && !w.room.open && (w.hunt.more() || w.folder.more()) && (x - askX) * (x - askX) + (y - askY) * (y - askY) < r * r;
     }
 
     private float hinted, lineY, lineHigh;
@@ -2202,7 +2286,7 @@ final class Render {
         String card = q.card();
         int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
         asked = false;
-        if ("brief".equals(card)) {
+        if ("brief".equals(card) || "gust".equals(card)) {
             // two lines under a living picture, with nothing round them
             int[] b = page(card, u * 0.80f, Math.round(sw * 0.88f), Letters.PLAIN, true);
             float y = sh * (aspect < 1f ? 0.80f : 0.76f), in = Math.min(1f, q.t * 3f);
@@ -2214,14 +2298,14 @@ final class Render {
             return;
         }
         if (card != null) {
-            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * (card.equals("story") ? 0.60f : 0.70f), wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
+            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * (card.equals("story") || card.equals("sheets") ? 0.60f : 0.70f), wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
             float pad = u * 0.95f, high = pad * 2f + h[2] + u * 0.75f + b[2] + u * 0.7f + g[2], in = Math.min(1f, q.t * 3f);
             float top = aspect < 1f ? sh * 0.90f - high : Math.max(u * 3f, (sh - high) * 0.5f);
             pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.80f * in).set("uRound", u * 0.45f);
             lay(1, sw * 0.5f, top + high * 0.5f, wide + pad * 2f, high);
             float y = top + pad;
             set(h, y, 99f, 0.98f, 0.86f, 0.60f, in);
-            if (w.hunt.more()) {
+            if (w.hunt.more() || w.folder.more()) {
                 // a sign of its own: there is more to it, for who would know
                 askX = sw * 0.5f + wide * 0.5f - u * 0.25f;
                 askY = top + pad + h[2] * 0.42f;
@@ -2273,6 +2357,8 @@ final class Render {
     private static final float TITLE_UP = 0.44f, WALL = 0.42f, FACE = (float) Math.PI;
     private final float[] cells = new float[7 * 4];
     private boolean measured;
+    /** Where the first letter's middle is, and how large a one of brick in its stead: x, y, radius. */
+    private final float[] mark = new float[3];
     /** The lamp's way: 0 at the letters, pi at the eye; how much there is of nothing but light, at the very end; how white the first pictures of the game still are. */
     float turn = -1.7f, white, dawn;
     private long lamped;
@@ -2282,7 +2368,8 @@ final class Render {
     private void measure(int wide) {
         measured = true;
         Letters.Page p = letters.write(Lang.say("title"), titled(), wide, Letters.BOOK, true);
-        int n = 0, from = -1;
+        int n = 0, from = -1, head = p.h, foot = 0;
+        for (int y = 0; y < p.h; y++) for (int x = 0; x < p.w / 2; x++) if ((p.ink[y * p.w + x] & 255) > 40) { head = Math.min(head, y); foot = Math.max(foot, y); break; }
         for (int x = 0; x <= p.w && n < 7; x++) {
             boolean ink = false;
             for (int y = 0; x < p.w && y < p.h && !ink; y++) ink = (p.ink[y * p.w + x] & 255) > 40;
@@ -2290,7 +2377,13 @@ final class Render {
             if (!ink && from >= 0) { cell(n++, from, x, p.w); from = -1; }
         }
         // letters that touch: the whole in even parts
-        if (n != 7) for (int k = 0; k < 7; k++) cell(k, Math.round(p.w * (0.12f + 0.76f * k / 7f)), Math.round(p.w * (0.12f + 0.76f * (k + 1) / 7f)), p.w);
+        boolean apart = n == 7;
+        if (!apart) for (int k = 0; k < 7; k++) cell(k, Math.round(p.w * (0.12f + 0.76f * k / 7f)), Math.round(p.w * (0.12f + 0.76f * (k + 1) / 7f)), p.w);
+        float half = Math.min(sw, sh) * 0.5f, high = (foot - head) / half;
+        mark[2] = apart && foot > head ? high * 0.60f : 0f;
+        mark[0] = cells[1] - high * 0.52f;
+        if (mark[2] > 0f) cells[0] = Math.min(cells[0], mark[0] - mark[2] - 0.01f);
+        mark[1] = (sh * 0.5f - sh * TITLE_UP - p.h * 0.5f + p.h * 0.5f - (head + foot) * 0.5f) / half;
     }
 
     private void cell(int k, int from, int to, int w) {
@@ -2319,7 +2412,7 @@ final class Render {
         float half = Math.min(sw, sh) * 0.5f;
         bind(0, GL_TEXTURE_2D, p[0]);
         pBeacon.use().set("uInk", 0).set("uBox", 0f, (sh * 0.5f - sh * TITLE_UP - p[2] * 0.5f) / half, p[1] * 0.5f / half, p[2] * 0.5f / half).set("uView", sw * 0.5f / half, sh * 0.5f / half);
-        pBeacon.set("uTurn", turn).set("uTime", (System.nanoTime() / 1000000L % 100000L) / 1000f).set("uWhite", white).fours("uCell", cells);
+        pBeacon.set("uTurn", turn).set("uTime", (System.nanoTime() / 1000000L % 100000L) / 1000f).set("uWhite", white).fours("uCell", cells).set("uMark", mark[0], mark[1], mark[2]);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 

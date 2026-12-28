@@ -28,6 +28,18 @@ void main() {
         o = vec4(mix(mix(vec3(1.0, 0.36, 0.06), vec3(0.10, 0.03, 0.02), ring), c, core), max(core, max(ring * 0.75, halo)));
         return;
     }
+    if (uWhat == 14) {
+        // a sheet of drawing paper, small: nobody's yet, one's own, another's
+        vec2 q = abs(p) - vec2(0.62, 0.84);
+        float d = max(q.x, q.y);
+        d = max(d, (p.x + p.y) * 0.7071 - 0.76);
+        float body = smoothstep(e, -e, d), line = smoothstep(0.10 + e, 0.10, abs(d + 0.10));
+        float text = 0.0;
+        for (int i = 0; i < 3; i++) text = max(text, smoothstep(e, 0.0, max(abs(p.x + 0.04) - 0.34, abs(p.y + 0.42 - 0.36 * float(i)) - 0.055)));
+        vec3 c = uValue == 1 ? vec3(1.0, 0.80, 0.40) : vec3(0.95, 0.94, 0.90);
+        o = uValue == 0 ? vec4(1.0, 0.95, 0.85, max(0.85 * line, 0.18) * body) : vec4(mix(c, vec3(0.10, 0.12, 0.14), text), body);
+        return;
+    }
     if (uWhat == 11) {
         // rings that spread from a spot
         float r = length(p);
@@ -186,6 +198,22 @@ void main() {
             vec2 q = p - vec2(0.34 * cos(0.62), 0.34 * sin(0.62));
             d = min(d, max(abs(q.x * 0.79 - q.y * 0.61) - 0.02 + 0.0, abs(q.x * 0.61 + q.y * 0.79) - 0.02));
             d = min(d, max(dot(q, vec2(0.82, -0.57)) - 0.13, max(dot(q, vec2(-0.90, -0.43)) - 0.10, dot(q, vec2(0.08, 0.99)) - 0.10)));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 16 && uWhat == 6) {
+            // a sheet of drawing paper, its corner turned down
+            vec2 q = abs(p) - vec2(0.31, 0.41);
+            float d = max(max(q.x, q.y), (p.x + p.y) * 0.7071 - 0.36);
+            d = abs(d + 0.035) - 0.035;
+            for (int i = 0; i < 3; i++) d = min(d, max(abs(p.x + 0.02) - 0.17, abs(p.y + 0.22 - 0.17 * float(i)) - 0.026));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 17 && uWhat == 6) {
+            // the town's shield, three towers over it
+            float side = 0.36 * sqrt(clamp((p.y + 0.52) / 0.42, 0.0, 1.0));
+            float d = max(abs(p.x) - side, max(p.y - 0.22, -p.y - 0.52));
+            d = abs(d + 0.035) - 0.035;
+            for (int i = -1; i <= 1; i++) d = min(d, max(abs(p.x - 0.25 * float(i)) - 0.075, max(0.27 - p.y, p.y - 0.42 - (i == 0 ? 0.07 : 0.0))));
+            float l = length(p - vec2(0.0, -0.10)), g = atan(p.y + 0.10, p.x);
+            d = min(d, max(abs(l - 0.135) - 0.035, 0.7 - abs(g)));
             a = smoothstep(e, 0.0, d);
         } else if (uValue == 15 && uWhat == 6) {
             // up on it: a bench, an arrow over it

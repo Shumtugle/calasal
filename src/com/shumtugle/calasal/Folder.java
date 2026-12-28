@@ -1,0 +1,617 @@
+package com.shumtugle.calasal;
+
+/**
+ * The second job. The helicopter carried a folder of old drawings; a gust, a door, and the sheets
+ * lie on the roofs of the boulevard. Three of those who once ran because they could not stop run
+ * now because they like to: whoever brings a sheet, it goes into the same folder. Up in the lift
+ * by the workshop, over the roofs and the street, down before the town hall. Nobody can lose; how
+ * many each has brought is seen. There were twelve; there are eleven. Of that nothing is said.
+ */
+final class Folder {
+    static final int NONE = 0, CALL = 1, RACE = 2, BRING = 3, DONE = 4, ERRAND = 5, TRIP = 6, LEAF = 7;
+    /** So many lie on the roofs; and one more there was. */
+    static final int MANY = 11, ALL = 12, RUNNERS = 3;
+    private static final float WAIT = 26f, LOOK = 8.2f, FALLS = 1.5f, BURST = 2.5f, SHOT = 4.1f;
+    /** The houses they lie on, by about where these stand: x, z; first the one with the lift. */
+    private static final float[][] WHERE = {{17f, 459f}, {5f, 440f}, {-3f, 428f}, {11f, 394f}, {10f, 368f}, {-15f, 354f}, {-29f, 321f}, {-61f, 321f}, {-74f, 283f}, {-48f, 259f}, {-49f, 246f}, {-87f, 253f}};
+    private final World w;
+    int phase = NONE, page;
+    float t;
+    /** Done once; the last sheet found. */
+    boolean done, found;
+    Racer[] racers;
+    /** Where each sheet lies; who has it: 0 nobody, 1 Freedie, 2 another. */
+    final float[][] at = new float[ALL][3];
+    final int[] has = new int[ALL];
+    /** Up in a hand just now: for how long. */
+    final float[] taken = new float[ALL];
+    int rustles;
+    private float[][] place;
+    private Hall up;
+    private Lot hall;
+    private float idle, rang, sweep, horned, hung;
+    private int shown = -1, mine, passed;
+    private boolean paid, leapt;
+    private float angle = Float.NaN, side = Float.NaN;
+    private final float[] film = new float[5], o3 = new float[3];
+    // where the folder is while it falls, where it bursts
+    final float[] thing = new float[3];
+    private final float[] burst = new float[3];
+
+    Folder(World w) { this.w = w; }
+
+    /** Once the place is built: where the sheets lie, which way they go who run for them. */
+    void bring(Brum[] b) {
+        if (b == null || Quarter.hall == null) return;
+        hall = Quarter.hall;
+        float best = 1e9f;
+        for (int i = 0; i < Hall.ALL.size(); i++) {
+            Hall h = Hall.ALL.get(i);
+            float dx = h.lot.mx - WHERE[0][0], dz = h.lot.mz - WHERE[0][1], d = dx * dx + dz * dz;
+            if (h.lift && d < best) { best = d; up = h; }
+        }
+        if (up == null) return;
+        place = new float[MANY + 2][2];
+        for (int k = 1; k <= MANY; k++) {
+            Lot a = null;
+            best = 1e9f;
+            for (Lot l : Town.lots) {
+                float dx = l.mx - WHERE[k][0], dz = l.mz - WHERE[k][1], d = dx * dx + dz * dz;
+                if (l.kind != Lot.FAR && d < best) { best = d; a = l; }
+            }
+            // two of them on the roofs everybody knows
+            level(k == 4 ? Quarter.concert : a, k);
+            // the last beside the tower with the clock, not up on it
+            if (k == MANY) { place[k][0] = hall.wx(hall.wide * 0.24f, hall.deep * 0.40f); place[k][1] = hall.wz(hall.wide * 0.24f, hall.deep * 0.40f); }
+            at[k - 1][0] = place[k][0];
+            at[k - 1][2] = place[k][1];
+            at[k - 1][1] = Solid.floor(place[k][0], place[k][1], 95f);
+        }
+        // from the roof with the lift; to before the town hall
+        place[0][0] = up.lot.wx(up.kx - up.way * 3.4f, up.kz);
+        place[0][1] = up.lot.wz(up.kx - up.way * 3.4f, up.kz);
+        place[MANY + 1][0] = hall.wx(hall.wide * 0.5f, -7.5f);
+        place[MANY + 1][1] = hall.wz(hall.wide * 0.5f, -7.5f);
+        // the twelfth: far out, where the wind let go of it
+        at[MANY][0] = Land.PIER_X + 1.1f;
+        at[MANY][2] = Land.PIER_END + 1.0f;
+        at[MANY][1] = Solid.floor(at[MANY][0], at[MANY][2], 8f);
+        racers = new Racer[RUNNERS];
+        for (int i = 0; i < RUNNERS; i++) racers[i] = new Racer(w, b[i], i, place, (i - 1) * 1.5f);
+    }
+
+    /** On that house's roof the most level spot, off the chimneys, near its ridge. */
+    private void level(Lot a, int k) {
+        float best = -1e9f;
+        for (int i = 1; i < 10; i++) for (int j = 1; j < 10; j++) {
+            float x = a.wx(a.wide * i / 10f, a.deep * j / 10f), z = a.wz(a.wide * i / 10f, a.deep * j / 10f), y = Solid.floor(x, z, 95f), rough = 0f;
+            for (int q = 0; q < 8; q++) rough = Math.max(rough, Math.abs(Solid.floor(x + 1.1f * M4.cos(q * 0.785f), z + 1.1f * M4.sin(q * 0.785f), 95f) - y));
+            float good = -3f * rough - 0.12f * (Math.abs(i - 5f) + Math.abs(j - 5f));
+            if (good > best) { best = good; place[k][0] = x; place[k][1] = z; }
+        }
+    }
+
+    boolean on() { return phase != NONE; }
+
+    boolean held() { return phase == CALL || phase == DONE || phase == TRIP || phase == LEAF; }
+
+    int brought() { int n = 0; for (int i = 0; i < ALL; i++) if (has[i] > 0) n++; return n; }
+
+    private Duty duty() { return w.cars == null ? null : w.cars.duty; }
+
+    /** For the stand. */
+    Duty duty0() { return duty(); }
+
+    void begin() {
+        if (racers == null) return;
+        w.release();
+        w.tale.homing = false;
+        if (duty() != null) duty().fetch();
+        for (int i = 0; i < ALL; i++) { has[i] = 0; taken[i] = 0f; }
+        for (Racer r : racers) r.stand();
+        page = 0;
+        phase = CALL;
+        t = rang = sweep = 0f;
+        shown = -1;
+        mine = passed = 0;
+        paid = leapt = false;
+        w.tale.written = 0f;
+    }
+
+    private void errand() {
+        phase = ERRAND;
+        t = 0f;
+        clear();
+        w.tale.dark = 0.5f;
+        if (duty() != null && duty().state == Duty.WAITS) w.cars.horns++;
+        for (Racer r : racers) r.stand();
+        w.copter.sent = true;
+        w.copter.toX = w.copter.x;
+        w.copter.toZ = w.copter.z;
+        w.copter.toY = 74f;
+    }
+
+    private void clear() {
+        w.tale.cam = null;
+        w.eye.cut();
+    }
+
+    private void there() {
+        Duty d = duty();
+        if (d != null) { if (d.aboard) { d.arrive(); d.off(); } else d.dismiss(); }
+        phase = ERRAND;
+        t = 0f;
+        clear();
+        w.release();
+        w.tale.dark = 0.6f;
+        w.log.say("at the workshop: the lift is near");
+    }
+
+    void end() {
+        boolean last = phase == DONE;
+        if (duty() != null) duty().dismiss();
+        phase = NONE;
+        idle = -60f;
+        w.copter.sent = false;
+        clear();
+        w.tale.homing = last;
+        if (last && duty() != null) duty().attend();
+        for (int i = 0; racers != null && i < RUNNERS; i++) if (!last) racers[i].state = Racer.AWAY;
+    }
+
+    /** Past all that is left of it. */
+    void skip() {
+        if (phase == LEAF) { found = true; phase = NONE; clear(); return; }
+        if (duty() != null && duty().aboard) { duty().arrive(); duty().off(); }
+        done = true;
+        phase = NONE;
+        end();
+    }
+
+    void touch() {
+        if (t < 0.45f) return;
+        if (phase == TRIP) { if (t > 0.6f) there(); return; }
+        if (phase == CALL && page == 0) {
+            if (w.tale.written < 1f) { w.tale.written = 1f; if (t < SHOT) return; }
+            turn(1);
+            return;
+        }
+        if (phase == DONE && t < 3f) { t = 3f; return; }
+        if (w.tale.written < 1f) { w.tale.written = 1f; return; }
+        if (phase == CALL && page == 2) { turn(1); w.tale.written = 1f; }
+        else if (phase == CALL) errand();
+        else if (phase == LEAF) { phase = NONE; clear(); }
+        else end();
+    }
+
+    private void turn(int p) {
+        page = p;
+        w.tale.written = 0f;
+        if (t < LOOK) t = LOOK;
+    }
+
+    boolean more() { return phase == CALL && page == 1; }
+
+    void tell() { if (more()) turn(2); }
+
+    String card() {
+        if (phase == LEAF) return "leaf";
+        return phase == CALL ? page == 0 ? t > 0.5f ? "gust" : null : page == 1 ? "folder" : "sheets" : phase == DONE && t > 3f ? mine * 2 > MANY ? "folded" : "folded.even" : null;
+    }
+
+    boolean waits() {
+        if (phase != ERRAND || duty() == null || duty().state != Duty.WAITS) return false;
+        float dx = duty().car.x - w.x, dz = duty().car.z - w.z;
+        return dx * dx + dz * dz < 60f * 60f;
+    }
+
+    /** The nearest still lying there; -1, none. */
+    int next() {
+        int o = -1;
+        float best = 1e9f;
+        for (int i = 0; i < MANY; i++) if (has[i] == 0) {
+            float dx = at[i][0] - w.x, dz = at[i][2] - w.z, d = dx * dx + dz * dz;
+            if (d < best) { best = d; o = i; }
+        }
+        return o;
+    }
+
+    /** Down in the street, and the sheet high over it. */
+    boolean fell() {
+        int k = next();
+        return phase == RACE && k >= 0 && w.y < at[k][1] - 9f && (w.feet.state == Foot.GROUND || w.feet.state == Foot.LIFT || w.feet.state == Foot.CLIMB);
+    }
+
+    String hint() {
+        if (phase == ERRAND) return t > 12f ? null : waits() ? "hint.waits" : "hint.lifted";
+        if (phase == RACE) {
+            if (fell()) return hung > 0.7f && hung < 9f ? "hint.fell" : null;
+            if (!leapt && passed >= 1) return "hint.leap";
+            return t < 8f ? "hint.roofs" : null;
+        }
+        return phase == BRING && t < 10f ? "hint.hall" : null;
+    }
+
+    /** Where to: the pickup, the lift, the next sheet, the town hall's door; which sign that is; -1, none. */
+    int goal(float[] o) {
+        if (phase == ERRAND && waits()) {
+            Cars.Car c = duty().car;
+            float dx = c.x - w.x, dz = c.z - w.z;
+            if (dx * dx + dz * dz < 14f * 14f && !w.house.in() && !w.house.sits) return -1;
+            o[0] = c.x; o[1] = c.y + 3.3f; o[2] = c.z;
+            return 4;
+        }
+        if (phase == ERRAND) return lift(up, o);
+        if (phase == BRING) {
+            // out before its steps, so that from its roof one is led over the edge
+            float x = hall.wx(hall.wide * 0.5f, -6f), z = hall.wz(hall.wide * 0.5f, -6f);
+            if (far(x, z) > 45f && w.y < hall.floor + 8f) { w.tale.streets(x, hall.floor + 2.4f, z, o); return 17; }
+            o[0] = x; o[1] = hall.floor + 4.5f; o[2] = z;
+            return 17;
+        }
+        if (phase != RACE) return -1;
+        if (fell()) {
+            Hall h = null;
+            float best = 1e9f;
+            for (int i = 0; i < Hall.ALL.size(); i++) {
+                Hall a = Hall.ALL.get(i);
+                float dx = a.lot.mx - w.x, dz = a.lot.mz - w.z, d = dx * dx + dz * dz;
+                if (a.lift && d < best) { best = d; h = a; }
+            }
+            return h == null ? -1 : lift(h, o);
+        }
+        int k = next();
+        if (k < 0) return -1;
+        o[0] = at[k][0]; o[1] = at[k][1] + 2.4f; o[2] = at[k][2];
+        return 16;
+    }
+
+    private int lift(Hall h, float[] o) {
+        if (w.offer.what == Offer.LIFT || w.feet.state == Foot.LIFT) return -1;
+        float x = h.lot.wx(h.cx, -0.5f), z = h.lot.wz(h.cx, -0.5f), dx = x - w.x, dz = z - w.z;
+        if (dx * dx + dz * dz > 45f * 45f) w.tale.streets(x, h.lot.floor + 2.4f, z, o);
+        else { o[0] = x; o[1] = h.lot.floor + 4.2f; o[2] = z; }
+        return Offer.LIFT;
+    }
+
+    // ---- going ----
+
+    void update(float dt) {
+        if (racers == null) return;
+        boolean walk = w.tale.step == Prologue.OVER;
+        if (phase == NONE && walk && !done && w.hunt.done && !w.hunt.on() && w.house.slept && !w.tale.homing && w.tale.free()) {
+            if (!(w.cars != null && w.cars.fare.on())) idle += dt * (w.house.in() || w.house.sits ? 1f : 0.6f);
+            if (idle > WAIT) { idle = 0f; begin(); }
+        }
+        for (int i = 0; i < ALL; i++) if (has[i] > 0) taken[i] += dt;
+        if (phase == NONE) {
+            leaf();
+            for (Racer r : racers) if (r.state != Racer.AWAY) {
+                r.update(dt, 8f);
+                r.pose(dt);
+                float ex = r.x - w.eyeX, ez = r.z - w.eyeZ;
+                if (ex * ex + ez * ez > 80f * 80f) r.state = Racer.AWAY;
+            }
+            return;
+        }
+        t += dt;
+        if (!walk) return;
+        if (phase == CALL) {
+            if (rang < 3f && t > 0.2f + 1.3f * rang) { rang++; w.tale.bells++; }
+            call(dt);
+            if (t > 0.5f) w.tale.written = Math.min(1f, w.tale.written + dt / (page == 0 ? 5.5f : page == 1 ? 4.5f : 8f));
+            if (page == 0 && t > LOOK + 0.8f) turn(1);
+        } else if (phase == ERRAND && w.foot) {
+            Duty d = duty();
+            if (d != null && d.state == Duty.WAITS && (horned += dt) > 1.1f && horned < 50f) { w.cars.horns++; horned = 99f; }
+            if (d != null && w.tale.free() && !w.cars.fare.on() && d.state == Duty.WAITS && d.boarded(dt)) {
+                d.go();
+                phase = TRIP;
+                t = 0f;
+                w.tale.dark = 0.7f;
+            } else if (w.y > up.lot.floor + up.level - 1.2f && (w.feet.state == Foot.GROUND || w.feet.state == Foot.AIR) && far(place[0][0], place[0][1]) < 26f) race();
+        } else if (phase == TRIP) {
+            Duty d = duty();
+            System.arraycopy(d.trip(), 0, film, 0, 5);
+            w.tale.cam = film;
+            w.tale.lens = d.lens;
+            w.hearts.drift(0.45f);
+            if (d.state == Duty.DROPS && t > 1f) there();
+        } else if (phase == RACE || phase == BRING) {
+            if (phase == RACE) sheets(dt);
+            others(dt);
+            overhead();
+            if (phase == BRING && far(hall.wx(hall.wide * 0.5f, -5f), hall.wz(hall.wide * 0.5f, -5f)) < 9f && Math.abs(w.y - hall.floor) < 2.5f && w.feet.state == Foot.GROUND && w.tale.free()) arrive();
+        } else if (phase == DONE) {
+            before();
+            if (t > 3f) w.tale.written = Math.min(1f, w.tale.written + dt / 4f);
+        } else if (phase == LEAF) w.tale.written = Math.min(1f, w.tale.written + dt / 4f);
+        for (Racer r : racers) if (r.state != Racer.AWAY && phase != BRING && phase != RACE) r.update(dt, 8f);
+        for (Racer r : racers) if (r.state != Racer.AWAY && (r.x - w.eyeX) * (r.x - w.eyeX) + (r.z - w.eyeZ) * (r.z - w.eyeZ) < 220f * 220f) r.pose(dt);
+    }
+
+    private float far(float x, float z) { return (float) Math.hypot(x - w.x, z - w.z); }
+
+    private void race() {
+        phase = RACE;
+        t = 0f;
+        sweep = hung = 0f;
+        w.cars.horns++;
+        w.log.say("on the roof: the race is on");
+    }
+
+    /** Whatever sheet one comes by is one's own. */
+    private void sheets(float dt) {
+        boolean down = fell();
+        hung = down ? hung + dt : 0f;
+        sweep += dt;
+        for (int i = 0; i < MANY; i++) {
+            float d = far(at[i][0], at[i][2]);
+            if (d < 15f && Math.abs(w.y - at[i][1]) < 7f && i + 1 > passed) {
+                passed = i + 1;
+                // the first street crossed in the air
+                if (i >= 2) leapt = true;
+            }
+            if (has[i] > 0 || !w.foot || d > 2.5f || Math.abs(w.y + 0.8f - at[i][1]) > 2.6f) continue;
+            take(i, 1);
+        }
+        if (brought() >= MANY) { phase = BRING; t = 0f; w.log.say("all the sheets there are: " + mine + " of " + MANY + " by Freedie"); }
+    }
+
+    private void take(int i, int who) {
+        has[i] = who;
+        taken[i] = 0f;
+        rustles++;
+        sweep = 0f;
+        if (who == 1) { mine++; w.hearts.add(paid || done ? 0 : 10000, 24); }
+        w.log.say("sheet " + (i + 1) + (who == 1 ? ": Freedie" : ": another") + ", " + brought() + " of " + MANY);
+    }
+
+    /** The three: each takes one here and there; ahead they wait for who comes after; the last of them leaves none behind for good. */
+    private void others(float dt) {
+        for (int i = 0; i < RUNNERS; i++) {
+            Racer r = racers[i];
+            if (r.state == Racer.AWAY) continue;
+            float d = far(r.x, r.z);
+            // near one another it is a race; far behind it hurries, far ahead it does not
+            boolean ahead = r.leg > passed + 1;
+            r.update(dt, phase == BRING ? 10.5f : ahead ? 7.4f : d > 30f ? 12.5f : 9.2f + 0.5f * i);
+            if (r.state != Racer.STANDS || r.last()) continue;
+            int k = r.leg - 1;
+            if (phase == BRING) { if (r.stood > 0.1f) r.go(); continue; }
+            boolean free = k >= 0 && k < MANY && has[k] == 0, own = k >= 0 && (k + 2 * i) % 5 == 4;
+            if (t < 0.5f + 0.35f * i) continue;
+            if (free && own && far(at[k][0], at[k][2]) > 3f && r.stood > 0.25f) { take(k, 2); continue; }
+            if (k >= MANY - 1) { if (free && r.stood > 9f) take(k, 2); continue; }
+            if (i == RUNNERS - 1 && free) {
+                // the last one leaves it for a while; then takes it along
+                if (sweep > 13f && r.stood > 5f) take(k, 2);
+                continue;
+            }
+            if (r.leg > passed + 1 + (i == 0 ? 1 : 0) && r.stood < 11f) continue;
+            if (r.stood > (k < 0 ? 0f : 0.12f)) r.go();
+        }
+    }
+
+    /** The helicopter keeps by, a little ahead, over the street. */
+    private void overhead() {
+        int k = Math.min(MANY - 1, Math.max(0, passed + 1));
+        w.copter.sent = true;
+        w.copter.most = 13f;
+        w.copter.toX = (at[k][0] + w.x) * 0.5f - 24f + 10f * M4.sin(w.time * 0.23f);
+        w.copter.toZ = (at[k][2] + w.z) * 0.5f - 12f + 10f * M4.sin(w.time * 0.17f + 1f);
+        w.copter.toY = 69f;
+    }
+
+    private void arrive() {
+        side = Float.NaN;
+        phase = DONE;
+        t = 0f;
+        w.release();
+        w.tale.written = 0f;
+        w.tale.dark = 0.5f;
+        for (int i = 0; i < RUNNERS; i++) { racers[i].put(MANY + 1); racers[i].x = hall.wx(hall.wide * 0.5f + 3.2f + 1.9f * i, -6.2f - 0.9f * (i % 2)); racers[i].z = hall.wz(hall.wide * 0.5f + 3.2f + 1.9f * i, -6.2f - 0.9f * (i % 2)); racers[i].y = Solid.floor(racers[i].x, racers[i].z, hall.floor + 1f); racers[i].wants = racers[i].yaw = (float) Math.atan2(w.x - racers[i].x, -(w.z - racers[i].z)); }
+        w.hearts.add(done || paid ? 0 : 100000, 60);
+        done = paid = true;
+        w.log.say("before the town hall with it");
+    }
+
+    /** Out at the end of the pier, after all that, something white. */
+    private void leaf() {
+        if (!done || found || w.tale.step != Prologue.OVER || !w.foot || !w.tale.free() || w.hunt.on()) return;
+        if (far(at[MANY][0], at[MANY][2]) > 2.4f || Math.abs(w.y - at[MANY][1]) > 2.5f) return;
+        found = true;
+        has[MANY] = 1;
+        taken[MANY] = 0f;
+        rustles++;
+        w.hearts.add(50000, 50);
+        w.release();
+        w.tale.written = 0f;
+        phase = LEAF;
+        t = 0f;
+        w.log.say("the twelfth sheet");
+    }
+
+    // ---- filmed ----
+
+    private void look(float x, float y, float z, float tx, float ty, float tz, float lens) {
+        float dx = tx - x, dz = tz - z;
+        film[0] = x;
+        film[1] = y;
+        film[2] = z;
+        film[3] = (float) Math.atan2(dx, -dz);
+        film[4] = (float) Math.atan2(ty - y, Math.sqrt(dx * dx + dz * dz)) - 0.10f * lens;
+        w.tale.cam = film;
+        w.tale.lens = lens;
+    }
+
+    private static float ease(float u) {
+        u = Math.max(0f, Math.min(1f, u));
+        return u * u * (3f - 2f * u);
+    }
+
+    /** Whether the folder is in the air, whole. */
+    boolean falling() { return phase == CALL && t > FALLS && t < BURST; }
+
+    /** The town calls: over the boulevard a lurch, a door, a folder; sheets over the roofs, one of them out to sea; three on a roof who look up. */
+    private void call(float dt) {
+        int shot = t < SHOT ? 0 : t < LOOK - 1.4f ? 1 : 2;
+        Copter c = w.copter;
+        // it comes up from the sea, along the boulevard
+        float mx = -42f, mz = 318f;
+        if (shown != shot) {
+            w.tale.dark = shown < 0 ? 0.9f : 0.5f;
+            if (shot == 0 && w.mood != World.DAY) w.mood(World.DAY);
+            if (shown < 0) c.set(mx - 15f, 60f, mz - 50f, 2.8f);
+            shown = shot;
+        }
+        c.sent = true;
+        c.most = 21f;
+        c.toX = mx + 34f;
+        c.toZ = mz + 120f;
+        c.toY = 62f;
+        if (t - dt < 1.0f && t >= 1.0f) c.gust();
+        if (t < FALLS) { c.spot(-1.5f, 1.2f, 0f, thing); System.arraycopy(thing, 0, burst, 0, 3); }
+        else if (t < BURST) {
+            float s = t - FALLS;
+            thing[0] = burst[0] + 6f * s;
+            thing[1] = burst[1] + 1.2f * s - 6.5f * s * s;
+            thing[2] = burst[2] + 11f * s;
+            if (t + dt >= BURST) { System.arraycopy(thing, 0, burst, 0, 3); rustles++; }
+        }
+        if (shot == 0) {
+            float k = t / SHOT;
+            look(mx + 4f, 50.5f + 0.6f * k, mz + 2f, c.x + (thing[0] - c.x) * ease((t - FALLS) / 0.7f), c.y + 1f + (thing[1] - c.y - 1f) * ease((t - FALLS) / 0.7f), c.z + (thing[2] - c.z) * ease((t - FALLS) / 0.7f), 0.95f);
+        } else if (shot == 1) {
+            float k = ease((t - SHOT) / 3f);
+            look(-27f + 2f * k, 57f - 1f * k, 341f - 3f * k, -50f, 46f - 2f * k, 290f, 1.05f);
+        } else {
+            float k = ease((t - LOOK + 1.4f) / 12f);
+            Racer m = racers[1];
+            if (angle != angle) {
+                // from where all three are seen, their faces if it can be
+                float good = -9f;
+                for (int i = 0; i < 24; i++) {
+                    float a = 0.2618f * i, x = m.x + 6.6f * M4.sin(a), z = m.z - 6.6f * M4.cos(a), v = 0.5f * M4.cos(a - m.yaw);
+                    for (Racer r : racers) v += 2f * Solid.open(x, m.y + 2.5f, z, r.x, r.y + 1.6f, r.z, 0.3f);
+                    if (v > good) { good = v; angle = a; }
+                }
+            }
+            float a = angle + 0.10f * k, far = 6.6f + 0.5f * k;
+            look(m.x + far * M4.sin(a), m.y + 2.5f, m.z - far * M4.cos(a), m.x, m.y + 1.4f, m.z, 0.95f);
+        }
+    }
+
+    /** Where a sheet is now, how it is turned, into m; false, it is not to be seen. */
+    boolean sheet(int i, float[] m) {
+        float x = at[i][0], y = at[i][1] + 0.05f, z = at[i][2], a = i * 1.9f, pitch = 0f, roll = 0f, big = 1.25f;
+        if (i == MANY && phase != CALL && (!done || found && taken[i] > 1.2f)) return false;
+        if (phase == NONE && i != MANY) return false;
+        if (phase == CALL) {
+            float s = t - BURST - 0.02f * i;
+            if (s < 0f) return false;
+            float k = Math.min(1f, s / (3.2f + 0.16f * i)), e = 1f - (1f - k) * (1f - k), f = 1f - k;
+            float tx = x, ty = y, tz = z;
+            if (i == MANY) { tx = burst[0] + 30f; ty = 70f; tz = burst[2] - 190f; e = Math.min(1f, s / 9f); f = 1f; }
+            x = burst[0] + (tx - burst[0]) * e + 1.6f * f * M4.sin(s * 2.3f + i * 2f);
+            z = burst[2] + (tz - burst[2]) * e + 1.6f * f * M4.sin(s * 1.9f + i);
+            y = burst[1] + (ty - burst[1]) * (i == MANY ? e : k * k * (2f - k)) + 0.9f * f * M4.sin(s * 3.1f + i * 1.3f);
+            a += s * 1.7f * f;
+            pitch = f * 1.1f * M4.sin(s * 3.7f + i);
+            roll = f * 1.2f * M4.sin(s * 2.9f + i * 2f);
+            big = 1.25f + 1.5f * f;
+        } else if (has[i] > 0) {
+            // up, round, and into the hand
+            float s = taken[i] / 0.7f;
+            if (s > 1f) return false;
+            float who = has[i] == 1 ? 1f : 0f;
+            x += who * (w.x - x) * ease(s);
+            z += who * (w.z - z) * ease(s);
+            y += 2.4f * ease(s * 1.4f) - 0.8f * ease(s * 2f - 1f);
+            a += s * 7f;
+            pitch = 0.9f * M4.sin(s * 3.14f);
+            big = 1.25f * (1f - 0.7f * ease(s * 1.6f - 0.6f));
+        } else {
+            // held by one corner under a tile, it lifts and falls in the wind
+            float g = 0.5f + 0.5f * M4.sin(w.time * 1.3f + i * 2.1f), f = g * (0.6f + 0.4f * M4.sin(w.time * 9f + i));
+            pitch = 0.10f + 0.42f * f;
+            y += 0.18f * f;
+            roll = 0.12f * M4.sin(w.time * 7f + i * 3f) * g;
+        }
+        M4.place(m, x, y, z, a, pitch, roll);
+        for (int k = 0; k < 11; k++) m[k] *= big;
+        return true;
+    }
+
+    /** Before the town hall: Freedie, the three, the crest over the door, the helicopter going off over the roof. */
+    private void before() {
+        float c = hall.wide * 0.5f, k = ease(t / 10f);
+        w.copter.sent = true;
+        w.copter.most = 17f;
+        w.copter.toX = hall.wx(c - 40f, 90f);
+        w.copter.toZ = hall.wz(c - 40f, 90f);
+        w.copter.toY = 74f;
+        if (side != side) {
+            // from where nothing stands between: no lamp, no car
+            float good = -9f;
+            for (int i = 0; i <= 24; i++) {
+                float u = c - 9f + 0.75f * i, ax = hall.wx(u, -13.5f), az = hall.wz(u, -13.5f), v = -0.05f * Math.abs(u - c + 5f);
+                for (int n = 0; n <= RUNNERS; n++) v += Solid.open(ax, hall.floor + 1.6f, az, n == 0 ? w.x : racers[n - 1].x, hall.floor + 1.4f, n == 0 ? w.z : racers[n - 1].z, 0.45f);
+                // the lamps' posts, near the line to who is looked at
+                for (int l = 0; l + 2 < Quarter.lights.length; l += 3) {
+                    float px = Quarter.lights[l] - ax, pz = Quarter.lights[l + 2] - az, dx = w.x - ax, dz = w.z - az, d = (float) Math.sqrt(dx * dx + dz * dz), on = (px * dx + pz * dz) / d, off = Math.abs(px * dz - pz * dx) / d;
+                    if (on > 0f && on < d + 1f && off < 0.4f + 0.12f * on) v -= 2f;
+                }
+                if (v > good) { good = v; side = u; }
+            }
+        }
+        float x = hall.wx(side + 0.9f * k, -13.5f), z = hall.wz(side + 0.9f * k, -13.5f);
+        look(x, Math.max(hall.floor + 1.6f, Land.drive(x, z) + 1.5f), z, hall.wx(c + 1.2f, 0f), hall.floor + 4.6f, hall.wz(c + 1.2f, 0f), 1.15f);
+    }
+
+    // ---- what is seen of it ----
+
+    /** A sheet of drawing paper, a little curled, a street and a tower on it in blue. */
+    static Mesh paper() {
+        Mesh o = new Mesh();
+        final float w = 0.42f, h = 0.30f;
+        for (int s = 0; s < 2; s++) {
+            final int side = s;
+            o.of(Mesh.PLASTER, s == 0 ? 0xFBF3DD : 0xE9DFC4, 0.85f, Mesh.DULL);
+            o.skin(new Mesh.Surf() {
+                public void at(float u, float v, float[] p) {
+                    float a = side == 0 ? u : 1f - u;
+                    p[0] = (a * 2f - 1f) * w;
+                    p[2] = (1f - v * 2f) * h;
+                    p[1] = 0.10f * (a * 2f - 1f) * (a * 2f - 1f) * (a * 2f - 1f) + (side == 0 ? 0.002f : -0.002f);
+                }
+            }, 8, 2, w * 2f, h * 2f);
+        }
+        o.of(Mesh.PLASTER, 0x3C6E96, 0.8f, Mesh.PAINT);
+        float[][] l = {{-0.34f, 0.20f, 0.34f, 0.20f}, {-0.30f, 0.20f, -0.30f, -0.04f}, {-0.30f, -0.04f, -0.12f, -0.04f}, {-0.12f, -0.04f, -0.12f, 0.20f}, {-0.05f, 0.20f, -0.02f, -0.20f}, {0.07f, 0.20f, 0.04f, -0.20f}, {-0.04f, -0.20f, 0.06f, -0.20f}, {0.14f, 0.20f, 0.14f, 0.04f}, {0.14f, 0.04f, 0.32f, 0.04f}, {0.32f, 0.04f, 0.32f, 0.20f}, {-0.34f, 0.24f, 0.10f, 0.24f}};
+        for (float[] a : l) {
+            float dx = a[2] - a[0], dz = a[3] - a[1], n = (float) Math.sqrt(dx * dx + dz * dz), px = -dz / n * 0.007f, pz = dx / n * 0.007f;
+            float ya = 0.10f * cube(a[0] / w) + 0.006f, yb = 0.10f * cube(a[2] / w) + 0.006f;
+            o.quad(a[0] + px, ya, a[1] + pz, a[2] + px, yb, a[3] + pz, a[2] - px, yb, a[3] - pz, a[0] - px, ya, a[1] - pz);
+        }
+        return o.trim();
+    }
+
+    private static float cube(float a) { return a * a * a; }
+
+    /** The folder itself, standing: red boards, paper between them, a string. */
+    static Mesh boards() {
+        Mesh o = new Mesh();
+        o.of(Mesh.PLASTER, 0xA8322A, 0.7f, Mesh.DULL);
+        o.box(-0.30f, 0f, -0.045f, 0.30f, 0.44f, -0.030f);
+        o.box(-0.30f, 0f, 0.030f, 0.30f, 0.44f, 0.045f);
+        o.box(-0.31f, 0f, -0.045f, -0.295f, 0.44f, 0.045f);
+        o.of(Mesh.PLASTER, 0xF4EAD0, 0.9f, Mesh.DULL);
+        o.box(-0.29f, 0.012f, -0.028f, 0.285f, 0.425f, 0.028f);
+        o.of(Mesh.PLASTER, 0xE9D9A8, 0.8f, Mesh.DULL);
+        o.box(-0.315f, 0.20f, -0.050f, 0.31f, 0.215f, 0.050f);
+        o.box(0.06f, -0.004f, -0.050f, 0.075f, 0.445f, 0.050f);
+        Emblem.put(o, -0.11f, 0.33f, -0.0465f, 0.15f);
+        return o.trim();
+    }
+}

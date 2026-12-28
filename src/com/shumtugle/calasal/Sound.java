@@ -42,7 +42,10 @@ final class Sound {
         Runaway g = w.hunt.phase == Hunt.ON ? w.hunt.next() : null, b = w.hunt.blaze();
         float d = g == null ? 999f : (float) Math.hypot(g.x - w.x, g.z - w.z);
         // the whole of the job has it; it comes up as someone is run down
-        synth.chase = w.room.open ? 0f : g != null ? 0.55f + 0.45f * Math.max(0f, Math.min(1f, (70f - d) / 45f)) : 0f;
+        synth.chop = w.room.open ? 0.3f * w.copter.loud : w.copter.loud;
+        synth.chopPan = w.copter.pan;
+        synth.rustles = w.folder.rustles;
+        synth.chase = w.room.open ? 0f : w.folder.phase == Folder.RACE || w.folder.phase == Folder.BRING ? 0.62f : g != null ? 0.55f + 0.45f * Math.max(0f, Math.min(1f, (70f - d) / 45f)) : 0f;
         synth.fire = b == null || w.room.open ? 0f : b.burning() / (1f + (float) Math.hypot(b.x - w.eyeX, b.z - w.eyeZ) / 7f);
         synth.hiss = w.heat.hiss;
         if (w.cars != null) {

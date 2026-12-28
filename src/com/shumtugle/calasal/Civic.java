@@ -262,6 +262,8 @@ final class Civic {
             window(five[i], 0.75f, two + 0.95f, two + 2.45f, 0f, 80 + i);
         }
         balcony(mid - 8.0f, mid + 8.0f, one + 0.42f, 1.5f);
+        // the town's crest: on the balcony, and high on the tower
+        Emblem.put(m, mid, one + 1.05f, -1.62f, 1.75f);
         for (int s = -1; s <= 1; s += 2) {
             lantern(mid + s * 2.75f, 2.9f, -0.35f);
             // a flag on either side, let hang
@@ -300,6 +302,7 @@ final class Civic {
             m.quad(mid - p, y, z - p, mid - p, y, z + p, mid - q, v, z + q, mid - q, v, z - q);
             m.quad(mid + p, y, z + p, mid + p, y, z - p, mid + q, v, z - q, mid + q, v, z + q);
         }
+        Emblem.put(m, mid, top + 4.45f, z0 - 0.02f, 2.0f);
         float cy = h - 2.6f;
         clock(mid, cy, z0, 1.75f, 0f);
         clock(mid, cy, z1, 1.75f, 3.14159f);

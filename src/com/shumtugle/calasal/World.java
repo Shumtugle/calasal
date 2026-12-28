@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.14.4";
+    static final String VERSION = "0.15";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -58,6 +58,11 @@ final class World {
     final House house = new House(this);
     /** Those who run and cannot stop. */
     final Hunt hunt = new Hunt(this);
+    final Folder folder = new Folder(this);
+    final Copter copter = new Copter(this);
+
+    /** Whether there is a job on, whichever. */
+    boolean busy() { return hunt.on() || folder.on(); }
 
     /** Whether a place may be in the picture: ahead of the eye, that is. */
     boolean sees(float px, float py, float pz) { return (px - eyeX) * M4.sin(eyeYaw) - (pz - eyeZ) * M4.cos(eyeYaw) > 0f; }
@@ -245,6 +250,8 @@ final class World {
         if (crowd != null) crowd.update(dt);
         house.update(dt);
         hunt.update(dt);
+        folder.update(dt);
+        copter.update(dt);
         offer.update();
         if (tale.cam != null) seat(tale.cam);
         else if (held5 != null) seat(held5);

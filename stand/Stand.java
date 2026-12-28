@@ -142,6 +142,43 @@ public final class Stand {
                 world.tale.dark = 0f;
                 world.update(0.02f);
                 world.tale.dark = 0f;
+            } else if (c[0].equals("folder")) {
+                // folder SECONDS: the second job called, so far into the call; folder race: up on the roof, off
+                world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                if (!world.folder.on()) world.folder.begin();
+                if (c[1].equals("race")) {
+                    for (int i = 0; i < 1500 && world.folder.phase == Folder.CALL; i++) { world.update(1f / 60f); if (i % 40 == 39) world.tale.touch(); }
+                    Racer one = world.folder.racers[1];
+                    world.put(one.x, one.z, one.yaw);
+                    world.y = one.y;
+                    world.feet.place();
+                    for (int i = 0; i < 4; i++) world.update(1f / 60f);
+                } else for (float s = 0f; s < Float.parseFloat(c[1]); s += 1f / 60f) world.update(1f / 60f);
+            } else if (c[0].equals("sheet")) {
+                // sheet K BACK: in the race, so far before the K-th sheet, the three about; sheet end: before the town hall
+                Folder q = world.folder;
+                if (c[1].equals("end")) {
+                    for (int i = 0; i < Folder.MANY; i++) if (q.has[i] == 0) q.has[i] = i % 3 == 2 ? 2 : 1;
+                    world.update(1f / 60f);
+                    world.put(Quarter.hall.wx(15f, -5f), Quarter.hall.wz(15f, -5f), Quarter.hall.yaw);
+                    world.feet.place();
+                    for (int i = 0; i < 20; i++) world.update(1f / 60f);
+                } else {
+                    int k = Integer.parseInt(c[1]);
+                    float[] to = q.at[k], from = q.at[k - 1];
+                    float l = (float) Math.hypot(to[0] - from[0], to[2] - from[2]), b = f(c[2]) / l, yaw = (float) Math.atan2(to[0] - from[0], -(to[2] - from[2]));
+                    for (int i = 0; i < k; i++) { q.has[i] = i % 3 == 2 ? 2 : 1; q.taken[i] = 9f; }
+                    world.put(to[0] + (from[0] - to[0]) * b, to[2] + (from[2] - to[2]) * b, yaw);
+                    world.y = Solid.floor(world.x, world.z, 95f);
+                    world.feet.place();
+                    for (int i = 0; i < 3; i++) { q.racers[i].put(k); if (i < 2) q.racers[i].go(); }
+                }
+            } else if (c[0].equals("copter")) {
+                world.copter.set(Float.parseFloat(c[1]), Float.parseFloat(c[2]), Float.parseFloat(c[3]), (float) Math.toRadians(Double.parseDouble(c[4])));
+                world.copter.sent = true;
+                world.copter.toX = world.copter.x; world.copter.toY = world.copter.y; world.copter.toZ = world.copter.z;
             } else if (c[0].equals("hunt")) {
                 // hunt SECONDS: the runaways called, so far into the call; hunt K DIST HOT: past the call, the brum so far behind that one
                 world.tale.home = world.tale.rode = world.house.slept = true;
@@ -188,7 +225,7 @@ public final class Stand {
                 r.lit(f(c[1]), f(c[2]), f(c[3]));
                 save(w, h, new File(out, c[4] + ".png"), "png");
             } else if (c[0].equals("tell")) {
-                world.hunt.tell();
+                if (world.hunt.more()) world.hunt.tell(); else world.folder.tell();
             } else if (c[0].equals("aboard")) {
                 world.house.sits = false;
                 world.put(world.cars.duty.car.x + 1.4f, world.cars.duty.car.z, 0f);

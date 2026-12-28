@@ -349,7 +349,7 @@ final class Hunt {
     void update(float dt) {
         if (all == null) return;
         boolean walk = w.tale.step == Prologue.OVER;
-        if (phase == NONE && !done && walk && w.house.slept && w.tale.free()) {
+        if (phase == NONE && !done && walk && w.house.slept && !w.folder.on() && w.tale.free()) {
             // the first call comes by itself, once one has had a look about
             if (!(w.cars != null && w.cars.fare.on())) idle += dt * (w.house.in() || w.house.sits ? 1f : 2f);
             if (idle > WAIT) { idle = 0f; begin(); }

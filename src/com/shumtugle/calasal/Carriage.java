@@ -341,6 +341,14 @@ final class Carriage {
             o.stone(s * 0.95f, 0.58f, -0.05f, 0.13f, 0.035f, 1.02f, 8f, 0f, 1, n);
             o.of(Mesh.PLASTER, color, 0.26f, Mesh.PAINT);
         }
+        if (duty && fine) for (int s = -1; s <= 1; s += 2) {
+            // the town's crest on its doors
+            float[] at = new float[16];
+            M4.place(at, s * 0.938f, 0f, 0f, s * 1.5708f, 0f, 0f);
+            o.at = at;
+            Emblem.put(o, s * -0.30f, 1.03f, 0f, 0.46f);
+            o.at = null;
+        }
         // the roof on its posts
         o.of(Mesh.PLASTER, duty ? 0xEFE4CA : color, 0.26f, Mesh.PAINT);
         o.stone(0f, 2.285f, -0.23f, 0.895f, 0.125f, 0.70f, 3.6f, 0f, 1, n);

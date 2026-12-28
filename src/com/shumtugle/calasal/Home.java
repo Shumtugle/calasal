@@ -21,7 +21,7 @@ final class Home {
     static final float SOFA_X = 5.0f, SOFA_Z = 4.75f, SEAT = 0.60f, HEARTH_X = 5.0f;
     static final float[] AT_WINDOW = {3.35f, 1.9f}, AT_SHELF = {10.6f, 5.6f}, AT_TABLE = {9.6f, 3.3f}, AT_HEARTH = {5.0f, 7.3f};
     /** Where on the shelf the first thing stands: in from the wall, how high, how far along. */
-    static final float[] RELIC = {WIDE - WALL - 0.36f, 0.10f + 4.53f * 0.5f + 0.07f, 3.1f + 5.2f * 0.125f};
+    static final float[] RELIC = {WIDE - WALL - 0.36f, 0.10f + 4.53f * 0.5f + 0.07f, 3.1f + 5.2f * 0.125f}, RELIC2 = {WIDE - WALL - 0.34f, 0.10f + 4.53f * 0.5f + 0.07f, 3.1f + 5.2f * 0.625f};
     private static final float F = Land.FRONT, W = Land.WALK;
     private static final int CREAM = 0xF1E6CF, STONE = 0xDCCFB6, CORAL = 0xE2735A, WHITE = 0xEFE8D8, OAK = 0xA97B4E, DARK = 0x5A3D28, SAGE = 0x9DB3A6;
 

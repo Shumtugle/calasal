@@ -70,6 +70,8 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.tale.rode = keptRode = kept.getBoolean("rode", false);
         world.house.slept = keptSlept = kept.getBoolean("slept", false);
         world.hunt.done = keptHunted = kept.getBoolean("hunted", false);
+        world.folder.done = keptFolded = kept.getBoolean("folded", false);
+        world.folder.found = keptFound = kept.getBoolean("found", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
         setEGLContextClientVersion(3);
@@ -93,7 +95,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
 
     private boolean settled;
-    private boolean keptHome, keptRode, keptSlept, keptHunted;
+    private boolean keptHome, keptRode, keptSlept, keptHunted, keptFolded, keptFound;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -269,6 +271,11 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 keptHunted = world.hunt.done;
                 kept.edit().putBoolean("hunted", keptHunted).apply();
             }
+            if (world.folder.done != keptFolded || world.folder.found != keptFound) {
+                keptFolded = world.folder.done;
+                keptFound = world.folder.found;
+                kept.edit().putBoolean("folded", keptFolded).putBoolean("found", keptFound).apply();
+            }
             if (world.house.slept != keptSlept) {
                 keptSlept = world.house.slept;
                 kept.edit().putBoolean("slept", keptSlept).putInt("mood", world.mood).apply();
@@ -297,7 +304,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.ask(x, y)) world.hunt.tell(); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (second && render.offer(x, y)) world.offer.take(); else if (drives) world.press(x, y); else if (second) world.second();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (drives && render.ask(x, y)) { if (world.hunt.more()) world.hunt.tell(); else world.folder.tell(); } else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (second && render.offer(x, y)) world.offer.take(); else if (drives) world.press(x, y); else if (second) world.second();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {
