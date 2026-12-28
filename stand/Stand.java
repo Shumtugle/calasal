@@ -169,11 +169,24 @@ public final class Stand {
                 for (int i = 0; i < f(c[1]) * 60; i++) world.update(1f / 60f);
             } else if (c[0].equals("touch") && c.length == 1) {
                 world.tale.touch();
+            } else if (c[0].equals("boot")) {
+                // boot: all of it got ready again, the way the phone does it; how long the lighthouse is seen, how long after all was ready
+                r.created();
+                r.screen(w, h);
+                long from = System.nanoTime(), ready = 0;
+                int n = 0;
+                float was = 0f;
+                while (!r.dawned()) {
+                    if (!r.ready()) r.waiting(r.prepare()); else { if (ready == 0) { ready = System.nanoTime(); was = r.turn; } r.waiting(1f); }
+                    n++;
+                    android.opengl.GLES30.glFinish();
+                }
+                System.out.printf("boot: %d pictures, ready after %.1f s at %.2f, over after %.1f s at %.2f%n", n, (ready - from) / 1e9, was, (System.nanoTime() - from) / 1e9, r.turn);
+                check("boot");
             } else if (c[0].equals("load")) {
-                // load LEVEL NAME: the title as it is while things get ready
-                r.level = f(c[1]);
-                r.waiting(f(c[1]) / 1.02f);
-                save(w, h, new File(out, c[2] + ".png"), "png");
+                // load TURN DONE WHITE NAME: the lighthouse as it is while things get ready
+                r.lit(f(c[1]), f(c[2]), f(c[3]));
+                save(w, h, new File(out, c[4] + ".png"), "png");
             } else if (c[0].equals("tell")) {
                 world.hunt.tell();
             } else if (c[0].equals("aboard")) {

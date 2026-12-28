@@ -13,7 +13,7 @@ final class Prologue {
     static final float LOOK = 5.2f;
     /** The one on duty sounds its horn, and the camera looks there, so long; by the last house, a look back. */
     private static final float HORN = 2.8f, GAZE = 2.1f, LIGHT = 7.5f, OUT = 13f;
-    private static final float TITLE_LONG = 2.6f, CHASE_LONG = 20.6f;
+    private static final float TITLE_LONG = 2.58f, CHASE_LONG = 20.6f;
     // the ball's way over the sand and into the sea: when, x, z
     private static final float[][] BALL_WAY = {{-2f, 90f, -26f}, {0f, 78f, -27f}, {2.5f, 66.5f, -29f}, {5f, 55f, -32.5f}, {7.5f, 45.5f, -37f}, {9f, 41f, -40.6f}, {10.2f, 38.6f, -44.6f}, {12f, 36.5f, -50f}, {16f, 31.5f, -59f}, {24f, 25f, -76f}};
     private static final float LAG = 1.25f, STOP = 10.1f, JUMP = 13.6f, IN = JUMP + 1.45f;
@@ -82,6 +82,9 @@ final class Prologue {
 
     /** Whether the one who plays has the brum in hand now. */
     boolean free() { return !reading && !w.hunt.held() && shut == 0 && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
+
+    /** The name has been seen already, while things got ready: on to the film. */
+    void titled() { if (step == TITLE) to(CHASE); }
 
     /** Whether it is being filmed: nothing but the picture. */
     boolean filmed() { return step == TITLE || step == CHASE; }

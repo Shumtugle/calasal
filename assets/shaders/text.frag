@@ -1,7 +1,7 @@
 // Words, and the dark glass they stand on.
 in vec2 vUv;
 uniform sampler2D uInk;
-uniform int uKind;                       // 0 words, 1 a panel, 2 a line, 3 words in chalk, 4 the title with the sea in it
+uniform int uKind;                       // 0 words, 1 a panel, 2 a line, 3 words in chalk
 uniform vec4 uInkCol;
 uniform float uWritten;                  // how much of it is written: rows, and a part of a row
 uniform float uRows;
@@ -17,21 +17,6 @@ void main() {
         a *= smoothstep(0.02, 0.55, g * 0.65 + h * 0.35 + a * 0.28);
         float halo = texture(uInk, p + vec2(2.5, 1.5) / uHalf * 0.5).r * 0.10;
         o = vec4(uInkCol.rgb, uInkCol.a * max(a * 0.92, halo));
-        return;
-    }
-    if (uKind == 4) {
-        // the sea stands in the letters: so high (uWritten), at that time (uRows)
-        vec2 p = vec2(vUv.x * 0.5 + 0.5, 0.5 - vUv.y * 0.5);
-        float a = texture(uInk, p).r, x = p.x * uHalf.x / uHalf.y, t = uRows, y = 1.0 - p.y;
-        float wave = 0.030 * sin(x * 2.6 - t * 2.1) + 0.016 * sin(x * 6.1 + t * 2.9) + 0.008 * sin(x * 13.0 - t * 4.3);
-        float at = mix(0.02, 1.12, uWritten) + wave * (1.0 - smoothstep(0.9, 1.0, uWritten)) - y;
-        float wet = smoothstep(-0.012, 0.012, at), foam = smoothstep(0.075, 0.0, at) * wet * (1.0 - smoothstep(0.93, 1.0, uWritten));
-        float net = pow(0.5 + 0.5 * sin(x * 9.0 + 2.0 * sin(y * 11.0 - t * 1.3) + t * 0.9) * sin(y * 13.0 + 1.6 * sin(x * 7.0 + t)), 3.0);
-        vec3 sea = mix(vec3(0.05, 0.30, 0.38), vec3(0.42, 0.86, 0.84), smoothstep(0.45, 0.0, at)) + vec3(0.30, 0.42, 0.36) * net * 0.55;
-        sea = mix(sea, vec3(0.97, 0.98, 0.95), foam);
-        // full, it is the colour of the town's stone in the sun
-        sea = mix(sea, uInkCol.rgb, smoothstep(0.90, 1.0, uWritten));
-        o = vec4(mix(uInkCol.rgb, sea, wet), uInkCol.a * a * mix(0.16, 1.0, wet));
         return;
     }
     if (uKind == 0) {

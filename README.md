@@ -38,7 +38,8 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
   about the job, skip it, the hour, the sound, the picture's quality, the language. The phone's
   back does the same.
 - The first story teaches: one thing at a time, a line, a hand that shows it, a light on the button or the sign meant; the
-  next comes when this one has been done (`Coach.java`). While the game gets ready, its name fills with the sea.
+  next comes when this one has been done (`Coach.java`). While the game gets ready, a lighthouse goes round by night and shows its name
+  letter by letter; when all is ready the beam comes about, and the game comes out of its light.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
 - The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
   large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and if that is not enough, the pace

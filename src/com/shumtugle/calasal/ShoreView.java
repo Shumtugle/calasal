@@ -202,7 +202,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 render.waiting(render.prepare());
                 return;
             }
-            if (!render.brim()) {
+            if (!render.dawned()) {
                 render.waiting(1f);
                 return;
             }
@@ -210,7 +210,9 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 // it begins at home, on the sofa
                 settled = true;
                 if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
-                world.tale.dark = 1f;
+                world.tale.dark = 0f;
+                world.tale.titled();
+                render.dawn = 1f;
             }
             if (trial != null) {
                 sound.hear(false, world);
@@ -284,6 +286,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (render.ready() && !render.dawned()) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) render.hurried = true; return true; }
         final int what = e.getActionMasked(), at = e.getActionIndex(), id = e.getPointerId(at);
         final float x, y;
         if (what == MotionEvent.ACTION_DOWN || what == MotionEvent.ACTION_POINTER_DOWN) {

@@ -36,7 +36,7 @@ final class Render {
     private boolean dirty, moody;
     private int mood = -1;
     // programs
-    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart;
+    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart, pBeacon;
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vHands, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land, stream;
@@ -92,8 +92,11 @@ final class Render {
         began = 0;
         stage = 0;
         vWait = 0;
-        level = 0f;
-        pText = null;
+        turn = -1.7f;
+        white = 0f;
+        lamped = 0;
+        measured = faced = hurried = false;
+        pBeacon = null;
         mood = -1;
         pages.clear();
         first = true;
@@ -152,8 +155,8 @@ final class Render {
     private boolean program(int s) {
         String S = "noise skymap scene";
         switch (s) {
-            // first the title's own
-            case 0: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
+            // first the lighthouse, to be looked at meanwhile
+            case 0: pBeacon = new Program(files, "beacon", "full.vert", "beacon.frag", "", "noise", ""); return true;
             case 1: pRelief = new Program(files, "relief", "full.vert", "relief.frag", "", "", ""); return true;
             case 2: pSky = new Program(files, "sky", "full.vert", "sky.frag", "", "noise skymap", ""); return true;
             case 3: pSolid = new Program(files, "solid", "solid.vert", "solid.frag", "", S + " digits", ""); return true;
@@ -179,6 +182,7 @@ final class Render {
             case 23: pPlant.cut = new Program(files, "plant", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define CUT"); return true;
             case 24: pBuoy.cut = new Program(files, "buoy", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define BUOY\n#define CUT"); return true;
             case 25: pLand.cut = new Program(files, "land", "land.vert", "land.frag", "", S, "#define CUT"); return true;
+            case 27: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 26: pFall.cut = new Program(files, "fall", "fall.vert", "fall.frag", "", S, "#define CUT"); return true;
             default: return false;
         }
@@ -1728,10 +1732,15 @@ final class Render {
         pFinal.set("uTime", w.time).set("uExpose", m[9]).set("uSmear", first ? 0f : near).set("uDrops", Math.max(w.wetGlass, mood == World.STORM ? w.room.open ? 0f : w.tale.filmed() ? 0.08f : w.foot ? 0.2f : 0.34f : 0f));
         pFinal.set("uCalm", CALM[mood]).set("uStorm", m[6]).set("uWarm", m[16], m[17], m[18]).set("uAspect", aspect).set("uSharp", 0.12f).set("uKeep", 1f / W, 1f / H, 0f, 0f);
         float beam = w.time * 0.42f;
-        pFinal.set("uCurtain", w.room.open ? 1f - w.room.in : w.cars != null && w.cars.duty.white > 0f ? -w.cars.duty.white : w.tale.dark, w.tale.flash);
+        pFinal.set("uCurtain", dawn > 0f ? -ease(dawn) : w.room.open ? 1f - w.room.in : w.cars != null && w.cars.duty.white > 0f ? -w.cars.duty.white : w.tale.dark, w.tale.flash);
         pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), w.room.open ? 0f : BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
         full();
+        if (w.tale.step == Prologue.TITLE) again(w.tale.t, dt);
         hud();
+        // the film comes out of the lamp's light, and so does the game
+        if (titling && w.tale.step != Prologue.TITLE) dawn = 1f;
+        titling = w.tale.step == Prologue.TITLE;
+        dawn = Math.max(0f, dawn - dt / 1.25f);
         first = false;
     }
 
@@ -1797,6 +1806,8 @@ final class Render {
         }
         return ripple;
     }
+
+    private boolean titling;
 
     private void hud() {
         float u = unit();
@@ -2194,7 +2205,6 @@ final class Render {
         Prologue q = w.tale;
         pText.use();
         if (q.step == Prologue.TITLE) {
-            title(1f, w.time, Math.min(1f, Math.max(0f, (2.5f - q.t) / 0.8f)));
             return;
         }
         String card = q.card();
@@ -2264,38 +2274,116 @@ final class Render {
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    /** The name of the place, and the sea in it: how high it stands, 0 to 1. */
-    private void title(float level, float t, float a) {
-        int[] p = page("title", Math.min(unit() * 2.0f, sh * 0.12f), sw, Letters.BOOK, true);
-        bind(0, GL_TEXTURE_2D, p[0]);
-        pText.use().set("uInk", 0).set("uInkCol", 0.95f, 0.90f, 0.80f, a).set("uRows", t).set("uWritten", level);
-        lay(4, sw * 0.5f, Math.round(sh * 0.44f) + p[2] * 0.5f, p[1], p[2]);
+    // ---- the lighthouse ----
+
+    private static final float[] ORDER = {0.55f, 0.10f, 0.72f, 0.25f, 0.88f, 0.02f, 0.40f};
+    private static final float TITLE_UP = 0.44f, WALL = 0.42f, FACE = (float) Math.PI;
+    private final float[] cells = new float[7 * 4];
+    private boolean measured;
+    /** The lamp's way: 0 at the letters, pi at the eye; how much there is of nothing but light, at the very end; how white the first pictures of the game still are. */
+    float turn = -1.7f, white, dawn;
+    private long lamped;
+    private boolean faced;
+
+    /** Where in the picture each letter of the name is: the inked columns, one run a letter. */
+    private void measure(int wide) {
+        measured = true;
+        Letters.Page p = letters.write(Lang.say("title"), titled(), wide, Letters.BOOK, true);
+        int n = 0, from = -1;
+        for (int x = 0; x <= p.w && n < 7; x++) {
+            boolean ink = false;
+            for (int y = 0; x < p.w && y < p.h && !ink; y++) ink = (p.ink[y * p.w + x] & 255) > 40;
+            if (ink && from < 0) from = x;
+            if (!ink && from >= 0) { cell(n++, from, x, p.w); from = -1; }
+        }
+        // letters that touch: the whole in even parts
+        if (n != 7) for (int k = 0; k < 7; k++) cell(k, Math.round(p.w * (0.12f + 0.76f * k / 7f)), Math.round(p.w * (0.12f + 0.76f * (k + 1) / 7f)), p.w);
     }
 
-    /** How high the sea in the title stands: it comes up as things get ready, never by a jump. */
-    float level;
-    private long rose;
+    private void cell(int k, int from, int to, int w) {
+        float half = Math.min(sw, sh) * 0.5f;
+        cells[k * 4] = (from - w * 0.5f) / half;
+        cells[k * 4 + 1] = (to - w * 0.5f) / half;
+        cells[k * 4 + 2] = 0f;
+    }
 
-    /** Whether it is up to the brim, and what is ready may be seen. */
-    boolean brim() { return level > 0.985f; }
+    private float titled() { return Math.min(unit() * 2.0f, sh * 0.12f); }
 
-    /** While it is getting ready: the town's name, filling with the sea. */
+    /** The lamp goes on so long: what it runs over stays lit, as many letters as things are ready. */
+    private void lamp(float dt, float done, float round) {
+        float was = turn;
+        turn += dt * 2f * FACE / round;
+        for (int k = 0; k < 7; k++) {
+            float at = (float) Math.atan2((cells[k * 4] + cells[k * 4 + 1]) * 0.5f, WALL), n = (float) Math.floor((turn - at) / (2f * FACE)), before = (float) Math.floor((was - at) / (2f * FACE));
+            if (n > before && done >= ORDER[k]) cells[k * 4 + 3] = 1f;
+            if (cells[k * 4 + 3] > 0f) cells[k * 4 + 2] += (1f - cells[k * 4 + 2]) * Math.min(1f, dt * 5f);
+        }
+    }
+
+    /** The night, the lighthouse, the name. */
+    void beacon() {
+        int[] p = page("title", titled(), sw, Letters.BOOK, true);
+        float half = Math.min(sw, sh) * 0.5f;
+        bind(0, GL_TEXTURE_2D, p[0]);
+        pBeacon.use().set("uInk", 0).set("uBox", 0f, (sh * 0.5f - sh * TITLE_UP - p[2] * 0.5f) / half, p[1] * 0.5f / half, p[2] * 0.5f / half).set("uView", sw * 0.5f / half, sh * 0.5f / half);
+        pBeacon.set("uTurn", turn).set("uTime", (System.nanoTime() / 1000000L % 100000L) / 1000f).set("uWhite", white).fours("uCell", cells);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    /** Whether it has looked the eye in the face for the last time, and there is nothing but its light. */
+    boolean dawned() { return white >= 1f; }
+
+    /** A touch while all is ready: on with it. */
+    boolean hurried;
+
+    /** While it is getting ready. The lamp is not left off in the middle: it comes about once more, and out of its light comes the game. */
     void waiting(float done) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, sw, sh);
+        glDisable(GL_BLEND);
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         long now = System.nanoTime();
-        float dt = rose == 0 ? 0f : Math.min(0.05f, (now - rose) / 1e9f);
-        rose = now;
-        level += (done * 1.02f - level) * Math.min(1f, dt * (done >= 1f ? 7f : 3.2f));
-        if (pText == null || letters == null) return;
+        // a long wait between two pictures does not throw it round
+        float dt = lamped == 0 ? 0f : Math.min(0.045f, (now - lamped) / 1e9f);
+        lamped = now;
+        if (pBeacon == null || letters == null) return;
+        if (!measured) measure(sw);
+        boolean all = done >= 1f;
+        if (!faced) {
+            float was = turn;
+            lamp(dt, done, all ? 1.9f : 2.9f);
+            // round once at least, over all the letters
+            if (all && (hurried || turn > FACE && (float) Math.floor((turn - FACE) / (2f * FACE)) > (float) Math.floor((was - FACE) / (2f * FACE)))) faced = true;
+            // the last time round, whatever is still dark comes up
+            if (all) for (int k = 0; k < 7; k++) cells[k * 4 + 3] = 1f;
+        } else white = Math.min(1f, white + dt / 0.42f);
         if (vWait == 0) vWait = array();
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glBindVertexArray(vWait);
-        title(level, (now / 1000000L % 100000L) / 1000f, 1f);
-        glDisable(GL_BLEND);
+        beacon();
+    }
+
+    /** The same before the film, when the first story is begun again: once round. */
+    private void again(float t, float dt) {
+        if (!measured) measure(sw);
+        if (!titling) { turn = -1.45f; white = 0f; for (int k = 0; k < 7; k++) cells[k * 4 + 2] = cells[k * 4 + 3] = 0f; }
+        if (turn < FACE) lamp(dt, 1f, 2.9f);
+        turn = Math.min(turn, FACE);
+        white = Math.max(0f, Math.min(1f, (t - 2.16f) / 0.42f));
+        glBindVertexArray(vNone);
+        beacon();
+    }
+
+    /** For a still picture: the lamp turned so, so much ready, so white. */
+    void lit(float to, float done, float whiter) {
+        if (!measured) measure(sw);
+        for (int k = 0; k < 7; k++) cells[k * 4 + 2] = done >= ORDER[k] ? 1f : 0f;
+        turn = to;
+        white = whiter;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, sw, sh);
+        glBindVertexArray(vNone);
+        beacon();
     }
 
     private int vWait;
