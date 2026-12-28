@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.14.2";
+    static final String VERSION = "0.14.3";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -274,6 +274,16 @@ final class World {
     private float alone;
     /** Run up into the shallows just now: for so long yet it is told. */
     float aground;
+    // help on the water near where one is going: the way there and how strongly it is held; no faster than that
+    private float helm, cap = 99f;
+
+    /** Near a spot on the water the machine goes no faster than so much, and turns toward it of itself, as far as the thumb does not say otherwise. */
+    void eased(float tx, float tz, float most, float hold) {
+        cap = most;
+        float a = (float) Math.IEEEremainder(Math.atan2(tx - x, -(tz - z)) - yaw, 2 * Math.PI);
+        helm = hold * Math.max(-1f, Math.min(1f, a * 1.6f));
+    }
+
 
     /** The machine by the landing, made fast. */
     void moor() {
@@ -388,7 +398,15 @@ final class World {
             want = Math.signum(s) * Math.min(1f, (float) Math.pow(Math.abs(s), 1.25));
             float pull = (atY - downY) / unit;
             go = pull < 0.3f ? 1f : -Math.min(1f, (pull - 0.3f) / 0.45f);
+            want += (1f - Math.abs(want)) * helm;
         }
+        if (speed > cap) {
+            float k = (float) Math.exp(-dt * 2.6f * Math.min(1f, (speed - cap) / 2f));
+            vx *= k;
+            vz *= k;
+        }
+        helm = 0f;
+        cap = 99f;
         steer += (want - steer) * Math.min(1f, dt * 7f);
         gas += (go - gas) * Math.min(1f, dt * 6f);
 

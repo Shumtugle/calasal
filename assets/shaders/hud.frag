@@ -187,6 +187,14 @@ void main() {
             d = min(d, max(abs(q.x * 0.79 - q.y * 0.61) - 0.02 + 0.0, abs(q.x * 0.61 + q.y * 0.79) - 0.02));
             d = min(d, max(dot(q, vec2(0.82, -0.57)) - 0.13, max(dot(q, vec2(-0.90, -0.43)) - 0.10, dot(q, vec2(0.08, 0.99)) - 0.10)));
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 15 && uWhat == 6) {
+            // up on it: a bench, an arrow over it
+            vec2 q = vec2(abs(p.x), p.y);
+            float d = max(q.x - 0.42, abs(p.y + 0.22) - 0.055);
+            d = min(d, max(abs(q.x - 0.32) - 0.05, abs(p.y + 0.36) - 0.12));
+            d = min(d, seg(q, vec2(0.0, -0.02), vec2(0.0, 0.44)) - 0.055);
+            d = min(d, seg(q, vec2(0.0, 0.46), vec2(0.19, 0.25)) - 0.055);
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 6 && uWhat == 6) {
             // a sofa: its back, two arms, the seat, two feet
             vec2 q = vec2(abs(p.x), p.y);

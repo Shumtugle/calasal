@@ -220,9 +220,12 @@ final class Prologue {
     String about() { return w.hunt.on() ? "hunt" : rode && !w.house.slept ? "there" : step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
 
     /** The sign over the goal touched: what the job is, once more. */
+    /** On the machine, right by the landing. */
+    boolean moored() { return Math.abs(w.x - Land.MOOR_X) < 7f && Math.abs(w.z - Land.MOOR_Z) < 8f; }
+
     void again() {
         // over the machine, close by: up on it; over the landing: off
-        if (free() && (step == GO && w.foot && w.mayRide() || step == BACK && !w.foot && Math.abs(w.x - Land.MOOR_X) < 7f && Math.abs(w.z - Land.MOOR_Z) < 8f)) { w.onFoot(!w.foot); return; }
+        if (free() && (step == GO && w.foot && w.mayRide() || step == BACK && !w.foot && moored())) { w.onFoot(!w.foot); return; }
         if (step != GO && step != BACK && !leads() && !waits() && !tired() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND || reading) return;
         reading = true;
         written = 1f;
@@ -238,7 +241,7 @@ final class Prologue {
 
     private String line() {
         if (free() && coach.line() != null) return coach.line();
-        if (free() && !w.foot && w.aground > 0f) return "hint.aground";
+        if (free() && step != GO && step != BACK && !w.foot && w.aground > 0f) return "hint.aground";
         if (free() && w.foot && !w.lift.known && w.lift.near()) return "hint.lift";
         if (step == OVER && w.cars != null) {
             // once told, it is known
@@ -248,15 +251,14 @@ final class Prologue {
         }
         if (leads()) {
             // which way to go: up from the shore; at the second crossing, to the right
-            if (t < 7f) return "hint.vets";
+            if (step == OVER && t < 7f) return "hint.vets";
             float dx = w.x + 35f, dz = w.z - 138f;
             return dx * dx + dz * dz < 22f * 22f ? "hint.turn" : null;
         }
-        if (tired()) return w.house.sits ? null : w.house.in() ? "hint.sofa" : t < 7f ? "hint.door" : null;
+        if (tired()) return null;
         if (step == OVER && w.hunt.on() && w.hunt.hint() != null) return w.hunt.hint();
         if (step == OVER && w.house.tells() != null) return w.house.tells();
         if (step == OVER && w.house.sits && w.house.still > 1.2f && w.house.still < 7f) return "hint.hours";
-        if (waits() && t < 7f) return "hint.pickup";
         if (step == OVER && attended() && !w.hunt.on() && duty().t < 12f) return "hint.attends";
         if (step == OVER && home && duty() != null && duty().state == Duty.STANDS && w.foot) {
             float dx = w.x - duty().car.x, dz = w.z - duty().car.z;
@@ -268,6 +270,7 @@ final class Prologue {
     /** Where to: its place into o; what sign stands over it (0 the puppy, 1 the machine, 2 the shore); -1, nowhere. */
     int goal(float[] o) {
         further = 0f;
+        if (step == GO && w.foot && coach.hops(o)) return 15;
         if (step == GO && w.foot && w.feet.state != Foot.SWIM) {
             o[0] = w.leftX; o[1] = w.leftY + 1.9f; o[2] = w.leftZ;
             return 1;
@@ -428,6 +431,11 @@ final class Prologue {
             if (step == GO) go(dt);
             else if (step == CALL) adrift(dt);
             if (carried) aboard(dt);
+            if (step == BACK && !w.foot) {
+                // the last of the way in to the landing goes gently, too
+                float mx = Land.MOOR_X - w.x, mz = Land.MOOR_Z - w.z, d = (float) Math.sqrt(mx * mx + mz * mz);
+                if (d < 45f) w.eased(Land.MOOR_X, Land.MOOR_Z, d < 5f ? 1.2f : 2.6f + 0.42f * (d - 5f), d < 3f ? 0f : 0.75f);
+            }
             if (step == BACK && w.foot && w.feet.state == Foot.GROUND && w.y > 0.35f && w.y > w.water(w.x, w.z) + 0.3f && Math.abs(w.speed) < 3.2f) {
                 carried = false;
                 beside();
@@ -638,7 +646,7 @@ final class Prologue {
         p.wag = 0f;
         // out there, going up and down with the waves, always toward the shore, never nearer it
         p.x = 24f + 3.5f * M4.sin(wander * 0.11f) + shoveX;
-        p.z = -196f - 22f * Math.min(1f, wander / 90f) + 2.0f * M4.sin(wander * 0.07f + 1f) + shoveZ;
+        p.z = -194f - 12f * Math.min(1f, wander / 90f) + 2.0f * M4.sin(wander * 0.07f + 1f) + shoveZ;
         p.yaw = 3.14f + 0.5f * M4.sin(wander * 0.23f);
         p.look = 0.6f * M4.sin(wander * 0.6f);
         p.nod = 0.12f;
@@ -661,22 +669,33 @@ final class Prologue {
         adrift(dt);
         float dx = pup.x - w.x, dz = pup.z - w.z, d = away();
         boolean wet = w.foot ? w.feet.state == Foot.SWIM : w.afloat > 0.5f;
-        if (wet && d < (w.foot ? 1.9f : 2.6f) && Math.abs(w.speed) < 4.6f) {
+        if (!w.foot && d < 45f) w.eased(pup.x, pup.z, 3.4f + 0.42f * Math.max(0f, d - 5f), 0.65f);
+        if (wet && d < (w.foot ? 2.6f : 4.0f) && Math.abs(w.speed) < 9f) {
             carried = true;
+            fromX = pup.x;
+            fromY = pup.y;
+            fromZ = pup.z;
+            w.spray.burst(pup.x, w.water(pup.x, pup.z), pup.z, 0.4f);
             voice(0, pup.x, pup.z, 1f);
             shook = -1.2f;
             w.hearts.add(liked ? 0 : 10000, 26);
             to(BACK);
             return;
         }
-        // come at too fast, it is carried aside on the bow wave
-        if (!w.foot && Math.abs(w.speed) >= 4.6f && d < 2.3f) {
-            shoveX += dx / Math.max(d, 0.1f) * (2.3f - d);
-            shoveZ += dz / Math.max(d, 0.1f) * (2.3f - d);
+        // whoever comes for it is seen: it paddles to meet them
+        if (wet && d < 26f) {
+            float pull = dt * 2.0f / Math.max(d, 0.1f);
+            shoveX -= dx * pull;
+            shoveZ -= dz * pull;
+            pup.yaw = (float) Math.atan2(-dx, dz);
+            return;
         }
         shoveX *= (float) Math.exp(-dt * 0.15f);
         shoveZ *= (float) Math.exp(-dt * 0.15f);
     }
+
+    // where in the water it was when it leapt aboard
+    private float fromX, fromY, fromZ;
 
     /** With the brum: on the nose of the machine, or on a stone shoulder. */
     private void aboard(float dt) {
@@ -698,6 +717,14 @@ final class Prologue {
         } else {
             M4.place(one, 0f, 0.98f, -1.02f, 0f, 0f, 0f);
             M4.mul(by, w.place, one);
+        }
+        float u = (shook + 1.2f) / 0.6f;
+        if (u < 1f) {
+            // out of the water and up, in one leap
+            float k = 1f - ease(u), up = 4f * u * (1f - u) * 0.9f;
+            by[12] += (fromX - by[12]) * k;
+            by[13] += (fromY - by[13]) * k + up;
+            by[14] += (fromZ - by[14]) * k;
         }
         p.carry(by);
     }

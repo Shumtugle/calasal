@@ -354,7 +354,7 @@ final class Duty {
         int at = -1;
         for (int i = 0; i < work.n - 40; i += 2) {
             float dx = work.x[i] - w.x, dz = work.z[i] - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
-            // rather in sight than close, and not across her way
+            // rather in sight than close, and not right in the way
             float good = Math.abs(d - 11f) + (Math.abs(work.y[i] - w.y) > 4f ? 99f : 0f) + (Solid.open(w.x, w.y + 1.6f, w.z, work.x[i], work.y[i] + 1.6f, work.z[i], 0.2f) < 0.95f ? 40f : 0f);
             if (d > 7f && d < 45f && good < best) { best = good; at = i; }
         }

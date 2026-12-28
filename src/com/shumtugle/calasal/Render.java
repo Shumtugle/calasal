@@ -1863,7 +1863,7 @@ final class Render {
     private void coached(float u) {
         Coach c = w.tale.coach;
         int k = w.tale.filmed() || w.tale.cam != null || !w.tale.free() ? Coach.NONE : c.light();
-        float x = buttonX(k == Coach.BUTTON ? 2 : k == Coach.COMPASS ? 1 : 0), y = u * 1.6f;
+        float x = buttonX(2), y = u * 1.6f;
         if (k == Coach.SIGN) { x = signX; y = signY; if (!signed) k = Coach.NONE; }
         else if (k == Coach.OFFER) { x = offerX; y = offerY; if (!offered) k = Coach.NONE; }
         else if (k == Coach.BUTTON && buttons() < 3) k = Coach.NONE;
@@ -1884,7 +1884,7 @@ final class Render {
 
     private static float ease(float a) { a = Math.max(0f, Math.min(1f, a)); return a * a * (3f - 2f * a); }
 
-    /** The hand that shows it: puts a finger on the glass and holds it, draws it aside or down, flicks it up, lifts it, or taps what is lit. */
+    /** The hand that shows it: puts a finger on the glass and holds it, draws it aside, flicks it up, or taps what is lit. */
     private void hand(float u) {
         Coach c = w.tale.coach;
         int does = w.tale.filmed() || w.tale.cam != null || !w.tale.free() ? Coach.NONE : c.hand();
@@ -1902,14 +1902,6 @@ final class Render {
             far = M4.sin(t * 2.1f);
             x += far * reach * 0.11f;
             way = 0f;
-        } else if (handDoes == Coach.LIFT) {
-            float k = t % 2.4f;
-            on = ease((k - 0.1f) / 0.2f) * (1f - ease((k - 1.1f) / 0.2f));
-        } else if (handDoes == Coach.DOWN) {
-            float k = t % 2.2f;
-            on = ease(k / 0.2f) * (1f - ease((k - 1.7f) / 0.25f));
-            y += reach * (0.24f * ease((k - 0.3f) / 0.8f) - 0.08f);
-            way = -1.5708f;
         } else if (handDoes == Coach.UP) {
             float k = t % 1.9f;
             on = ease(k / 0.2f) * (1f - ease((k - 0.72f) / 0.15f));
@@ -1926,7 +1918,7 @@ final class Render {
         if (way < 9f) for (int k = way == 0f ? 0 : 1; k < 2; k++) {
             // which way it is to go
             float s = u * 0.62f, q = way == 0f ? k == 0 ? 3.14159f : 0f : way, ax = bx, ay = by;
-            if (way == 0f) ax += (k == 0 ? -1f : 1f) * (reach * 0.11f + u * 1.3f); else { ax -= u * 1.7f; ay += (way > 0f ? -0.10f : 0.10f) * reach; }
+            if (way == 0f) ax += (k == 0 ? -1f : 1f) * (reach * 0.11f + u * 1.3f); else { ax -= u * 1.7f; ay -= 0.10f * reach; }
             pHud.set("uWhat", 7).set("uPx", s).set("uTurn", q).set("uRect", ax / sw * 2f - 1f, 1f - ay / sh * 2f, 2f * s / sw, 2f * s / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
@@ -2260,7 +2252,8 @@ final class Render {
         } else hinted = Math.min(1f, hinted + 0.06f * swift);
         if (hint == null || hinted <= 0f) return;
         int[] p = page(hint, u * 0.68f, wide, Letters.PLAIN, true);
-        float y = sh * (aspect < 1f ? 0.86f : 0.84f);
+        // at the top, under the buttons: the thumb covers the foot of the picture
+        float y = u * (hint.equals("coach.mount") || hint.equals("coach.leave") || hint.equals("coach.aground") ? 5.3f : placed ? 4.4f : 3.2f) + (p[2] + u * 0.9f) * 0.5f;
         pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.62f * hinted).set("uRound", u * 0.6f);
         lineY = y;
         lineHigh = p[2] + u * 0.9f;
