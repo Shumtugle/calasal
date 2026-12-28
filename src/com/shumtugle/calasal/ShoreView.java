@@ -58,7 +58,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        world.stand(-52f, -9.5f, -0.62f);
+        world.stand(-17f, -10.5f, -1.42f);
         render.quality = kept.getInt("quality", 2);
         render.sound = kept.getBoolean("sound", true);
         render.placed = kept.getBoolean("placed", false);

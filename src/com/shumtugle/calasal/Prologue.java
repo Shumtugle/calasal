@@ -55,7 +55,7 @@ final class Prologue {
         w.mood(World.STORM);
         w.release();
         coach.begin();
-        w.stand(-52f, -9.5f, -0.62f);
+        w.stand(-17f, -10.5f, -1.42f);
         carried = ballKept = mounted = home = rode = false;
         w.hunt.skip();
         w.hunt.done = false;

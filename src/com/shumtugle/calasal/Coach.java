@@ -108,7 +108,7 @@ final class Coach {
         leapt |= now == JUMP && w.feet.state == Foot.AIR;
         if (!known[JUMP] && street) { if (now == JUMP && (leapt && t > 2.4f && w.feet.state != Foot.AIR || t > 11f)) learned(JUMP); else return JUMP; }
         if (!known[HOP] && street) {
-            if (now != HOP) benchX = bench(w.x);
+            if (now != HOP) benchX = bench(w.x + 9f * M4.sin(w.yaw));
             float dx = w.x - benchX, dz = w.z - Land.PARAPET - 3.2f;
             if (now == HOP && w.feet.state == Foot.GROUND && w.y > Land.WALK + 0.4f && dx * dx + dz * dz < 4f || now == HOP && (t > 15f || dx * dx + dz * dz > 26f * 26f)) learned(HOP); else return HOP;
         }
@@ -116,7 +116,7 @@ final class Coach {
         return -1;
     }
 
-    /** The nearest of the benches along the promenade; none stands before the pier. */
+    /** The nearest of the benches along the promenade to a place ahead; none stands before the pier. */
     private static float bench(float x) {
         float best = 1e9f, at = 0f;
         for (float b = Land.TOWN_EAST + 16f; b < 128f; b += 24f) if (Math.abs(b) > 8f && Math.abs(b - Land.PIER_X) > 6f && Math.abs(b - x) < best) { best = Math.abs(b - x); at = b; }
