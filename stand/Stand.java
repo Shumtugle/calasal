@@ -45,6 +45,7 @@ public final class Stand {
         r.created();
         r.screen(w, h);
         r.fps = 60;
+        r.swift = 60f;
         r.patient = System.getProperty("patient", "yes").equals("yes");
         world.screen(w, h);
         while (!r.ready()) r.prepare();
@@ -163,11 +164,16 @@ public final class Stand {
                     world.press(500f, 1500f);
                     for (int i = 0; i < 40; i++) { world.yaw = (float) Math.atan2(one.x - world.x, -(one.z - world.z)); world.update(1f / 60f); }
                 }
-            } else if (c[0].equals("run")) {
+            } else if (c[0].equals("run") && c.length == 2) {
                 // run SECONDS: on, all by itself; touch: a finger on the picture; tell: the sign for more; aboard: into the pickup that waits
                 for (int i = 0; i < f(c[1]) * 60; i++) world.update(1f / 60f);
-            } else if (c[0].equals("touch")) {
+            } else if (c[0].equals("touch") && c.length == 1) {
                 world.tale.touch();
+            } else if (c[0].equals("load")) {
+                // load LEVEL NAME: the title as it is while things get ready
+                r.level = f(c[1]);
+                r.waiting(f(c[1]) / 1.02f);
+                save(w, h, new File(out, c[2] + ".png"), "png");
             } else if (c[0].equals("tell")) {
                 world.hunt.tell();
             } else if (c[0].equals("aboard")) {
@@ -292,7 +298,7 @@ public final class Stand {
                 world.hearts.add(Integer.parseInt(c[1]), Integer.parseInt(c[2]));
             } else if (c[0].equals("again")) {
                 world.tale.again();
-            } else if (c[0].equals("touch")) {
+            } else if (c[0].equals("touch") && c.length == 1) {
                 world.tale.touch();
                 world.update(0.02f);
                 world.tale.touch();

@@ -4,6 +4,7 @@ uniform int uWhat;                       // 0 the weather, 1 the picture's quali
 uniform int uValue;
 uniform float uTurn;                     // an arrow's way
 uniform float uPx;                       // half its size, in pixels
+uniform float uFade;                     // how much of it there is, for the one who leads
 out vec4 o;
 float seg(vec2 p, vec2 a, vec2 b) {
     vec2 q = p - a, d = b - a;
@@ -25,6 +26,43 @@ void main() {
         vec3 c = mix(vec3(0.98, 0.30, 0.05), vec3(1.0, 0.84, 0.36), smoothstep(0.62, 0.05, length(p - vec2(-0.10, 0.12)) + 0.45 * (n - 0.5)));
         float ring = smoothstep(0.76, 0.68, r) * (1.0 - core), halo = pow(max(1.0 - r, 0.0), 1.6) * 0.75;
         o = vec4(mix(mix(vec3(1.0, 0.36, 0.06), vec3(0.10, 0.03, 0.02), ring), c, core), max(core, max(ring * 0.75, halo)));
+        return;
+    }
+    if (uWhat == 11) {
+        // rings that spread from a spot
+        float r = length(p);
+        for (int i = 0; i < 2; i++) {
+            float k = fract(uTurn + 0.5 * float(i));
+            a = max(a, smoothstep(0.045 + e, 0.02, abs(r - mix(0.40, 0.95, k))) * (1.0 - k) * smoothstep(0.0, 0.12, k));
+        }
+        o = vec4(1.0, 0.88, 0.58, a * uFade);
+        return;
+    }
+    if (uWhat == 12) {
+        // all but one spot of it darker
+        o = vec4(0.0, 0.008, 0.016, uFade * smoothstep(uTurn, uTurn * 2.1, length(p)));
+        return;
+    }
+    if (uWhat == 13) {
+        // a hand, one finger out
+        float c = 0.970, s = 0.242;
+        vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+        float f = seg(q, vec2(-0.045, 0.66), vec2(-0.045, -0.10)) - 0.135, d = f;
+        float g1 = seg(q, vec2(0.200, 0.10), vec2(0.200, -0.20)) - 0.125, g2 = seg(q, vec2(0.415, 0.04), vec2(0.415, -0.22)) - 0.118, g3 = seg(q, vec2(0.605, -0.06), vec2(0.600, -0.26)) - 0.105;
+        float thumb = seg(q, vec2(-0.36, -0.06), vec2(-0.16, -0.40)) - 0.115;
+        vec2 b = abs(q - vec2(0.235, -0.36)) - vec2(0.245, 0.14);
+        float palm = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - 0.20;
+        d = min(min(min(d, g1), min(g2, g3)), min(thumb, palm));
+        float body = smoothstep(e, -e, d);
+        // the seams between the fingers
+        float seams = 0.0;
+        for (int i = 0; i < 3; i++) seams = max(seams, 0.55 * smoothstep(0.024, 0.008, abs(q.x - (i == 0 ? 0.090 : i == 1 ? 0.308 : 0.510))) * smoothstep(-0.24, -0.18, q.y) * smoothstep(i == 0 ? 0.30 : 0.18, i == 0 ? 0.16 : 0.06, q.y));
+        float edge = smoothstep(-0.055, -0.035, d), shade = smoothstep(0.16, 0.0, d) * 0.45;
+        vec3 skin = mix(vec3(0.99, 0.95, 0.86), vec3(0.86, 0.78, 0.66), smoothstep(0.1, -0.7, q.y) * 0.8);
+        // pressed, the end of the finger is warm
+        skin = mix(skin, vec3(1.0, 0.66, 0.42), uTurn * 0.75 * smoothstep(0.26, 0.05, length(q - vec2(-0.045, 0.66))));
+        vec3 col = mix(skin, vec3(0.10, 0.08, 0.07), max(edge * body, seams));
+        o = vec4(mix(vec3(0.0), col, body), max(body, shade) * uFade);
         return;
     }
     if (uWhat == 7) {

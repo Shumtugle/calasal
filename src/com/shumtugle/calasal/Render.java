@@ -91,6 +91,9 @@ final class Render {
     void created() {
         began = 0;
         stage = 0;
+        vWait = 0;
+        level = 0f;
+        pText = null;
         mood = -1;
         pages.clear();
         first = true;
@@ -149,7 +152,8 @@ final class Render {
     private boolean program(int s) {
         String S = "noise skymap scene";
         switch (s) {
-            case 0: pPaint = new Program(files, "paint", "full.vert", "paint.frag", "", "noise", ""); return true;
+            // first the title's own
+            case 0: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 1: pRelief = new Program(files, "relief", "full.vert", "relief.frag", "", "", ""); return true;
             case 2: pSky = new Program(files, "sky", "full.vert", "sky.frag", "", "noise skymap", ""); return true;
             case 3: pSolid = new Program(files, "solid", "solid.vert", "solid.frag", "", S + " digits", ""); return true;
@@ -168,7 +172,7 @@ final class Render {
             case 16: pRays = new Program(files, "rays", "full.vert", "rays.frag", "", "noise", ""); return true;
             case 17: pFinal = new Program(files, "final", "full.vert", "final.frag", "", "noise", ""); return true;
             case 18: pHud = new Program(files, "hud", "hud.vert", "hud.frag", "", "noise digits", ""); return true;
-            case 19: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
+            case 19: pPaint = new Program(files, "paint", "full.vert", "paint.frag", "", "noise", ""); return true;
             case 20: pRain = new Program(files, "rain", "rain.vert", "rain.frag", "", "", ""); return true;
             case 21: pHeart = new Program(files, "heart", "heart.vert", "heart.frag", "", "", ""); return true;
             case 22: pSolid.cut = new Program(files, "solid", "solid.vert", "solid.frag", "", S + " digits", "#define CUT"); return true;
@@ -1831,9 +1835,99 @@ final class Render {
             }
         }
         if (w.tale.step != Prologue.TITLE) likes(u);
+        coached(u);
         if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
         words(u);
+        hand(u);
         glDisable(GL_BLEND);
+    }
+
+    // where the light of the one who leads falls now, how much of it there is, how much the rest is dimmed; the hand
+    private float litX, litY, lit, dim, handed;
+    private int handDoes;
+    /** How quickly signs and lines come and go: 1; for a still picture, at once. */
+    float swift = 1f;
+
+    /** The rest of the picture a little darker, a ring that spreads round the button or the sign that is meant. */
+    private void coached(float u) {
+        Coach c = w.tale.coach;
+        int k = w.tale.filmed() || w.tale.cam != null || !w.tale.free() ? Coach.NONE : c.light();
+        float x = buttonX(k == Coach.BUTTON ? 2 : k == Coach.COMPASS ? 1 : 0), y = u * 1.6f;
+        if (k == Coach.SIGN) { x = signX; y = signY; if (!signed) k = Coach.NONE; }
+        else if (k == Coach.OFFER) { x = offerX; y = offerY; if (!offered) k = Coach.NONE; }
+        else if (k == Coach.BUTTON && buttons() < 3) k = Coach.NONE;
+        if (k != Coach.NONE) { litX = x; litY = y; }
+        lit += ((k != Coach.NONE ? 1f : 0f) - lit) * Math.min(1f, 0.12f * swift);
+        // the hand on the glass is about something: it is to see where it goes
+        dim += ((k != Coach.NONE && !w.down ? 0.46f : 0f) - dim) * Math.min(1f, 0.10f * swift);
+        if (lit < 0.02f) return;
+        if (dim > 0.01f) {
+            float all = Math.max(sw, sh) * 1.5f;
+            pHud.use().set("uWhat", 12).set("uTurn", u * 1.75f / all).set("uPx", all).set("uFade", dim).set("uRect", litX / sw * 2f - 1f, 1f - litY / sh * 2f, 2f * all / sw, 2f * all / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+        float r = u * 2.3f;
+        pHud.use().set("uWhat", 11).set("uTurn", c.t * 0.75f).set("uPx", r).set("uFade", lit).set("uRect", litX / sw * 2f - 1f, 1f - litY / sh * 2f, 2f * r / sw, 2f * r / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    private static float ease(float a) { a = Math.max(0f, Math.min(1f, a)); return a * a * (3f - 2f * a); }
+
+    /** The hand that shows it: puts a finger on the glass and holds it, draws it aside or down, flicks it up, lifts it, or taps what is lit. */
+    private void hand(float u) {
+        Coach c = w.tale.coach;
+        int does = w.tale.filmed() || w.tale.cam != null || !w.tale.free() ? Coach.NONE : c.hand();
+        boolean shown = does != Coach.NONE && does != Coach.LOOK && !(does == Coach.HOLD && w.down) && !(does == Coach.TAP && lit < 0.5f);
+        if (does != handDoes) { handed -= 0.09f * swift; if (handed <= 0f) { handed = 0f; handDoes = does; } }
+        else handed = Math.max(0f, Math.min(1f, handed + (shown ? 0.06f : -0.09f) * swift));
+        if (handed <= 0.01f || handDoes == Coach.NONE || handDoes == Coach.LOOK) return;
+        // beside the brum, where the thumb is
+        float bx = sw * (aspect < 1f ? 0.73f : 0.70f), by = sh * (aspect < 1f ? 0.66f : 0.55f);
+        float t = c.t, x = bx, y = by, on = 1f, a = 1f, way = 9f, far = 0f, reach = Math.min(sw, sh);
+        if (handDoes == Coach.HOLD) {
+            float k = t % 3.4f;
+            on = ease((k - 0.25f) / 0.25f) * (1f - ease((k - 2.8f) / 0.25f));
+        } else if (handDoes == Coach.SIDES) {
+            far = M4.sin(t * 2.1f);
+            x += far * reach * 0.11f;
+            way = 0f;
+        } else if (handDoes == Coach.LIFT) {
+            float k = t % 2.4f;
+            on = ease((k - 0.1f) / 0.2f) * (1f - ease((k - 1.1f) / 0.2f));
+        } else if (handDoes == Coach.DOWN) {
+            float k = t % 2.2f;
+            on = ease(k / 0.2f) * (1f - ease((k - 1.7f) / 0.25f));
+            y += reach * (0.24f * ease((k - 0.3f) / 0.8f) - 0.08f);
+            way = -1.5708f;
+        } else if (handDoes == Coach.UP) {
+            float k = t % 1.9f;
+            on = ease(k / 0.2f) * (1f - ease((k - 0.72f) / 0.15f));
+            y -= reach * (0.26f * ease((k - 0.5f) / 0.26f) - 0.08f);
+            way = 1.5708f;
+        } else if (handDoes == Coach.TAP) {
+            float k = t % 1.5f;
+            on = ease((k - 0.35f) / 0.18f) * (1f - ease((k - 0.75f) / 0.2f));
+            x = litX;
+            y = litY + u * 0.15f;
+        }
+        a = handed * (w.down && handDoes != Coach.TAP ? 0.62f : 1f);
+        pHud.use();
+        if (way < 9f) for (int k = way == 0f ? 0 : 1; k < 2; k++) {
+            // which way it is to go
+            float s = u * 0.62f, q = way == 0f ? k == 0 ? 3.14159f : 0f : way, ax = bx, ay = by;
+            if (way == 0f) ax += (k == 0 ? -1f : 1f) * (reach * 0.11f + u * 1.3f); else { ax -= u * 1.7f; ay += (way > 0f ? -0.10f : 0.10f) * reach; }
+            pHud.set("uWhat", 7).set("uPx", s).set("uTurn", q).set("uRect", ax / sw * 2f - 1f, 1f - ay / sh * 2f, 2f * s / sw, 2f * s / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+        if (on > 0.02f && handDoes != Coach.TAP) {
+            float r = u * 1.15f;
+            pHud.set("uWhat", 11).set("uTurn", t * 0.9f).set("uPx", r).set("uFade", a * on).set("uRect", x / sw * 2f - 1f, 1f - y / sh * 2f, 2f * r / sw, 2f * r / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+        // its finger's end is on the spot; lifted, it is nearer the eye and a little off
+        float s = u * 2.0f * (1.12f - 0.12f * on), hx = x - s * 0.13f + u * 0.16f * (1f - on), hy = y + s * 0.67f + u * 0.34f * (1f - on);
+        pHud.set("uWhat", 13).set("uTurn", on).set("uPx", s).set("uFade", a * (0.72f + 0.28f * on)).set("uRect", hx / sw * 2f - 1f, 1f - hy / sh * 2f, 2f * s / sw, 2f * s / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
     private final float[] goal = new float[3];
@@ -2100,9 +2194,7 @@ final class Render {
         Prologue q = w.tale;
         pText.use();
         if (q.step == Prologue.TITLE) {
-            float a = Math.min(1f, Math.max(0f, (q.t - 0.6f) / 1.2f)) * Math.min(1f, Math.max(0f, (4.1f - q.t) / 0.9f));
-            int[] p = page("title", Math.min(u * 2.0f, sh * 0.12f), sw, Letters.BOOK, true);
-            set(p, sh * 0.44f, 99f, 0.95f, 0.90f, 0.80f, a);
+            title(1f, w.time, Math.min(1f, Math.max(0f, (2.5f - q.t) / 0.8f)));
             return;
         }
         String card = q.card();
@@ -2153,9 +2245,9 @@ final class Render {
         }
         String now = w.heat.over && !q.filmed() ? "hint.heat" : q.hint();
         if (now == null || !now.equals(hint)) {
-            hinted -= 0.09f;
+            hinted -= 0.09f * swift;
             if (hinted <= 0f) { hinted = 0f; hint = now; }
-        } else hinted = Math.min(1f, hinted + 0.06f);
+        } else hinted = Math.min(1f, hinted + 0.06f * swift);
         if (hint == null || hinted <= 0f) return;
         int[] p = page(hint, u * 0.68f, wide, Letters.PLAIN, true);
         float y = sh * (aspect < 1f ? 0.86f : 0.84f);
@@ -2172,18 +2264,39 @@ final class Render {
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    /** While it is getting ready: so many hundredths. */
+    /** The name of the place, and the sea in it: how high it stands, 0 to 1. */
+    private void title(float level, float t, float a) {
+        int[] p = page("title", Math.min(unit() * 2.0f, sh * 0.12f), sw, Letters.BOOK, true);
+        bind(0, GL_TEXTURE_2D, p[0]);
+        pText.use().set("uInk", 0).set("uInkCol", 0.95f, 0.90f, 0.80f, a).set("uRows", t).set("uWritten", level);
+        lay(4, sw * 0.5f, Math.round(sh * 0.44f) + p[2] * 0.5f, p[1], p[2]);
+    }
+
+    /** How high the sea in the title stands: it comes up as things get ready, never by a jump. */
+    float level;
+    private long rose;
+
+    /** Whether it is up to the brim, and what is ready may be seen. */
+    boolean brim() { return level > 0.985f; }
+
+    /** While it is getting ready: the town's name, filling with the sea. */
     void waiting(float done) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, sw, sh);
-        glClearColor(0.015f, 0.03f, 0.04f, 1f);
+        glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
-        if (pHud == null || stage <= 21 || vNone == 0) return;
+        long now = System.nanoTime();
+        float dt = rose == 0 ? 0f : Math.min(0.05f, (now - rose) / 1e9f);
+        rose = now;
+        level += (done * 1.02f - level) * Math.min(1f, dt * (done >= 1f ? 7f : 3.2f));
+        if (pText == null || letters == null) return;
+        if (vWait == 0) vWait = array();
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glBindVertexArray(vNone);
-        pHud.use();
-        count(Math.round(done * 100f), sw * 0.5f, sh * 0.5f, unit() * 0.6f);
+        glBindVertexArray(vWait);
+        title(level, (now / 1000000L % 100000L) / 1000f, 1f);
         glDisable(GL_BLEND);
     }
+
+    private int vWait;
 }

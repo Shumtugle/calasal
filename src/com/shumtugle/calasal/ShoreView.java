@@ -202,10 +202,15 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 render.waiting(render.prepare());
                 return;
             }
+            if (!render.brim()) {
+                render.waiting(1f);
+                return;
+            }
             if (!settled) {
                 // it begins at home, on the sofa
                 settled = true;
                 if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
+                world.tale.dark = 1f;
             }
             if (trial != null) {
                 sound.hear(false, world);

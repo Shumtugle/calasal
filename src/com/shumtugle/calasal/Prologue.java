@@ -13,10 +13,10 @@ final class Prologue {
     static final float LOOK = 5.2f;
     /** The one on duty sounds its horn, and the camera looks there, so long; by the last house, a look back. */
     private static final float HORN = 2.8f, GAZE = 2.1f, LIGHT = 7.5f, OUT = 13f;
-    private static final float TITLE_LONG = 4.2f, CHASE_LONG = 21.5f;
+    private static final float TITLE_LONG = 2.6f, CHASE_LONG = 20.6f;
     // the ball's way over the sand and into the sea: when, x, z
     private static final float[][] BALL_WAY = {{-2f, 90f, -26f}, {0f, 78f, -27f}, {2.5f, 66.5f, -29f}, {5f, 55f, -32.5f}, {7.5f, 45.5f, -37f}, {9f, 41f, -40.6f}, {10.2f, 38.6f, -44.6f}, {12f, 36.5f, -50f}, {16f, 31.5f, -59f}, {24f, 25f, -76f}};
-    private static final float LAG = 1.25f, STOP = 10.1f, JUMP = 13.6f;
+    private static final float LAG = 1.25f, STOP = 10.1f, JUMP = 13.6f, IN = JUMP + 1.45f;
     private static final float STOP_X = 40.4f, STOP_Z = -41.1f;
 
     final World w;
@@ -46,11 +46,15 @@ final class Prologue {
     private boolean mounted, set;
     private final float[] film = new float[5], by = new float[16], one = new float[16];
 
-    Prologue(World w) { this.w = w; }
+    /** Leads by the hand, this once. */
+    final Coach coach;
+
+    Prologue(World w) { this.w = w; coach = new Coach(w); }
 
     void begin() {
         w.mood(World.STORM);
         w.release();
+        coach.begin();
         w.stand(-52f, -9.5f, -0.62f);
         carried = ballKept = mounted = home = rode = false;
         w.hunt.skip();
@@ -85,10 +89,10 @@ final class Prologue {
     private Duty duty() { return w.cars == null ? null : w.cars.duty; }
 
     /** Whether the one on duty waits to take the brum home. */
-    private boolean waits() { return step == OVER && home && !rode && duty() != null && duty().state == Duty.STANDS; }
+    boolean waits() { return step == OVER && home && !rode && duty() != null && duty().state == Duty.STANDS; }
 
     /** The way home is behind, and the evening not over yet: it is time to go in and sit down. */
-    private boolean tired() { return step == OVER && rode && !w.house.slept && Home.lot != null; }
+    boolean tired() { return step == OVER && rode && !w.house.slept && Home.lot != null; }
 
     /** Whether one may be at home by a word. */
     boolean housed() { return step == OVER && w.house.slept; }
@@ -214,6 +218,8 @@ final class Prologue {
 
     /** The sign over the goal touched: what the job is, once more. */
     void again() {
+        // over the machine, close by: up on it; over the landing: off
+        if (free() && (step == GO && w.foot && w.mayRide() || step == BACK && !w.foot && Math.abs(w.x - Land.MOOR_X) < 7f && Math.abs(w.z - Land.MOOR_Z) < 8f)) { w.onFoot(!w.foot); return; }
         if (step != GO && step != BACK && !leads() && !waits() && !tired() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND || reading) return;
         reading = true;
         written = 1f;
@@ -228,6 +234,7 @@ final class Prologue {
     String hint() { return lined = line(); }
 
     private String line() {
+        if (free() && coach.line() != null) return coach.line();
         if (free() && !w.foot && w.aground > 0f) return "hint.aground";
         if (free() && w.foot && !w.lift.known && w.lift.near()) return "hint.lift";
         if (step == OVER && w.cars != null) {
@@ -236,17 +243,9 @@ final class Prologue {
             if (f.on()) { rideT += 1f / 60f; if (f.wants) return "hint.soon"; if (rideT < 9f) return "hint.off"; }
             else if (rideT == 0f && w.offer.what == Offer.PICKUP && !w.offer.car.duty) return "hint.fare";
         }
-        if (step == GO) {
-            if (w.foot && w.feet.state != Foot.SWIM) return moved < 5f ? "hint.walk" : w.mayRide() ? "hint.mount" : "hint.machine";
-            if (w.foot) return null;
-            float d = away();
-            if (d < 26f && Math.abs(w.speed) > 5.5f) return "hint.slow";
-            if (d < 9f) return "hint.near";
-            return ridden < 6f ? "hint.ride" : null;
-        }
         if (leads()) {
             // which way to go: up from the shore; at the second crossing, to the right
-            if (t < 7f) return step == WAY ? "hint.way" : "hint.vets";
+            if (t < 7f) return "hint.vets";
             float dx = w.x + 35f, dz = w.z - 138f;
             return dx * dx + dz * dz < 22f * 22f ? "hint.turn" : null;
         }
@@ -258,15 +257,14 @@ final class Prologue {
         if (step == OVER && attended() && !w.hunt.on() && duty().t < 12f) return "hint.attends";
         if (step == OVER && home && duty() != null && duty().state == Duty.STANDS && w.foot) {
             float dx = w.x - duty().car.x, dz = w.z - duty().car.z;
-            if (dx * dx + dz * dz < 64f) return "hint.bed";
+            if (rode && dx * dx + dz * dz < 64f) return "hint.bed";
         }
-        if (step != BACK) return null;
-        if (!w.foot && Math.abs(w.x - Land.MOOR_X) < 7f && Math.abs(w.z - Land.MOOR_Z) < 8f) return "hint.leave";
-        return t < 6f ? "hint.back" : null;
+        return null;
     }
 
     /** Where to: its place into o; what sign stands over it (0 the puppy, 1 the machine, 2 the shore); -1, nowhere. */
     int goal(float[] o) {
+        further = 0f;
         if (step == GO && w.foot && w.feet.state != Foot.SWIM) {
             o[0] = w.leftX; o[1] = w.leftY + 1.9f; o[2] = w.leftZ;
             return 1;
@@ -280,7 +278,6 @@ final class Prologue {
             else { o[0] = Land.LAND_OUT - 1.5f; o[1] = Land.LAND_Y + 2.4f; o[2] = Land.MOOR_Z; }
             return 2;
         }
-        further = 0f;
         if (leads()) {
             toVets();
             System.arraycopy(led, 0, o, 0, 3);
@@ -398,6 +395,8 @@ final class Prologue {
             dark = 1f;
             if (t > TITLE_LONG) to(CHASE);
         } else if (step == CHASE) {
+            // about to leap: and there it is among the waves already
+            if (t > JUMP - 0.12f && t < IN) { t = IN; splashes = 2; w.spray.burst(STOP_X - 2.0f, w.water(STOP_X - 2.0f, STOP_Z - 5.5f), STOP_Z - 5.5f, 0.42f); voice(0, STOP_X, STOP_Z, 0.9f); }
             dark = Math.max(1f - t / 1.3f, ease((t - CHASE_LONG + 1.1f) / 1f));
             chase(dt);
             if (t > CHASE_LONG) to(CALL);
@@ -441,6 +440,7 @@ final class Prologue {
                 if ((step == WAY || step == OVER) && arrived()) to(HAND);
             }
         }
+        coach.update(dt);
         if (step != CHASE) floats(dt);
         if (w.folk != null && step != HAND) wait(dt);
     }
@@ -582,7 +582,7 @@ final class Prologue {
         } else {
             // from the side: in it goes; and up, and back: so small a head, so much sea
             lens = 0.66f;
-            float k = ease((t - JUMP + 0.2f) / 7.6f);
+            float k = ease((t - IN + 0.9f) / 7.0f);
             at(STOP_X + 7.0f + 3.0f * k, 1.35f + 4.6f * k, STOP_Z + 3.4f + 2.2f * k, Noise.mix(STOP_X - 1.5f, p.x - 1.0f, k), 0.5f - 0.2f * k, Noise.mix(STOP_Z - 2.0f, p.z - 2.0f, k));
         }
         // held in the hand, in a wind
