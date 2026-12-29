@@ -21,6 +21,9 @@ brums with a fault in the board on the brow, too hot to stop; the way to the wor
 last of them breaking out as one comes; a run through the whole town, and a mallet that, thrown, knocks the board off;
 and the pickup that draws up afterwards to take one home. What can be used shows a floating sign: a ladder, a
 lift, a pickup that will take one along, a door, a sofa, a window, whoever is to be stopped.
+The second story is a race for a folder of old drawings over the roofs of the boulevard. The third is glass for the
+boulevard's lamps, broken by the storm: crates loaded at the workshop, a pickup driven by oneself, and the street
+alight behind it; the pickup stays, in the garage of that house.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
@@ -34,6 +37,9 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
   them, by a moment at their foot, by the sign over it, or out of the air, and climbed without the finger;
   a flick up leaps off, a flick down lets go. On the water: held,
   gas; aside, steer; pulled down, brake, then back.
+- At the wheel of one's own pickup (`Truck.java`) the finger does as on the water. It keeps to the right by itself, will not
+  run into people, and is set back on the road if it gets nowhere. Lamps run into lean, fall and go out (`Lamps.java`);
+  Freedie sets them up again, or the town does by the next hour. A button changes from the cab to behind it.
 - Buttons, from the right: all stands still; the compass, which, touched, tells the place in meters
   (X to the east, Z to the north, H up; the sea is to the south); and, close to the water scooter or
   on it, on or off. The first opens the room behind the brow, where a slate has the rest: go on,
@@ -43,7 +49,7 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
   next comes when this one has been done (`Coach.java`). While the game gets ready, a lighthouse goes round by night and shows its name
   letter by letter; when all is ready the beam comes about, and the game comes out of its light.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
-- The house has a plate by its door, a garage with nothing in it yet (`Garage.java`), and on the table a book that gets a page for every story done (`Book.java`).
+- The house has a plate by its door, a garage with places drawn for what is to come (`Garage.java`), and on the table a book that gets a page for every story done (`Book.java`).
 - Signs speak by colour: gold is that way, green is to be touched, dark red burns.
 - The sign over a goal, touched, tells the job once more. At the left, frames a second, and how
   large the picture is drawn, in hundredths of the screen; it shrinks by itself when frames are late, and if that is not enough, the pace
@@ -63,7 +69,7 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
 prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Halls.java` runs through every house that has a way
-through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; the scene commands `row` and `folk` line cars and townsfolk up to be looked at; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Clumsy.java` fetches the puppy with a thumb that never brakes; `stand/Chases.java` lives through the runaways, from the call to the way home, watched, skipped and walked; `stand/Fares.java` goes up in every lift and along with the pickups by their signs; `stand/Housed.java` plays the first evening into the morning and wanders the house; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; the scene commands `row` and `folk` line cars and townsfolk up to be looked at; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Clumsy.java` fetches the puppy with a thumb that never brakes; `stand/Chases.java` lives through the runaways, from the call to the way home, watched, skipped and walked; `stand/Fares.java` goes up in every lift and along with the pickups by their signs; `stand/Housed.java` plays the first evening into the morning and wanders the house; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Drives.java` drives the third story with care and without, and runs down lamps; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.
