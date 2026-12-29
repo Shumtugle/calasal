@@ -37,9 +37,9 @@ public final class Papers {
         w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = true; w.tale.pup.away = true; w.tale.step = Prologue.OVER;
         Folder q = w.folder;
         for (int i = 0; i < Folder.ALL; i++) System.out.printf("sheet %d at %.0f %.1f %.0f%s", i + 1, q.at[i][0], q.at[i][1], q.at[i][2], i % 4 == 3 ? "\n" : "; ");
-        String[] who = {"a good thumb", "a poor one", "one that never leaps", "nobody"};
-        for (int run = 0; run < 4; run++) {
-            int kind = run % 4;
+        String[] who = {"a good thumb", "a poor one", "one that never leaps", "nobody", "one who dawdles"};
+        for (int run = 0; run < 5; run++) {
+            int kind = run;
             q.end();
             q.done = false;
             w.tale.homing = false;
@@ -54,6 +54,7 @@ public final class Papers {
             if (run % 2 == 0) {
                 // from one's own hall, out at the door
                 w.house.put(false);
+                if (kind == 2) { w.put(Loft.base.wx(1.6f, 4.6f), Loft.base.wz(1.6f, 4.6f), 0f); w.y = Loft.lot.floor + 0.02f; w.feet.place(); }
             } else { w.put(Quarter.workshop.wx(17f, -11f), Quarter.workshop.wz(17f, -11f), 0f); w.feet.place(); }
             int f = 0;
             for (; f < 60 * 120 && q.phase == Folder.ERRAND; f++) { steer(0, f); w.update(1 / 60f); }
@@ -67,7 +68,7 @@ public final class Papers {
             for (int i = 0; i < 3; i++) { was[i * 3] = q.racers[i].x; was[i * 3 + 1] = q.racers[i].y; was[i * 3 + 2] = q.racers[i].z; }
             for (f = 0; f < 60 * 400 && q.phase != Folder.DONE; f++) {
                 if (q.phase == Folder.BRING && kind == 3) break;
-                if (kind < 3) steer(kind, f);
+                if (kind < 3) steer(kind, f); else if (kind == 4) { if (f % 900 < 420) steer(0, f); else w.lift(); }
                 w.update(1 / 60f);
                 if (q.phase == Folder.RACE && f == 60 * 400 - 1) told.append(" NOT OVER");
                 boolean now = w.y < 36f && q.phase == Folder.RACE;

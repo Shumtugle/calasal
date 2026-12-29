@@ -18,8 +18,8 @@ final class Brum extends Figure {
 
     private final float thin;
     /** Whose it is: Freedie's bricks and dress, or another's: in a belt and a scarf. Green there is one, the oldest; violet are most; some yellow, some black. */
-    static final int FREEDIE = 0, GREEN = 1, SLATE = 2, OCHRE = 3, PLUM = 4, SAND = 5, ROSE = 6;
-    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x3B3A40, 0x2A2A30, 0xA83A2C}, {0xCE9A3A, 0xA67A2C, 0x2F5D73}, {0x6F4E8C, 0x553A6E, 0xD0A24A}, {0xDDB65A, 0xB8923F, 0x7A3E34}, {0x8D70A8, 0x6E5488, 0x3E6E66}};
+    static final int FREEDIE = 0, GREEN = 1, SLATE = 2, OCHRE = 3, PLUM = 4, MAUVE = 5, ROSE = 6;
+    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x3B3A40, 0x2A2A30, 0xA83A2C}, {0xCE9A3A, 0xA67A2C, 0x2F5D73}, {0x6F4E8C, 0x553A6E, 0xD0A24A}, {0x54508E, 0x3F3B6E, 0xC8573A}, {0x8D70A8, 0x6E5488, 0x3E6E66}};
     private final int look, brick, dark;
 
     /** How finely it is cut: 1, for near by. */

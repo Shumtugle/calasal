@@ -13,7 +13,7 @@ final class Hunt {
     static final int MANY = 5;
     private static final float REACH = 20f, CLOSE = 4.5f, AHEAD = 0.6f, WAIT = 14f, ENTERS = 1.8f, LOOSE = 6.6f;
     /** Whose clay, how fast; where each is found, so far on through the town: x, z. */
-    static final int[] CLAY = {Brum.OCHRE, Brum.PLUM, Brum.SAND, Brum.SLATE, Brum.ROSE};
+    static final int[] CLAY = {Brum.PLUM, Brum.ROSE, Brum.MAUVE, Brum.SLATE, Brum.OCHRE};
     private static final float[] PACE = {8.1f, 8.5f, 8.8f, 9.0f, 9.3f};
     private static final float[][] WHERE = {{150f, 380f}, {60f, 333f}, {-60f, 214f}, {-300f, 340f}, null};
     /** The one of them still in the workshop when one comes there. */

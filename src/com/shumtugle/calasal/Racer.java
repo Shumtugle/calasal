@@ -116,6 +116,9 @@ final class Racer {
         fx = x; fy = y; fz = z;
     }
 
+    /** Whether the next place is still up on the roofs. */
+    boolean on() { return leg < way.length - 2; }
+
     boolean last() { return leg >= way.length - 1; }
 
     /** The sheet of the place it is at; -1 none. The next one's. */

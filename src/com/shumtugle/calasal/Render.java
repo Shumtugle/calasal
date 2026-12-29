@@ -2322,6 +2322,7 @@ final class Render {
                 sign(u);
             }
             if (w.hunt.phase == Hunt.ON) balls(u);
+            if (w.folder.phase == Folder.RACE && w.tale.cam == null) papers(u);
             if (w.hunt.on() && w.hunt.phase != Hunt.CALL) for (int k = 0; k < Hunt.MANY; k++) {
                 // a board for each of them: alight, or out
                 float s = u * 0.44f, x = u * (4.0f + 1.02f * k);
@@ -2502,6 +2503,21 @@ final class Render {
      * Where each of those that burn is: a ball of fire at the picture's edge the way it is, or over it where a
      * house hides it; the larger the nearer; under the nearest, how far. One that is seen needs none.
      */
+    /** Over the sheets that lie on somebody else's way, when one is seen from here: a small quiet one of paper. */
+    private void papers(float u) {
+        for (int i = Folder.OURS; i < Folder.MANY; i++) {
+            float[] g = w.folder.at[i];
+            if (w.folder.has[i] != 0) continue;
+            float dx = g[0] - w.eyeX, dy = g[1] + 1.5f - w.eyeY, dz = g[2] - w.eyeZ, far = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (far > 95f || Math.abs(g[1] - w.y) > 14f) continue;
+            float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), x = (dx * right[0] + dy * right[1] + dz * right[2]) / Math.max(0.1f, ahead) / (tanY * aspect), y = (dx * up[0] + dy * up[1] + dz * up[2]) / Math.max(0.1f, ahead) / tanY;
+            if (ahead < 1f || Math.abs(x) > 0.94f || Math.abs(y) > 0.80f) continue;
+            float s = u * (0.38f + 0.16f * Math.max(0f, 1f - far / 60f));
+            pHud.use().set("uWhat", 14).set("uValue", 2).set("uPx", s).set("uRect", x, y + 0.012f * M4.sin(w.time * 2.6f + i), 2f * s / sw, 2f * s / sh);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+    }
+
     private void balls(float u) {
         Runaway next = w.hunt.next();
         for (int i = 0; i < Hunt.MANY; i++) {

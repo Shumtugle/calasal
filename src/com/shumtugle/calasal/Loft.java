@@ -205,11 +205,16 @@ final class Loft extends Rooms {
         block(0.75f, 14.05f, 1.55f, 14.85f, 1.0f, 1.65f);
     }
 
+    /** The way out over the roofs: where in the terrace's wall it is, half its width; wooden steps go down from it onto the next house. */
+    static final float GATE_V = 3.2f, GATE_HALF = 0.95f;
+    private static final int GATE_STEPS = 4;
+
     /** What goes round the terrace, in the house's own frame: solid of it, or what is seen. */
     private void rim(Town t, boolean laying) {
         float y0 = level(), y1 = y0 + RAIL;
-        float[][] r = {{0f, 0f, BASE_WIDE, 0.18f}, {0f, 0f, 0.18f, BASE_DEEP}, {BASE_WIDE - 0.18f, 0f, BASE_WIDE, FRONT_AT}, {0f, BASE_DEEP - 0.18f, AT_U, BASE_DEEP}};
+        float[][] r = {{0f, 0f, BASE_WIDE, 0.18f}, {0f, 0f, 0.18f, GATE_V - GATE_HALF}, {0f, GATE_V + GATE_HALF, 0.18f, BASE_DEEP}, {BASE_WIDE - 0.18f, 0f, BASE_WIDE, FRONT_AT}, {0f, BASE_DEEP - 0.18f, AT_U, BASE_DEEP}};
         rungs(t, laying);
+        gate(t, laying);
         if (laying) {
             Solid.block(0f, F, BASE_WIDE, F + BASE_DEEP, W + y0 - SLAB, W + y0);
             for (float[] a : r) Solid.block(a[0], F + a[1], a[2], F + a[3], W + y0, W + y1);
@@ -228,6 +233,28 @@ final class Loft extends Rooms {
         }
     }
 
+    private void gate(Town t, boolean laying) {
+        float y0 = W + level(), a = F + GATE_V - GATE_HALF, b = F + GATE_V + GATE_HALF;
+        for (int k = 0; k < GATE_STEPS; k++) {
+            float x1 = -0.55f * k, x0 = x1 - 0.62f, y = y0 - 0.46f * (k + 1);
+            if (laying) { Solid.block(x0, a, x1, b, y - 0.5f, y); continue; }
+            t.near.of(Mesh.WOOD, k % 2 == 0 ? 0xC79C68 : 0xB48A5A, 0.8f, Mesh.DULL);
+            t.near.box(x0, y - 0.08f, a, x1, y, b);
+            t.m.of(Mesh.WOOD, 0x7A5636, 0.8f, Mesh.DULL);
+            for (int s = 0; s < 2; s++) t.m.box(x0 + 0.05f, y - 1.6f, s == 0 ? a : b - 0.10f, x0 + 0.15f, y - 0.08f, s == 0 ? a + 0.10f : b);
+        }
+        if (laying) return;
+        // two posts, a rope let down from each beside the steps
+        for (int s = 0; s < 2; s++) {
+            float z = s == 0 ? a - 0.06f : b + 0.06f;
+            t.m.of(Mesh.WOOD, 0x7A5636, 0.7f, Mesh.DULL);
+            t.m.box(0f, y0, z - 0.09f, 0.18f, y0 + 1.55f, z + 0.09f);
+            t.m.of(Mesh.PLASTER, 0xD9C7A0, 0.9f, Mesh.DULL);
+            float x = -0.55f * GATE_STEPS;
+            t.m.pipe(new float[]{0.09f, y0 + 1.35f, z, 0.022f, x * 0.35f, y0 + 0.62f, z, 0.022f, x * 0.7f, y0 - 0.25f, z, 0.022f, x, y0 - 0.46f * GATE_STEPS + 0.75f, z, 0.022f, x, y0 - 0.46f * GATE_STEPS - 0.4f, z, 0.022f}, 6);
+        }
+    }
+
     /** Up to the ring on its roof, by the wall the door is in; in the frame of the house below. */
     private void rungs(Town t, boolean laying) {
         float x = AT_U - 0.26f, z = F + BASE_DEEP - 1.30f, y0 = W + level(), y1 = y0 + TOP + 0.34f, w = 0.27f;
@@ -243,7 +270,7 @@ final class Loft extends Rooms {
         for (float y = y0 + 0.35f; y < y1; y += 0.32f) q.box(x - 0.016f, y, z - w, x + 0.016f, y + 0.032f, z + w);
     }
 
-    private static final float[][] TROUGHS = {{7.5f, 0.24f, 10.2f, 0.72f}, {13.8f, 0.24f, 16.9f, 0.72f}, {20.6f, 0.24f, 22.7f, 0.72f}, {0.24f, 1.2f, 0.72f, 5.4f}, {0.24f, 10.6f, 0.72f, 14.8f}, {1.2f, 15.28f, 5.6f, 15.76f}};
+    private static final float[][] TROUGHS = {{7.5f, 0.24f, 10.2f, 0.72f}, {13.8f, 0.24f, 16.9f, 0.72f}, {20.6f, 0.24f, 22.7f, 0.72f}, {0.24f, 4.7f, 0.72f, 6.6f}, {0.24f, 10.6f, 0.72f, 14.8f}, {1.2f, 15.28f, 5.6f, 15.76f}};
 
     // ---- what is seen of it ----
 

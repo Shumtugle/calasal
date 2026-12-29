@@ -3,17 +3,21 @@ package com.shumtugle.calasal;
 /**
  * The second job. The helicopter carried a folder of old drawings; a gust, a door, and the sheets
  * lie on the roofs of the boulevard. Three of those who once ran because they could not stop run
- * now because they like to, each from a roof of its own, one of them the other way: whoever brings a sheet, it goes into the same folder. Up in the lift
- * by the workshop, over the roofs and the street, down before the town hall. Nobody can lose; how
- * many each has brought is seen. There were twelve; there are eleven. Of that nothing is said.
+ * now because they like to, each over roofs of its own. Some of the sheets lie along Freedie's way,
+ * some along theirs; whoever comes by one that is another's takes it along, it goes into the same
+ * folder. One no one else will touch: it lies at the town hall's corner, down on the pavement, and
+ * waits. Nobody can lose, and nobody comes there with empty hands. There were twelve; there are
+ * eleven. Of that nothing is said.
  */
 final class Folder {
     static final int NONE = 0, CALL = 1, RACE = 2, BRING = 3, DONE = 4, ERRAND = 5, TRIP = 6, LEAF = 7;
     /** So many lie on the roofs; and one more there was. */
     static final int MANY = 11, ALL = 12, RUNNERS = 3;
     private static final float WAIT = 26f, LOOK = 8.2f, FALLS = 1.5f, BURST = 2.5f, SHOT = 4.1f;
-    /** The houses they lie on, by about where these stand: x, z; first the one with the lift. */
-    private static final float[][] WHERE = {{17f, 459f}, {5f, 440f}, {-3f, 428f}, {11f, 394f}, {10f, 368f}, {-15f, 354f}, {-29f, 321f}, {-61f, 321f}, {-74f, 283f}, {-48f, 259f}, {-49f, 246f}, {-87f, 253f}};
+    /** The first so many lie along Freedie's own way; the last of these is left to Freedie, whatever comes. */
+    static final int OURS = 6, KEPT = OURS - 1;
+    /** The houses they lie on, by about where these stand: x, z; first the one with the lift; Freedie's, then the three's. */
+    private static final float[][] WHERE = {{17f, 459f}, {-3f, 428f}, {11f, 394f}, {-6f, 349f}, {-29f, 321f}, {-48f, 259f}, {-87f, 253f}, {-103f, 305f}, {-76f, 272f}, {38f, 383f}, {20f, 345f}, {-30f, 380f}};
     private final World w;
     int phase = NONE, page;
     float t;
@@ -23,6 +27,8 @@ final class Folder {
     /** Where each sheet lies; who has it: 0 nobody, 1 Freedie, 2 another. */
     final float[][] at = new float[ALL][3];
     final int[] has = new int[ALL];
+    /** Which of the three brought it; 0, none of them. */
+    private final int[] by = new int[ALL];
     /** Up in a hand just now: for how long. */
     final float[] taken = new float[ALL];
     int rustles;
@@ -59,13 +65,12 @@ final class Folder {
                 float dx = l.mx - WHERE[k][0], dz = l.mz - WHERE[k][1], d = dx * dx + dz * dz;
                 if (l.kind != Lot.FAR && d < best) { best = d; a = l; }
             }
-            // two of them on the roofs everybody knows
-            level(k == 4 ? Quarter.concert : a, k);
-            // the last beside the tower with the clock, not up on it
-            if (k == MANY) { place[k][0] = hall.wx(hall.wide * 0.24f, hall.deep * 0.40f); place[k][1] = hall.wz(hall.wide * 0.24f, hall.deep * 0.40f); }
+            level(a, k);
+            // down by the town hall's corner, where one comes by
+            if (k == KEPT + 1) { place[k][0] = hall.wx(hall.wide * 0.10f, -3.6f); place[k][1] = hall.wz(hall.wide * 0.10f, -3.6f); }
             at[k - 1][0] = place[k][0];
             at[k - 1][2] = place[k][1];
-            at[k - 1][1] = Solid.floor(place[k][0], place[k][1], 95f);
+            at[k - 1][1] = Solid.floor(place[k][0], place[k][1], k == KEPT + 1 ? hall.floor + 1.5f : 95f);
         }
         // from the roof with the lift; to before the town hall
         place[0][0] = up.lot.wx(up.kx - up.way * 3.4f, up.kz);
@@ -83,15 +88,29 @@ final class Folder {
             int[] lies = new int[go.length];
             go[0] = roof(FROM[i][0], FROM[i][1]);
             lies[0] = -1;
-            for (int k = 1; k < go.length; k++) { lies[k] = COURSE[i][k - 1]; go[k] = place[lies[k] < 0 ? MANY + 1 : lies[k] + 1]; }
+            for (int k = 1; k < go.length; k++) {
+                int c = COURSE[i][k - 1];
+                lies[k] = Math.max(-1, c);
+                go[k] = c < -1 ? BY[-2 - c] : place[c < 0 ? MANY + 1 : c + 1];
+            }
             racers[i] = new Racer(w, b[i], i, go, lies, (i - 1) * 1.1f);
         }
     }
 
-    /** Where each of the three starts, about; the sheets it goes by, -1 the town hall; those it takes as it comes. */
-    private static final float[][] FROM = {{-48f, 233f}, {44f, 343f}, {105f, 428f}};
-    private static final int[][] COURSE = {{9, 8, 7, 6, 5, 4, 3, 2}, {3, 4, 5, 6, 7, 8, 9, 10, -1}, {2, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1}}, OWN = {{9, 6}, {4, 7}, {2}};
+    /** Roofs they only cross. */
+    private static final float[][] BY = {{62f, 385f}, {30f, 407f}, {56f, 343f}, {8f, 345f}, {-18f, 316f}, {-36f, 285f}, {-75f, 351f}, {-42f, 357f}, {-66f, 296f}, {-73f, 283f}, {-49f, 376f}, {-76f, 412f}, {-36f, 417f}};
+    /**
+     * Where each of the three starts, about; what it goes by: a sheet by its number, -1 the town hall,
+     * under that a roof to cross. The first comes toward Freedie, from the town hall's end; the second
+     * keeps west of the boulevard, the third east.
+     */
+    private static final float[][] FROM = {{-67f, 296f}, {80f, 403f}, {-62f, 377f}};
+    private static final int[][] COURSE = {{6, 7, 4, 3, 2, 1, -1}, {-2, 8, -3, 8, -4, 9, -5, 2, -6, -7, -1}, {-13, -14, -12, 10, -12, -8, -10, -11, -1}}, OWN = {{6, 7}, {8, 9}, {10}};
     private static final float[] OFF = {1.5f, 0.4f, 3f};
+    /** Before that no one looks at what lies on Freedie's way; how far Freedie is then, at least; how many may go so, at most. */
+    private static final float SOON = 75f, AWAY = 34f;
+    private static final int KIND = 3;
+    private int lent;
 
     /** Beside the hut of the lift on the roof nearest to a spot. */
     private static float[] roof(float x, float z) {
@@ -136,13 +155,13 @@ final class Folder {
         w.release();
         w.tale.homing = false;
         if (duty() != null && !near()) duty().fetch();
-        for (int i = 0; i < ALL; i++) { has[i] = 0; taken[i] = 0f; }
+        for (int i = 0; i < ALL; i++) { has[i] = by[i] = 0; taken[i] = 0f; }
         for (Racer r : racers) r.stand();
         page = 0;
         phase = CALL;
         t = rang = sweep = 0f;
         shown = -1;
-        mine = passed = 0;
+        mine = passed = lent = 0;
         paid = leapt = false;
         w.tale.written = 0f;
     }
@@ -225,7 +244,17 @@ final class Folder {
 
     String card() {
         if (phase == LEAF) return "leaf";
-        return phase == CALL ? page == 0 ? t > 0.5f ? "gust" : null : page == 1 ? "folder" : "sheets" : phase == DONE && t > 3f ? mine * 2 > MANY ? "folded" : "folded.even" : null;
+        return phase == CALL ? page == 0 ? t > 0.5f ? "gust" : null : page == 1 ? "folder" : "sheets" : phase == DONE && t > 3f ? most() ? "folded" : "folded.even" : null;
+    }
+
+    /** Whether nobody has brought more than Freedie. */
+    private boolean most() {
+        for (int r = 0; r < RUNNERS; r++) {
+            int n = 0;
+            for (int i = 0; i < MANY; i++) if (by[i] == r + 1) n++;
+            if (n >= mine) return false;
+        }
+        return true;
     }
 
     boolean waits() {
@@ -234,21 +263,21 @@ final class Folder {
         return dx * dx + dz * dz < 60f * 60f;
     }
 
-    /** The nearest still lying there; -1, none. */
+    /** The nearest still lying there of those along Freedie's own way, the kept one after all the rest; -1, none. */
     int next() {
         int o = -1;
         float best = 1e9f;
-        for (int i = 0; i < MANY; i++) if (has[i] == 0) {
+        for (int i = 0; i < KEPT; i++) if (has[i] == 0) {
             float dx = at[i][0] - w.x, dz = at[i][2] - w.z, d = dx * dx + dz * dz;
             if (d < best) { best = d; o = i; }
         }
-        return o;
+        return o >= 0 ? o : has[KEPT] == 0 ? KEPT : -1;
     }
 
     /** Down in the street, and the sheet high over it. */
     boolean fell() {
         int k = next();
-        return phase == RACE && k >= 0 && w.y < at[k][1] - 9f && (w.feet.state == Foot.GROUND || w.feet.state == Foot.LIFT || w.feet.state == Foot.CLIMB);
+        return phase == RACE && k >= 0 && w.y < at[k][1] - 6.5f && (w.feet.state == Foot.GROUND || w.feet.state == Foot.LIFT || w.feet.state == Foot.CLIMB);
     }
 
     String hint() { return phase == RACE && !fell() && !leapt && passed >= 1 ? "hint.leap" : null; }
@@ -279,6 +308,12 @@ final class Folder {
             return 17;
         }
         if (phase != RACE) return -1;
+        if (near() && Loft.up(w.x, w.y, w.z) && w.y < Loft.lot.floor + 2f) {
+            // out by the steps in the terrace's wall
+            Lot b = Loft.base;
+            o[0] = b.wx(-0.8f, Loft.GATE_V); o[1] = Loft.lot.floor + 1.6f; o[2] = b.wz(-0.8f, Loft.GATE_V);
+            return 16;
+        }
         if (fell()) {
             Hall h = null;
             float best = 1e9f;
@@ -291,7 +326,8 @@ final class Folder {
         }
         int k = next();
         if (k < 0) return -1;
-        if (far(at[k][0], at[k][2]) > 40f && w.tale.round(at[k][0], at[k][2]) && w.y < at[k][1] - 9f) w.tale.streets(at[k][0], w.y, at[k][2], o);
+        if (k == KEPT && w.y < at[k][1] + 6f && far(at[k][0], at[k][2]) > 20f) w.tale.streets(at[k][0], at[k][1] + 1.6f, at[k][2], o);
+        else if (far(at[k][0], at[k][2]) > 40f && w.tale.round(at[k][0], at[k][2]) && w.y < at[k][1] - 9f) w.tale.streets(at[k][0], w.y, at[k][2], o);
         else { o[0] = at[k][0]; o[1] = at[k][1] + 2.4f; o[2] = at[k][2]; }
         return 16;
     }
@@ -379,52 +415,64 @@ final class Folder {
         sweep += dt;
         for (int i = 0; i < MANY; i++) {
             float d = far(at[i][0], at[i][2]);
-            if (d < 15f && Math.abs(w.y - at[i][1]) < 7f && i + 1 > passed) {
+            if (i < OURS && d < 15f && Math.abs(w.y - at[i][1]) < 7f && i + 1 > passed) {
                 passed = i + 1;
                 // the first street crossed in the air
-                if (i >= 2) leapt = true;
+                if (i >= 1) leapt = true;
             }
-            if (has[i] > 0 || !w.foot || d > 2.5f || Math.abs(w.y + 0.8f - at[i][1]) > 2.6f) continue;
-            take(i, 1);
+            if (has[i] > 0 || !w.foot || d > 3.2f || Math.abs(w.y + 0.8f - at[i][1]) > 2.8f) continue;
+            take(i, 0);
         }
-        if (brought() >= MANY) { phase = BRING; t = 0f; w.log.say("all the sheets there are: " + mine + " of " + MANY + " by Freedie"); }
+        if (next() < 0) { phase = BRING; t = 0f; w.log.say("nothing more on the way: " + mine + " of " + MANY + " by Freedie, " + brought() + " in all"); }
     }
 
+    /** Taken: by Freedie, 0, or by one of the three. */
     private void take(int i, int who) {
-        has[i] = who;
+        has[i] = who == 0 ? 1 : 2;
+        by[i] = who;
         taken[i] = 0f;
         rustles++;
         sweep = 0f;
-        if (who == 1) { mine++; w.hearts.add(paid || done ? 0 : 10000, 24); }
-        w.log.say("sheet " + (i + 1) + (who == 1 ? ": Freedie" : ": another") + ", " + brought() + " of " + MANY);
+        if (who == 0) { mine++; w.hearts.add(paid || done ? 0 : 10000, 24); }
+        w.log.say("sheet " + (i + 1) + (who == 0 ? ": Freedie" : ": number " + who) + ", " + brought() + " of " + MANY);
     }
 
-    /** The three: each takes one here and there; ahead they wait for who comes after; the last of them leaves none behind for good. */
+    /**
+     * The three: each picks up what lies on its own way, in its own time. What lies on Freedie's they
+     * leave for a good while; then, coming by, they take that along too, so long as Freedie is not
+     * near; a few of them, and never the kept one.
+     */
     private void others(float dt) {
         for (int i = 0; i < RUNNERS; i++) {
             Racer r = racers[i];
             if (r.state == Racer.AWAY) continue;
-            r.update(dt, phase == BRING ? 10.5f : 8.3f + 0.4f * i);
+            r.update(dt, phase == BRING ? 10.5f : 7.6f + 0.4f * i);
             if (r.state != Racer.STANDS) continue;
-            if (phase == BRING) { if (r.stood > 0.1f && (i > 0 || r.after() >= 0)) r.go(); continue; }
+            if (phase == BRING) { if (r.stood > 0.1f && !r.last()) r.go(); continue; }
             int k = r.here();
             if (t < OFF[i]) continue;
-            boolean free = k >= 0 && has[k] == 0, own = false;
-            for (int q : OWN[i]) own |= q == k;
-            if (free && own && far(at[k][0], at[k][2]) > 3f && r.stood > 0.5f) { take(k, 2); continue; }
-            if (i == RUNNERS - 1 && free) {
-                // the last one leaves it for a while; then takes it along
-                if (sweep > 13f && r.stood > 5f) take(k, 2);
-                continue;
+            boolean free = k >= 0 && has[k] == 0;
+            if (free && k >= OURS && r.stood > 0.6f) { take(k, i + 1); continue; }
+            if (free && k < KEPT) {
+                // it has seen it; and looks about for who else is coming
+                boolean near = far(at[k][0], at[k][2]) < AWAY;
+                if (t > SOON && lent < KIND && !near && r.stood > 3f) { lent++; take(k, i + 1); continue; }
+                if (i == 0 && lent < KIND && (near || r.stood < 9f || t < SOON)) continue;
             }
             // not down into the street before all is found; a look about at each place
-            if (!r.last() && r.after() >= 0 && r.stood > (k < 0 ? 0f : i == RUNNERS - 1 ? 0.3f : 2.4f)) r.go();
+            if (r.on() && r.stood > (k < 0 ? 0.5f : 2.4f)) r.go();
+        }
+        // hours up there, and nothing moves: they go back for the farthest
+        if (phase == RACE && t > 180f && sweep > 45f) {
+            int o = -1;
+            for (int i = 0; i < KEPT; i++) if (has[i] == 0 && far(at[i][0], at[i][2]) > (o < 0 ? sweep > 80f ? 9f : AWAY : far(at[o][0], at[o][2]))) o = i;
+            if (o >= 0) take(o, 1);
         }
     }
 
     /** The helicopter keeps by, a little ahead, over the street. */
     private void overhead() {
-        int k = Math.min(MANY - 1, Math.max(0, passed + 1));
+        int k = Math.min(OURS - 1, Math.max(0, passed + 1));
         w.copter.sent = true;
         w.copter.most = 13f;
         w.copter.toX = (at[k][0] + w.x) * 0.5f - 24f + 10f * M4.sin(w.time * 0.23f);
@@ -435,6 +483,8 @@ final class Folder {
     private void arrive() {
         side = Float.NaN;
         phase = DONE;
+        // whatever they still had to pick up they have by now
+        for (int i = 0; i < MANY; i++) if (has[i] == 0) { has[i] = 2; by[i] = 1 + i % RUNNERS; taken[i] = 9f; }
         t = 0f;
         w.release();
         w.tale.written = 0f;

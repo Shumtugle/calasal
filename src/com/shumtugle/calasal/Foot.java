@@ -341,7 +341,8 @@ final class Foot {
             boosted = true;
             gliding = false;
             jumpFrom = w.y;
-        }
+            clung = 0f;
+        } else if ((clung += dt) < 0.5f && state == AIR && out()) return;
 
         float sea = w.water(w.x, w.z);
         if (state == SWIM) {
@@ -409,7 +410,24 @@ final class Foot {
         }
     }
 
-    private float cleft;
+    // how long it is squeezed there; how long ago it last went up so
+    private float cleft, clung = 9f;
+
+    /** At the top of a cleft: onto whichever of its sides may be stood on. */
+    private boolean out() {
+        for (int k = 0; k < 24; k++) {
+            float a = w.yaw + (k % 8) * 0.7854f, d = 0.8f + 0.5f * (k / 8), x = w.x + M4.sin(a) * d, z = w.z - M4.cos(a) * d, f = Solid.floor(x, z, w.y + 2.4f);
+            if (f < w.y - 1.2f || Solid.inside(x, z, f + STEP, f + TALL)) continue;
+            w.x = freeX = x;
+            w.z = freeZ = z;
+            w.y = f;
+            clung = 9f;
+            down(GROUND);
+            return true;
+        }
+        return false;
+    }
+
     private final float[] probe = new float[5];
 
     /** Whether there is nowhere near to stand with room on every side. */

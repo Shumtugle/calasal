@@ -48,6 +48,8 @@ final class Lift {
         y = w.y - h.lot.floor > h.level * 0.5f ? h.level : 0f;
         float a = Math.abs(u() - h.kx), b = Math.abs(v() - h.kz);
         if (a > 1.7f || b > 1.5f) left = true;
+        // in the race over the roofs nobody is taken down who only runs through
+        if (w.folder.phase == Folder.RACE && y > h.level * 0.5f && !w.feet.led()) return false;
         if (!left || a > 0.62f || b > 0.8f || Math.abs(w.y - h.lot.floor - y) > 0.5f) return false;
         left = false;
         from = y;
