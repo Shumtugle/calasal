@@ -16,6 +16,7 @@ import javax.microedition.khronos.opengles.GL10;
 final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     private final MainActivity home;
     private final World world = new World();
+    static { Paths.aside = true; }
     private final Place place = new Place();
     private final Render render;
     private final Sound sound = new Sound();

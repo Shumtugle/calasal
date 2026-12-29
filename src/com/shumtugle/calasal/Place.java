@@ -47,6 +47,8 @@ final class Place {
     Mesh copter, copterFar, blades, tailBlades, paper, boards;
     final Mesh[] board = {Brum.board(true, false), Brum.board(false, true)};
     Streets streets;
+    /** Every way there is on foot, for the signs that lead. */
+    Paths paths;
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
@@ -257,6 +259,7 @@ final class Place {
         rest.done();
         if (runs != null) runs.done();
         streets = new Streets();
+        paths = new Paths();
         panes = Home.panes();
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {

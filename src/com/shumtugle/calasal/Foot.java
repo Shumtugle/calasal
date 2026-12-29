@@ -11,7 +11,7 @@ package com.shumtugle.calasal;
  */
 final class Foot {
     static final int GROUND = 0, AIR = 1, SWIM = 2, CLIMB = 3, LIFT = 4;
-    static final float GRAVITY = 22f, JUMP = 8.6f, LEAP = 12.8f, SINK = 2.1f, BEAT = 7.5f, GLIDE_ABOVE = 4f, STEP = 0.42f, TALL = 2.4f;
+    static final float GRAVITY = 22f, JUMP = 8.6f, LEAP = 12.8f, SINK = 3.2f, BEAT = 7.5f, GLIDE_ABOVE = 4f, STEP = 0.42f, TALL = 2.1f;
     /** How fast a run is, how it picks up (a share of what is wanting, a second), how it stops (m/s a second). */
     static final float RUN = 11.5f, PICK_UP = 1.1f, BRAKE = 12f;
     // the finger, in parts of the hand's reach on the glass: how far it goes for a quarter turn; how still is still
@@ -19,7 +19,7 @@ final class Foot {
     // standing, the finger down: held still so long, off; moved aside first, a turn on the spot, and only
     // held on so long off; let go, on for so long yet, so that the thumb may be set down again
     private static final float STILL_GO = 0.15f, TURN_GO = 0.45f, GRACE = 0.3f, SLIDE_LONG = 0.9f;
-    private static final int BEATS = 4;
+    private static final int BEATS = 1;
     private static final float SWIM_TOP = 3.4f, WADE = 2.6f, CLIMB_UP = 3.2f, LATE = 0.2f, DEEP = 1.35f, LOW = 0.36f;
 
     private final World w;
@@ -30,6 +30,9 @@ final class Foot {
     private float vy, stepT, jumpFrom, offEdge = 9f, beatAt = 9f, strokes, pulls, landT = 9f;
     private boolean boosted;
     private int beats;
+    /** What it goes over unasked: so high; how long it has run on the spot against something. */
+    private static final float HOP = 1.7f;
+    private float stuck;
     private float[] ladder;
     // off a ladder: how long ago; how long it has stood at the foot of one; led to one: to which, for how long
     private float letGoT = 9f, stoodBy, ledT;
@@ -293,6 +296,22 @@ final class Foot {
         }
         float made = (float) Math.sqrt((w.x - px) * (w.x - px) + (w.z - pz) * (w.z - pz)) / Math.max(dt, 1e-4f);
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
+
+        // run up against something no higher than the chest, a parapet, a chimney, a low wall: over it by itself
+        stuck = w.down && state == GROUND && ledTo == null && runs && made < 1.4f ? stuck + dt : 0f;
+        if (stuck > 0.16f) {
+            stuck = 0f;
+            float high = 0f;
+            for (float d = 0.8f; d < 1.5f; d += 0.3f) high = Math.max(high, Solid.floor(w.x + M4.sin(w.yaw) * d, w.z - M4.cos(w.yaw) * d, w.y + HOP + 0.1f) - w.y);
+            if (high > STEP * 0.8f && high < HOP) {
+                to(AIR);
+                jumpFrom = w.y;
+                boosted = false;
+                offEdge = 9f;
+                vy = (float) Math.sqrt(2f * GRAVITY * (high + 0.35f));
+                w.speed = Math.max(w.speed, 5f);
+            }
+        }
 
         // in a cleft too narrow to walk in: up it, hands and feet against its two sides
         cleft = w.down && state != SWIM && at[4] > 0f && made < 1.2f && tight() ? cleft + dt : 0f;

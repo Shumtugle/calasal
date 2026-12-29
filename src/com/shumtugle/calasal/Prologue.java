@@ -207,7 +207,7 @@ final class Prologue {
     /** After a job: the sign of the house leads home, until one is there. */
     boolean homing;
     private final float[] lead = new float[3];
-    private float askedAt = -9f, rest;
+    float askedAt = -9f, rest;
 
     /**
      * Where the way to the vets' goes on from here, along the streets, not through the houses: to the
@@ -350,13 +350,23 @@ final class Prologue {
         float dx = x - w.x, dz = z - w.z;
         if (w.time - askedAt > 0.6f || w.time < askedAt) {
             askedAt = w.time;
-            rest = w.shore.streets.route(w.x, w.z, x, z, 32f, lead);
-            if (dx * dx + dz * dz < 34f * 34f) { lead[0] = x; lead[1] = y; lead[2] = z; rest = 0f; }
+            rest = w.shore.paths == null || !w.foot || w.wheeled() ? -1f : w.shore.paths.route(w.x, w.z, x, z, lead);
+            boolean known = rest >= 0f;
+            if (!known) rest = w.shore.streets.route(w.x, w.z, x, z, 32f, lead);
+            if (known ? rest < 4f : dx * dx + dz * dz < 34f * 34f) { lead[0] = x; lead[1] = y; lead[2] = z; rest = 0f; }
         }
-        for (int i = 0; i < 3; i++) led[i] = ledX != ledX || Math.abs(lead[i] - led[i]) > 60f ? lead[i] : led[i] + (lead[i] - led[i]) * 0.07f;
+        for (int i = 0; i < 3; i++) led[i] = ledX != ledX || Math.abs(lead[i] - led[i]) > 60f ? lead[i] : led[i] + (lead[i] - led[i]) * 0.14f;
         ledX = 0f;
         o[0] = led[0]; o[1] = led[1] + 2.8f; o[2] = led[2];
         further = rest;
+    }
+
+    /** Whether the straight way to a spot leads out of what is done of the town, or is long: then it is gone round by the streets. */
+    boolean round(float x, float z) {
+        float dx = x - w.x, dz = z - w.z, l = (float) Math.sqrt(dx * dx + dz * dz);
+        if (l < 14f) return false;
+        for (float s = 4f; s < l - 3f; s += 4f) if (Ways.open(w.x + dx * s / l, w.z + dz * s / l) < 0.6f) return true;
+        return w.y < Solid.floor(x, z, 95f) + 3f && l > 40f;
     }
 
     private float away() {

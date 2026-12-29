@@ -19,8 +19,33 @@ final class Offer {
     Cars.Car car;
     private final float[] o = new float[3];
     private float best;
+    /** How much of it is shown: 1, large and green, to be touched; 0, small and quiet, as one runs by. */
+    float calm = 1f;
+    private float stood, was;
 
     Offer(World w) { this.w = w; }
+
+    /** Whether this very thing is what one is out for. */
+    private boolean meant() {
+        if (what == LIFT) return w.folder.phase == Folder.ERRAND || w.folder.fell();
+        if (what == PICKUP) return car != null && car.duty && (w.hunt.phase == Hunt.ERRAND || w.folder.phase == Folder.ERRAND || w.glass.phase == Glass.ERRAND || w.tale.homing || !w.tale.rode);
+        if (what == HOUSE) return w.tale.homing || !w.house.slept;
+        if (what == WHEEL) return w.glass.on();
+        return what != LADDER;
+    }
+
+    /** Whether nothing that is merely by the way is to be offered to one who runs. */
+    private boolean hurried() { return w.hunt.phase == Hunt.ON || w.folder.phase == Folder.RACE || w.folder.phase == Folder.BRING; }
+
+    void update() {
+        float dt = Math.max(0f, Math.min(0.1f, w.time - was));
+        was = w.time;
+        look();
+        stood = w.speed < 1.6f ? stood + dt : 0f;
+        boolean loud = what >= 0 && (meant() || stood > 0.35f);
+        calm = Math.max(0f, Math.min(1f, calm + (loud ? 5f : -7f) * dt));
+        if (what >= 0 && !loud && calm < 0.05f && hurried()) what = NONE;
+    }
 
     private boolean nearer(int kind, float px, float py, float pz, float d) {
         if (d >= best) return false;
@@ -46,7 +71,7 @@ final class Offer {
         } else if (!w.feet.led()) up = null;
     }
 
-    void update() {
+    private void look() {
         what = NONE;
         best = 99f;
         raise();

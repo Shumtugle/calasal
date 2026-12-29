@@ -11,7 +11,7 @@ package com.shumtugle.calasal;
 final class Brum extends Figure {
     static final int BRICK = 0xAA5640, BRICK_DARK = 0x8E4A3A, STONE = 0xB9AEA2, STONE_DARK = 0x958B82, FACE = 0xCBBCAF, PLANK = 0x8F6241, YOKE = 0x84624A,
             CAP = 0x99602F, STAKE = 0x74482A, IRON = 0x57504C, DRESS = 0x24222B, WHITE = 0xEDE6DE, LACE = 0xE9E1D6, MORTAR = 0x8F857B, EYES = 0xFF9430;
-    static final float SIZE = 1.3f;
+    static final float SIZE = 1.12f;
 
     private Mesh m;
     private int seed = 1;

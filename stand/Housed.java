@@ -70,7 +70,7 @@ public final class Housed {
             w.press(500f, 1500f);
             for (int i = 0; i < 90; i++) { w.move(500f + (r.nextFloat() - 0.5f) * 900f, 1500f); w.update(1 / 60f); if (r.nextInt(70) == 0) w.jump(); if (w.house.sits) break; }
             w.lift();
-            if (Math.hypot(w.x - x, w.z - z) < 0.05 && Solid.inside(w.x, w.z, w.y + 0.45f, w.y + 2.3f)) stuck++;
+            if (Math.hypot(w.x - x, w.z - z) < 0.05 && Solid.inside(w.x, w.z, w.y + 0.45f, w.y + Foot.TALL)) stuck++;
             if (!w.house.in()) { out++; if (w.y > Home.lot.floor + 5f || w.y < Home.lot.floor - 3f) System.out.printf("at %.1f %.1f %.1f%n", w.x, w.y, w.z); w.house.put(false); }
         }
         System.out.println("ten minutes about: went out " + out + " times, stuck " + stuck);

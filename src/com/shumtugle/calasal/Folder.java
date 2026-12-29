@@ -3,7 +3,7 @@ package com.shumtugle.calasal;
 /**
  * The second job. The helicopter carried a folder of old drawings; a gust, a door, and the sheets
  * lie on the roofs of the boulevard. Three of those who once ran because they could not stop run
- * now because they like to: whoever brings a sheet, it goes into the same folder. Up in the lift
+ * now because they like to, each from a roof of its own, one of them the other way: whoever brings a sheet, it goes into the same folder. Up in the lift
  * by the workshop, over the roofs and the street, down before the town hall. Nobody can lose; how
  * many each has brought is seen. There were twelve; there are eleven. Of that nothing is said.
  */
@@ -77,7 +77,32 @@ final class Folder {
         at[MANY][2] = Land.PIER_END + 1.0f;
         at[MANY][1] = Solid.floor(at[MANY][0], at[MANY][2], 8f);
         racers = new Racer[RUNNERS];
-        for (int i = 0; i < RUNNERS; i++) racers[i] = new Racer(w, b[i], i, place, (i - 1) * 1.5f);
+        for (int i = 0; i < RUNNERS; i++) {
+            // from the roof of a house with a lift, near there; then from sheet to sheet, its own way round
+            float[][] go = new float[COURSE[i].length + 1][];
+            int[] lies = new int[go.length];
+            go[0] = roof(FROM[i][0], FROM[i][1]);
+            lies[0] = -1;
+            for (int k = 1; k < go.length; k++) { lies[k] = COURSE[i][k - 1]; go[k] = place[lies[k] < 0 ? MANY + 1 : lies[k] + 1]; }
+            racers[i] = new Racer(w, b[i], i, go, lies, (i - 1) * 1.1f);
+        }
+    }
+
+    /** Where each of the three starts, about; the sheets it goes by, -1 the town hall; those it takes as it comes. */
+    private static final float[][] FROM = {{-48f, 233f}, {44f, 343f}, {105f, 428f}};
+    private static final int[][] COURSE = {{9, 8, 7, 6, 5, 4, 3, 2}, {3, 4, 5, 6, 7, 8, 9, 10, -1}, {2, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1}}, OWN = {{9, 6}, {4, 7}, {2}};
+    private static final float[] OFF = {1.5f, 0.4f, 3f};
+
+    /** Beside the hut of the lift on the roof nearest to a spot. */
+    private static float[] roof(float x, float z) {
+        Hall o = null;
+        float best = 1e9f;
+        for (int i = 0; i < Hall.ALL.size(); i++) {
+            Hall h = Hall.ALL.get(i);
+            float dx = h.lot.mx - x, dz = h.lot.mz - z, d = dx * dx + dz * dz;
+            if (h.lift && d < best) { best = d; o = h; }
+        }
+        return new float[]{o.lot.wx(o.kx - o.way * 3.4f, o.kz), o.lot.wz(o.kx - o.way * 3.4f, o.kz)};
     }
 
     /** On that house's roof the most level spot, off the chimneys, near its ridge. */
@@ -236,8 +261,11 @@ final class Folder {
         if (phase == ERRAND) return lift(up, o);
         if (phase == BRING) {
             // out before its steps, so that from its roof one is led over the edge
-            float x = hall.wx(hall.wide * 0.5f, -6f), z = hall.wz(hall.wide * 0.5f, -6f);
-            if (far(x, z) > 45f && w.y < hall.floor + 8f) { w.tale.streets(x, hall.floor + 2.4f, z, o); return 17; }
+            float u = hall.wide * 0.5f, ax = hall.wx(1f, 0f) - hall.wx(0f, 0f), az = hall.wz(1f, 0f) - hall.wz(0f, 0f);
+            // from up on its roof: straight over the front from where one is, not into the tower
+            if (w.y > hall.floor + 8f && far(hall.mx, hall.mz) < 24f) u = Math.max(2f, Math.min(hall.wide - 2f, (w.x - hall.wx(0f, 0f)) * ax + (w.z - hall.wz(0f, 0f)) * az));
+            float x = hall.wx(u, -6f), z = hall.wz(u, -6f);
+            if (far(x, z) > 20f && w.y < hall.floor + 8f) { w.tale.streets(x, hall.floor + 2.4f, z, o); return 17; }
             o[0] = x; o[1] = hall.floor + 4.5f; o[2] = z;
             return 17;
         }
@@ -254,14 +282,15 @@ final class Folder {
         }
         int k = next();
         if (k < 0) return -1;
-        o[0] = at[k][0]; o[1] = at[k][1] + 2.4f; o[2] = at[k][2];
+        if (far(at[k][0], at[k][2]) > 40f && w.tale.round(at[k][0], at[k][2]) && w.y < at[k][1] - 9f) w.tale.streets(at[k][0], w.y, at[k][2], o);
+        else { o[0] = at[k][0]; o[1] = at[k][1] + 2.4f; o[2] = at[k][2]; }
         return 16;
     }
 
     private int lift(Hall h, float[] o) {
         if (w.offer.what == Offer.LIFT || w.feet.state == Foot.LIFT) return -1;
         float x = h.lot.wx(h.cx, -0.5f), z = h.lot.wz(h.cx, -0.5f), dx = x - w.x, dz = z - w.z;
-        if (dx * dx + dz * dz > 45f * 45f) w.tale.streets(x, h.lot.floor + 2.4f, z, o);
+        if (dx * dx + dz * dz > (w.y > h.lot.floor + 6f ? 45f * 45f : 12f * 12f)) w.tale.streets(x, h.lot.floor + 2.4f, z, o);
         else { o[0] = x; o[1] = h.lot.floor + 4.2f; o[2] = z; }
         return Offer.LIFT;
     }
@@ -301,7 +330,11 @@ final class Folder {
                 phase = TRIP;
                 t = 0f;
                 w.tale.dark = 0.7f;
-            } else if (w.y > up.lot.floor + up.level - 1.2f && (w.feet.state == Foot.GROUND || w.feet.state == Foot.AIR) && far(place[0][0], place[0][1]) < 26f) race();
+            } else if (w.feet.state == Foot.GROUND || w.feet.state == Foot.AIR) {
+                // up on any roof with a sheet not far off, by whatever way
+                int k = next();
+                if (w.y > up.lot.floor + up.level - 1.2f && far(place[0][0], place[0][1]) < 26f || k >= 0 && w.y > at[k][1] - 7f && far(at[k][0], at[k][2]) < 60f) race();
+            }
         } else if (phase == TRIP) {
             Duty d = duty();
             System.arraycopy(d.trip(), 0, film, 0, 5);
@@ -362,24 +395,21 @@ final class Folder {
         for (int i = 0; i < RUNNERS; i++) {
             Racer r = racers[i];
             if (r.state == Racer.AWAY) continue;
-            float d = far(r.x, r.z);
-            // near one another it is a race; far behind it hurries, far ahead it does not
-            boolean ahead = r.leg > passed + 1;
-            r.update(dt, phase == BRING ? 10.5f : ahead ? 7.4f : d > 30f ? 12.5f : 9.2f + 0.5f * i);
-            if (r.state != Racer.STANDS || r.last()) continue;
-            int k = r.leg - 1;
-            if (phase == BRING) { if (r.stood > 0.1f) r.go(); continue; }
-            boolean free = k >= 0 && k < MANY && has[k] == 0, own = k >= 0 && (k + 2 * i) % 5 == 4;
-            if (t < 0.5f + 0.35f * i) continue;
-            if (free && own && far(at[k][0], at[k][2]) > 3f && r.stood > 0.25f) { take(k, 2); continue; }
-            if (k >= MANY - 1) { if (free && r.stood > 9f) take(k, 2); continue; }
+            r.update(dt, phase == BRING ? 10.5f : 8.3f + 0.4f * i);
+            if (r.state != Racer.STANDS) continue;
+            if (phase == BRING) { if (r.stood > 0.1f && (i > 0 || r.after() >= 0)) r.go(); continue; }
+            int k = r.here();
+            if (t < OFF[i]) continue;
+            boolean free = k >= 0 && has[k] == 0, own = false;
+            for (int q : OWN[i]) own |= q == k;
+            if (free && own && far(at[k][0], at[k][2]) > 3f && r.stood > 0.5f) { take(k, 2); continue; }
             if (i == RUNNERS - 1 && free) {
                 // the last one leaves it for a while; then takes it along
                 if (sweep > 13f && r.stood > 5f) take(k, 2);
                 continue;
             }
-            if (r.leg > passed + 1 + (i == 0 ? 1 : 0) && r.stood < 11f) continue;
-            if (r.stood > (k < 0 ? 0f : 0.12f)) r.go();
+            // not down into the street before all is found; a look about at each place
+            if (!r.last() && r.after() >= 0 && r.stood > (k < 0 ? 0f : i == RUNNERS - 1 ? 0.3f : 2.4f)) r.go();
         }
     }
 
@@ -400,7 +430,7 @@ final class Folder {
         w.release();
         w.tale.written = 0f;
         w.tale.dark = 0.5f;
-        for (int i = 0; i < RUNNERS; i++) { racers[i].put(MANY + 1); racers[i].x = hall.wx(hall.wide * 0.5f + 3.2f + 1.9f * i, -6.2f - 0.9f * (i % 2)); racers[i].z = hall.wz(hall.wide * 0.5f + 3.2f + 1.9f * i, -6.2f - 0.9f * (i % 2)); racers[i].y = Solid.floor(racers[i].x, racers[i].z, hall.floor + 1f); racers[i].wants = racers[i].yaw = (float) Math.atan2(w.x - racers[i].x, -(w.z - racers[i].z)); }
+        for (int i = 0; i < RUNNERS; i++) { racers[i].halt(); racers[i].x = hall.wx(hall.wide * 0.5f + 3.2f + 1.9f * i, -6.2f - 0.9f * (i % 2)); racers[i].z = hall.wz(hall.wide * 0.5f + 3.2f + 1.9f * i, -6.2f - 0.9f * (i % 2)); racers[i].y = Solid.floor(racers[i].x, racers[i].z, hall.floor + 1f); racers[i].wants = racers[i].yaw = (float) Math.atan2(w.x - racers[i].x, -(w.z - racers[i].z)); }
         w.hearts.add(done || paid ? 0 : 100000, 60);
         done = paid = true;
         w.log.say("before the town hall with it");
@@ -483,7 +513,7 @@ final class Folder {
                 float good = -9f;
                 for (int i = 0; i < 24; i++) {
                     float a = 0.2618f * i, x = m.x + 6.6f * M4.sin(a), z = m.z - 6.6f * M4.cos(a), v = 0.5f * M4.cos(a - m.yaw);
-                    for (Racer r : racers) v += 2f * Solid.open(x, m.y + 2.5f, z, r.x, r.y + 1.6f, r.z, 0.3f);
+                    v += 2f * Solid.open(x, m.y + 2.5f, z, m.x, m.y + 1.6f, m.z, 0.3f);
                     if (v > good) { good = v; angle = a; }
                 }
             }

@@ -2333,9 +2333,10 @@ final class Render {
         if (f.what < 0) return;
         float dx = f.x - w.eyeX, dy = f.y + 0.06f * M4.sin(w.time * 2.2f) - w.eyeY, dz = f.z - w.eyeZ;
         float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
-        float deep = Math.max(ahead, 1f), x = a / deep / (tanY * aspect), y = b / deep / tanY, s = u * Math.max(0.86f, Math.min(1.15f, 8f / deep));
+        float deep = Math.max(ahead, 1f), x = a / deep / (tanY * aspect), y = b / deep / tanY, calm = f.what == Offer.MALLET ? 1f : f.calm, s = u * Math.max(0.86f, Math.min(1.15f, 8f / deep)) * (0.46f + 0.54f * calm);
         // out of the picture, at its edge: within the thumb's reach all the same
         float ex = 1f - 2.4f * u / sw, ey = 0.62f;
+        if (calm < 0.5f && (ahead < 1f || Math.abs(x) > ex || Math.abs(y) > ey)) return;
         if (ahead < 1f || Math.abs(x) > ex) {
             // lower than the sign over where to go, which may be at the same edge
             x = ahead < 1f ? a < 0f ? -ex : ex : x;
@@ -2344,8 +2345,8 @@ final class Render {
         x = Math.max(-ex, Math.min(ex, x));
         y = Math.max(-0.45f, Math.min(ey, y));
         // a ring that breathes, so that it is seen to be a thing to touch
-        float r = s * (1.10f + 0.05f * M4.sin(w.time * 3.4f));
-        pHud.use().set("uWhat", 6).set("uValue", f.what).set("uTone", f.what == Offer.MALLET ? 2 : 1).set("uPx", r).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
+        float r = s * (1.10f + 0.05f * calm * M4.sin(w.time * 3.4f));
+        pHud.use().set("uWhat", 6).set("uValue", f.what).set("uTone", f.what == Offer.MALLET ? 2 : calm > 0.5f ? 1 : 0).set("uPx", r).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         offered = true;
         offerS = r;
@@ -2407,6 +2408,14 @@ final class Render {
             float dx = g.x - w.eyeX, dy = g.y + 1.5f - w.eyeY, dz = g.z - w.eyeZ, far = (float) Math.sqrt(dx * dx + dz * dz);
             float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
             float d = Math.max(Math.abs(ahead), 0.1f), x = a / d / (tanY * aspect), y = b / d / tanY, ex = 1f - 1.5f * u / sw, top = 1f - 7.4f * u / sh, foot = -1f + 5f * u / sh;
+            if (g == next && !(g.seen && far < 75f) && far > 14f && w.tale.round(g.x, g.z)) {
+                // houses between, or what is not to be crossed: the way the streets go there
+                w.tale.streets(g.x, g.y, g.z, goal);
+                dx = goal[0] - w.eyeX; dy = goal[1] - 1.3f - w.eyeY; dz = goal[2] - w.eyeZ;
+                far = Math.max(far, w.tale.further + 32f);
+                ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]); a = dx * right[0] + dy * right[1] + dz * right[2]; b = dx * up[0] + dy * up[1] + dz * up[2];
+                d = Math.max(Math.abs(ahead), 0.1f); x = a / d / (tanY * aspect); y = b / d / tanY;
+            }
             boolean in = ahead > 0.5f && Math.abs(x) < ex && y < top && y > foot;
             if (in && g.seen && far < 75f) {
                 if (g == next && far > 6f && w.offer.what != Offer.MALLET) count(Math.min(999, Math.round(far)), (x * 0.5f + 0.5f) * sw, (0.5f - y * 0.5f) * sh - 2.3f / far / tanY * sh * 0.5f - u * 0.5f, u * 0.26f);
@@ -2419,7 +2428,7 @@ final class Render {
                 x = sx * k;
                 y = sy * k;
             }
-            float r = u * (0.62f + 0.72f * Math.max(0f, Math.min(1f, 1f - (far - 25f) / 230f))) * (1f + 0.05f * M4.sin(w.time * 7f + i * 2f));
+            float r = u * (0.62f + 0.72f * Math.max(0f, Math.min(1f, 1f - (far - 25f) / 230f))) * (1f + 0.05f * M4.sin(w.time * 7f + i * 2f)) * (g == next ? 1f : 0.55f);
             pHud.use().set("uWhat", 10).set("uValue", i).set("uPx", r).set("uTurn", w.time).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             if (g == next) count(Math.min(999, Math.round(far)), (x * 0.5f + 0.5f) * sw - Math.signum(x) * (Math.abs(x) > ex * 0.98f ? u * 0.35f : 0f), (0.5f - y * 0.5f) * sh + r * 0.95f, u * 0.28f);

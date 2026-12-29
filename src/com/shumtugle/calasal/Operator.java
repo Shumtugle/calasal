@@ -8,7 +8,7 @@ package com.shumtugle.calasal;
  */
 final class Operator {
     private static final float[] ROUND = {0f, 0.35f, -0.35f, 0.75f, -0.75f, 1.2f, -1.2f}, UP = {0f, 0.32f, 0.75f};
-    private static final float BALL = 0.32f, HEAD = 1.9f;
+    private static final float BALL = 0.32f, HEAD = 1.72f;
 
     private final World w;
     float x, y, z, yaw, pitch, roll;
@@ -156,7 +156,7 @@ final class Operator {
             heading = w.yaw;
             round = roundV = riseV = farV = atRound = atUp = idle = 0f;
             rise = 0.17f;
-            far = 5f;
+            far = 5.6f;
             base = w.y;
         }
         // small steps up and down are not worth shaking the picture for
@@ -166,10 +166,10 @@ final class Operator {
         heading += wrap(w.yaw - heading) * Math.min(1f, dt * (climbs ? 2f : 4.5f));
 
         // what this moment asks for
-        float wantFar = 5.05f + 0.15f * Math.max(0f, w.speed - 1.9f), wantRise = 0.17f, wantRound = 0f, wantLook = 1.75f, ahead = 4f;
+        float wantFar = 5.7f + 0.15f * Math.max(0f, w.speed - 1.9f), wantRise = 0.17f, wantRound = 0f, wantLook = 1.75f, ahead = 4f;
         if (air) {
             float high = Math.min(1f, f.above / 9f);
-            wantFar = 6.4f + 1.6f * high;
+            wantFar = 7.2f + 1.8f * high;
             wantRise = 0.24f + 0.26f * high;
             wantLook = 1.5f - 1.6f * high;
         } else if (climbs) {

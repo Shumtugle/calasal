@@ -19,13 +19,16 @@ final class Racer {
     int leg;
     float stood;
     private final World w;
+    /** What lies at each of its places; -1, nothing: where it starts, before the town hall. */
+    private final int[] sheet;
     private final float[][][] way;
     private int at;
     private float t, long0, high, step, fx, fy, fz, land = 9f;
 
     /** Places: x, z each, in order; the last one down on the street. Aside of them by so much. */
-    Racer(World w, Brum b, int who, float[][] place, float aside) {
+    Racer(World w, Brum b, int who, float[][] place, int[] sheet, float aside) {
         this.w = w;
+        this.sheet = sheet;
         this.b = b;
         this.who = who;
         way = new float[place.length][][];
@@ -34,7 +37,7 @@ final class Racer {
             float[] a = place[Math.max(0, i - 1)], c = place[Math.min(place.length - 1, i + 1)];
             float dx = c[0] - a[0], dz = c[1] - a[1], l = Math.max(0.1f, (float) Math.sqrt(dx * dx + dz * dz));
             float[] here = {place[i][0] - dz / l * aside, place[i][1] + dx / l * aside};
-            way[i] = i == 0 ? new float[][]{{here[0], Solid.floor(here[0], here[1], HIGH), here[1], 0f}} : leg(was, here, i == place.length - 1);
+            way[i] = i == 0 ? new float[][]{{here[0], Solid.floor(here[0], here[1], HIGH), here[1], 0f}} : leg(was, here, sheet[i] < 0);
             was = here;
         }
     }
@@ -86,6 +89,7 @@ final class Racer {
 
     /** At any of them at once. */
     void put(int k) {
+        k = Math.min(k, way.length - 1);
         float[] a = way[k][way[k].length - 1];
         x = a[0]; y = a[1]; z = a[2];
         leg = k;
@@ -113,6 +117,14 @@ final class Racer {
     }
 
     boolean last() { return leg >= way.length - 1; }
+
+    /** The sheet of the place it is at; -1 none. The next one's. */
+    int here() { return sheet[leg]; }
+
+    int after() { return last() ? -1 : sheet[leg + 1]; }
+
+    /** At the end of its way, standing. */
+    void halt() { leg = way.length - 1; at = 0; speed = stood = 0f; state = STANDS; }
 
     void update(float dt, float fast) {
         if (state == AWAY) return;
