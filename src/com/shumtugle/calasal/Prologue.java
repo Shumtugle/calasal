@@ -352,7 +352,10 @@ final class Prologue {
             askedAt = w.time;
             rest = w.shore.paths == null || !w.foot || w.wheeled() ? -1f : w.shore.paths.route(w.x, w.z, x, z, lead);
             boolean known = rest >= 0f;
-            if (!known) rest = w.shore.streets.route(w.x, w.z, x, z, 32f, lead);
+            if (!known) rest = w.shore.streets.route(w.x, w.z, x, z, 32f, lead, !w.foot || w.wheeled());
+            // down in the river: first to a ladder up out of it
+            float[] up = w.foot && !w.wheeled() && Ways.river(w.x, w.z) < Ways.CHANNEL && w.y < Ways.hill(w.x, w.z) - 2.5f ? Solid.out(w.x, w.y, w.z) : null;
+            if (up != null) { lead[0] = up[0] + up[4] * 0.6f; lead[1] = up[2]; lead[2] = up[1] + up[5] * 0.6f; rest = Math.max(rest, 0f) + 30f; } else
             if (known ? rest < 4f : dx * dx + dz * dz < 34f * 34f) { lead[0] = x; lead[1] = y; lead[2] = z; rest = 0f; }
         }
         for (int i = 0; i < 3; i++) led[i] = ledX != ledX || Math.abs(lead[i] - led[i]) > 60f ? lead[i] : led[i] + (lead[i] - led[i]) * 0.14f;

@@ -10,7 +10,8 @@ What there is so far: the shore, with its beach, street, pier and headland; the 
 hill, an avenue, two streets and a lane of steps, every roof of it to be run on, ways through the
 houses and lifts in them up to the ridge; a river with its weirs, a stone bridge over it, and the road up to
 the terrace; the upper town, a broad boulevard with houses of five and six storeys, the town hall with the town's crest on its balcony, the concert hall,
-the workshop where brums are put together, and a second bridge from there to the terrace; people who come out of doors and go in at doors; a helicopter that goes round over it all; cars that give way, and carry whoever
+the workshop where brums are put together, and a second bridge from there to the terrace;
+and between them the middle of the town, a street by the town hall down to the river, a bridge for those on foot and a garden path up to the terrace; people who come out of doors and go in at doors; a helicopter that goes round over it all; cars that give way, and carry whoever
 lands on the roof; Freedie on foot; a
 water scooter by the pier's landing; and the first story whole, a puppy gone into the sea in a storm,
 brought ashore and up to the vets' white house; and after it a ride home in the bed of the pickup

@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.17.1";
+    static final String VERSION = "0.18";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -404,7 +404,7 @@ final class World {
         z = pz;
         yaw = turned;
         vx = vy = vz = turn = pitchV = rollV = pitch = roll = steer = gas = speed = 0f;
-        y = Math.max(Solid.floor(x, z, Land.WALK + 0.2f), water(x, z) - 0.3f);
+        y = Math.max(Solid.floor(x, z, Math.max(Land.WALK, Ways.onBridge(x, z) ? Ways.deck(x, z) : 0f) + 0.2f), water(x, z) - 0.3f);
         if (foot) {
             feet.place();
             eye.cut();

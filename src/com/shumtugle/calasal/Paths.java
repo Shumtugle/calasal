@@ -30,9 +30,9 @@ final class Paths {
             float x = X0 + (i + 0.5f) * CELL, z = Z0 + (j + 0.5f) * CELL;
             if (Ways.open(x, z) < 1f || Ways.river(x, z) < Ways.CHANNEL + 0.8f && !Ways.onBridge(x, z)) continue;
             float y = Solid.floor(x, z, (Ways.onBridge(x, z) ? Math.max(Land.drive(x, z), Ways.deck(x, z)) : Land.drive(x, z)) + 1.0f);
-            if (y < 0.2f || wall(x, z, y + 1.75f, y + 2.0f)) continue;
+            if (y < 0.2f || wall(x, z, y + 1.7f, y + 2.0f) || Solid.posted(x, z, 0.7f, y + 0.45f, y + 2.0f)) continue;
             // what is low is gone over at a hop: rather not
-            boolean low = wall(x, z, y + 0.45f, y + 1.75f);
+            boolean low = wall(x, z, y + 0.45f, y + 1.7f);
             cost[j * NX + i] = (byte) (low ? 60 : z < 20f || Ways.road(x, z) < 3.2f ? 10 : 15);
             high[j * NX + i] = y;
         }
@@ -127,6 +127,7 @@ final class Paths {
         for (float s = l; s > 0f; s -= 0.7f) {
             int i = (int) ((x + dx * s / l - X0) / CELL), j = (int) ((z + dz * s / l - Z0) / CELL), k = j * NX + i;
             if (i < 0 || j < 0 || i >= NX || j >= NZ || cost[k] == 0) { if (s < 1.6f) continue; return false; }
+            if (Solid.posted(x + dx * s / l, z + dz * s / l, 0.5f, high[k] + 0.45f, high[k] + 2f)) return false;
             // and as wide as one is
             for (int q = -1; q < 2 && s > 2.2f; q += 2) if (cost[(int) ((z + dz * s / l + q * dx / l * 0.7f - Z0) / CELL) * NX + (int) ((x + dx * s / l - q * dz / l * 0.7f - X0) / CELL)] == 0) return false;
             // from there back to here: what is lower farther on is dropped down to

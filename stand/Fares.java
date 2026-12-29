@@ -55,6 +55,8 @@ public final class Fares {
             w.feet.place();
             w.update(1 / 60f);
             if (w.offer.what != Offer.PICKUP) { System.out.printf("run %d: at %.0f %.0f offered %d%n", run, c.x, c.z, w.offer.what); continue; }
+            // the one on duty takes one home, and that is another tale
+            if (w.cars.fare.offered() == null || w.cars.fare.offered().duty) { System.out.println("run " + run + ": the duty one is nearer"); continue; }
             tried++;
             w.offer.take();
             float t = 0f;

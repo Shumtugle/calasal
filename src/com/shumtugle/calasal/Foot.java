@@ -31,8 +31,12 @@ final class Foot {
     private boolean boosted;
     private int beats;
     /** What it goes over unasked: so high; how long it has run on the spot against something. */
-    private static final float HOP = 1.7f;
+    private static final float HOP = 1.9f;
     private float stuck;
+    /** Before a lamp, a trunk, the end of a wall: which way one steps aside, how much longer. */
+    private float past, pastT;
+    /** Where one was the last time: a car that is leant on gives one back what one made. */
+    private float wasX, wasZ;
     private float[] ladder;
     // off a ladder: how long ago; how long it has stood at the foot of one; led to one: to which, for how long
     private float letGoT = 9f, stoodBy, ledT;
@@ -250,6 +254,13 @@ final class Foot {
         else if (state == GROUND && w.speed > WADE && w.water(w.x, w.z) - w.y > 0.5f) w.speed += (WADE - w.speed) * Math.min(1f, dt * 6f);
         w.vx = M4.sin(w.yaw) * w.speed;
         w.vz = -M4.cos(w.yaw) * w.speed;
+        if (pastT > 0f) {
+            pastT -= dt;
+            if (state == GROUND && w.down) {
+                w.vx += M4.cos(w.yaw) * past * 4f;
+                w.vz += M4.sin(w.yaw) * past * 4f;
+            }
+        }
         float px = w.x, pz = w.z;
         at[0] = w.x + w.vx * dt;
         at[1] = w.z + w.vz * dt;
@@ -298,11 +309,14 @@ final class Foot {
         if (state != AIR && made < w.speed * 0.6f) w.speed = Math.max(made, w.speed * (1f - 5f * dt));
 
         // run up against something no higher than the chest, a parapet, a chimney, a low wall: over it by itself
-        stuck = w.down && state == GROUND && ledTo == null && runs && made < 1.4f ? stuck + dt : 0f;
+        float hx = w.x - wasX, hz = w.z - wasZ, held = dt * 1.4f;
+        wasX = w.x;
+        wasZ = w.z;
+        stuck = w.down && state == GROUND && ledTo == null && runs && (made < 1.4f || hx * hx + hz * hz < held * held) ? stuck + dt : 0f;
         if (stuck > 0.16f) {
             stuck = 0f;
             float high = 0f;
-            for (float d = 0.8f; d < 1.5f; d += 0.3f) high = Math.max(high, Solid.floor(w.x + M4.sin(w.yaw) * d, w.z - M4.cos(w.yaw) * d, w.y + HOP + 0.1f) - w.y);
+            for (float d = 0.6f; d < 1.8f && high < STEP * 0.8f; d += 0.12f) high = Math.max(high, Solid.floor(w.x + M4.sin(w.yaw) * d, w.z - M4.cos(w.yaw) * d, w.y + 3f) - w.y);
             if (high > STEP * 0.8f && high < HOP) {
                 to(AIR);
                 jumpFrom = w.y;
@@ -310,6 +324,12 @@ final class Foot {
                 offEdge = 9f;
                 vy = (float) Math.sqrt(2f * GRAVITY * (high + 0.35f));
                 w.speed = Math.max(w.speed, 5f);
+            } else {
+                // round it, if there is a way hard by
+                for (int i = 0, k = past < 0f ? -1 : 1; i < 2 && pastT <= 0f; i++, k = -k) if (passes(0.7f * k) && passes(1.0f * k) || passes(1.5f * k)) {
+                    past = k;
+                    pastT = 0.32f;
+                }
             }
         }
 
@@ -398,6 +418,16 @@ final class Foot {
             if (probe[4] == 0f) return false;
         }
         return true;
+    }
+
+    /** Whether there is room for one ahead, so far to the right of straight on. */
+    private boolean passes(float turn) {
+        float a = w.yaw + turn, d = 1.1f, x = w.x + M4.sin(a) * d, z = w.z - M4.cos(a) * d;
+        probe[0] = x;
+        probe[1] = z;
+        Solid.keepOut(probe, 0.6f, w.y + STEP, w.y + TALL);
+        float dx = probe[0] - x, dz = probe[1] - z;
+        return dx * dx + dz * dz < 0.06f && Math.abs(Solid.floor(x, z, w.y + STEP) - w.y) < 0.9f;
     }
 
     /** Where the town is done no farther, one goes along the edge of it. */

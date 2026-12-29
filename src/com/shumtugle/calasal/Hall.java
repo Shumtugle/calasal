@@ -90,7 +90,7 @@ final class Hall {
             if (a.kind != Lot.STREET && a.kind != Lot.SHORE || a.hall != null || a.mirror || (int) (chance(a, 1) * 63.99f) != o) continue;
             if (a.kind == Lot.SHORE && (a.mx < Ways.EAST - 40f || a.mx > Ways.WEST + 45f)) continue;
             // no use in one behind the planks a street is shut with
-            if (a.kind == Lot.STREET && (a.line >= Ways.UPPER || a.line == Ways.BOULEVARD ? Ways.upper(a.mx, a.mz) < 7f : a.line >= Ways.BRIDGE ? Ways.east(a.mx, a.mz) < 7f || a.line == Ways.HOME : Ways.open(a.mx, a.mz) < 9f)) continue;
+            if (a.kind == Lot.STREET && (a.line >= Ways.HALLS ? a.line == Ways.GARDEN || Ways.open(a.mx, a.mz) < 7f : a.line >= Ways.UPPER || a.line == Ways.BOULEVARD ? Ways.upper(a.mx, a.mz) < 7f : a.line >= Ways.BRIDGE ? Ways.east(a.mx, a.mz) < 7f || a.line == Ways.HOME : Ways.open(a.mx, a.mz) < 9f)) continue;
             float mine = turn == 0 ? 46f : 15f;
             boolean near = false;
             for (int k = 0; k < ALL.size() && !near; k++) {

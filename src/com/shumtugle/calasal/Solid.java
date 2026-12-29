@@ -226,6 +226,31 @@ final class Solid {
     /** What is solid and moves: boxes as the others, their frames where they are now; set anew every step by whoever moves them. */
     static float[][] MOVERS = {};
 
+    /** Whether a post, a lamp, a trunk stands so near, between two heights. */
+    static boolean posted(float x, float z, float r, float y0, float y1) {
+        int[] l = by(POSTS_BY, x, z);
+        for (int i = 1; i <= l[0]; i++) {
+            float[] q = POSTS.get(l[i]);
+            float dx = q[0] - x, dz = q[1] - z, d = q[2] + r;
+            if (q[4] > y0 && q[3] < y1 && dx * dx + dz * dz < d * d) return true;
+        }
+        return false;
+    }
+
+    /** The nearest ladder up out of the river, of those whose foot is about as low as that; null, there is none. */
+    static float[] out(float x, float y, float z) {
+        float[] o = null;
+        float best = 1e9f;
+        for (int i = 0; i < LADDERS.size(); i++) {
+            float[] l = LADDERS.get(i);
+            float dx = l[0] - x, dz = l[1] - z, d = dx * dx + dz * dz;
+            if (d > best || Math.abs(l[2] - y) > 2.6f || Ways.river(l[0], l[1]) > Ways.CHANNEL + 0.5f) continue;
+            best = d;
+            o = l;
+        }
+        return o;
+    }
+
     /** Whether the middle of a body, from y0 to y1, is inside a box. */
     static boolean inside(float x, float z, float y0, float y1) { return inside(x, z, y0, y1, true); }
 

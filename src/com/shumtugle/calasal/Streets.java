@@ -5,7 +5,7 @@ import java.util.ArrayList;
 /** The streets as places to run through: a place every few meters along each, and which lead to which. */
 final class Streets {
     private static final float EACH = 7f, MEET = 8.5f;
-    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME, Ways.BOULEVARD, Ways.UPPER, Ways.GATES, Ways.HIGH};
+    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME, Ways.BOULEVARD, Ways.UPPER, Ways.GATES, Ways.HIGH, Ways.HALLS, Ways.GARDEN, Ways.COURT};
     /** Of each place: x, y, z, the way along its street there (x, z), how far aside one keeps. */
     final float[][] at;
     final int[][] next;
@@ -58,12 +58,14 @@ final class Streets {
     private static boolean clear(float[] a, float[] b) { return Solid.open(a[0], a[1] + 1.1f, a[2], b[0], b[1] + 1.1f, b[2], 0.4f) > 0.98f; }
 
     /** The nearest place to a spot, of those not shut off from the rest. */
-    int near(float x, float z) {
+    int near(float x, float z) { return near(x, z, false); }
+
+    private int near(float x, float z, boolean wheels) {
         float best = 1e9f;
         int o = 0;
         for (int i = 0; i < at.length; i++) {
             float dx = at[i][0] - x, dz = at[i][2] - z, d = dx * dx + dz * dz;
-            if (d < best && next[i].length > 0) { best = d; o = i; }
+            if (d < best && next[i].length > 0 && !(wheels && at[i][5] == 0f)) { best = d; o = i; }
         }
         return o;
     }
@@ -75,11 +77,15 @@ final class Streets {
      * The way from one spot to another along the streets: into o, the place on it so far ahead (x, y, z);
      * given back, how much farther it is from there.
      */
-    float route(float x, float z, float tx, float tz, float ahead, float[] o) {
-        int a = near(x, z), b = near(tx, tz), n = at.length;
+    float route(float x, float z, float tx, float tz, float ahead, float[] o) { return route(x, z, tx, tz, ahead, o, false); }
+
+    /** The same, on wheels: not by the lanes. */
+    float route(float x, float z, float tx, float tz, float ahead, float[] o, boolean wheels) {
+        int a = near(x, z, wheels), b = near(tx, tz, wheels), n = at.length;
         if (cost == null) { cost = new float[n]; back = new int[n]; }
         java.util.Arrays.fill(cost, 1e9f);
         boolean[] shut = new boolean[n];
+        for (int i = 0; wheels && i < n; i++) shut[i] = at[i][5] == 0f;
         // from the end, so that the way is read from here on
         cost[b] = 0f;
         back[b] = -1;

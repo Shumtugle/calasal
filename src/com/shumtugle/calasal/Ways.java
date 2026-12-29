@@ -7,7 +7,9 @@ package com.shumtugle.calasal;
  * The town grows piece by piece: a piece is a few lines, how far round them it is done, and a river
  * or a bridge if it has one. The first is the quarter by the sea; the second the road home, east over
  * the river and up onto the terrace; the third the upper town, on the level over the first: broad
- * and nearly straight, and a second bridge from it to the terrace.
+ * and nearly straight, and a second bridge from it to the terrace; the fourth what lay
+ * between the three, shut: a street from the avenue by the town hall down to the river, a bridge for those on foot, a garden
+ * up to the terrace, and a lane through the middle of the upper town.
  */
 final class Ways {
     static final int AVENUE = 0, SECOND = 1, THIRD = 2, LANE = 3, BACK = 4;
@@ -15,8 +17,12 @@ final class Ways {
     static final int BRIDGE = 5, HOME = 6, BOULEVARD = 7, DOWN = 8, RIVER = 9;
     /** The upper town's: the street across the boulevard, the one that goes round by the north, the way over the second bridge to the terrace. */
     static final int UPPER = 10, GATES = 11, HIGH = 12;
+    /** The fourth piece's: the street by the town hall to the river; over it on foot and up through the garden to the terrace; the lane in the middle of the upper town. */
+    static final int HALLS = 13, GARDEN = 14, COURT = 15;
+    /** The three that go over the river. */
+    static final int[] OVER = {BRIDGE, HIGH, GARDEN};
     /** Half the roadway of each; from its middle to the houses' fronts. */
-    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f, 2.9f, 2.7f, 6f, 2.9f, -9f, 5f, 4f, 2.9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f, 5.4f, 4.6f, 9.2f, 5.4f, 12f, 8f, 6.9f, 5.4f};
+    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f, 2.9f, 2.7f, 6f, 2.9f, -9f, 5f, 4f, 2.9f, 2.9f, -9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f, 5.4f, 4.6f, 9.2f, 5.4f, 12f, 8f, 6.9f, 5.4f, 5.6f, 2.5f, 2.3f};
     /** Half the river's channel; how deep it is; how wide the bridge is, half; how much the river falls at a weir. */
     static final float CHANNEL = 8f, DEEP = 1.0f, DECK = 5.05f, WEIR = 2.2f;
     private static final float[][] MARKS = {
@@ -33,7 +39,12 @@ final class Ways {
             {-176f, 352f, -216f, 296f, -238f, 240f, -248f, 200f, -257f, 158f, -266f, 122f, -272f, 92f, -274f, 64f},
             {150f, 352f, 124f, 337f, 92f, 328f, 30f, 331f, -36f, 342f, -96f, 327f, -148f, 304f, -180f, 300f},
             {150f, 352f, 166f, 376f, 164f, 408f, 138f, 432f, 104f, 441f, 66f, 435f, 6f, 414f, -50f, 402f, -84f, 372f, -96f, 327f},
-            {-180f, 300f, -208f, 308f, -238f, 322f, -270f, 334f, -302f, 340f, -334f, 336f, -360f, 318f, -376f, 290f, -385f, 260f, -391f, 236f}};
+            {-180f, 300f, -208f, 308f, -238f, 322f, -270f, 334f, -302f, 340f, -334f, 336f, -360f, 318f, -376f, 290f, -385f, 260f, -391f, 236f},
+            {-60f, 208f, -78f, 211f, -100f, 219f, -124f, 227f, -152f, 232f, -184f, 235f, -208f, 235.5f, -224f, 235f},
+            {-222f, 235f, -239f, 234f, -254f, 232f, -272f, 224f, -292f, 221f, -310f, 211f, -330f, 209f, -353f, 194.5f},
+            {92f, 328f, 95f, 348f, 88f, 370f, 91f, 394f, 84f, 416f, 87f, 439f}};
+    /** Round the fourth piece: x, z; its corners lie on the streets of the others, so that nothing is left between. */
+    private static final float[] MIDDLE = {-62f, 196f, -62f, 262f, -70f, 316f, -104f, 324f, -148f, 304f, -180f, 300f, -238f, 322f, -302f, 340f, -360f, 318f, -376f, 290f, -391f, 236f, -390f, 222f, -367f, 208f, -338f, 174f, -288f, 163f, -232f, 152f, -176f, 158f, -120f, 162f, -100f, 176f};
     /** What is done of the second piece: so far round its lines; and only laid, for the eye, so much farther. */
     private static final float ROUND_BRIDGE = 33f, ROUND_HOME = 28f, ROUND_UPPER = 40f, ROUND_HIGH = 26f, LAID = 9f, SEAM = 22f;
     /** Each line, close-set: x, z, the way along it, how far along; five numbers a point, a meter and a half or so apart. */
@@ -203,7 +214,7 @@ final class Ways {
     static float front(float x, float z) {
         float d = 1e9f;
         for (int i = 0; i < reckoned; i++) {
-            float w = i == BOULEVARD && reckoned < LINE.length ? 5.6f : WIDE[i];
+            float w = i == BOULEVARD && reckoned <= UPPER ? 5.6f : WIDE[i];
             if (off(i, x, z) - w < d) d = Math.min(d, from(i, x, z, null) - w);
         }
         return x < -380f ? Math.min(d, roundel(x, z) - 8.0f) : d;
@@ -292,7 +303,7 @@ final class Ways {
     static float water(float x, float z) { return wet(x, z) && from(RIVER, x, z, along) < CHANNEL ? level(along[0]) : -99f; }
 
     /** Whether the bridge is over (or under) a place. */
-    static boolean onBridge(float x, float z) { return x < -190f && x > -232f && z > 290f && z < 336f && from(HIGH, x, z, null) < DECK && from(RIVER, x, z, null) < CHANNEL + 0.6f || x < -244f && x > -272f && z > 140f && z < 176f && from(BRIDGE, x, z, null) < DECK && from(RIVER, x, z, null) < CHANNEL + 0.6f; }
+    static boolean onBridge(float x, float z) { return x < -190f && x > -232f && z > 290f && z < 336f && from(HIGH, x, z, null) < DECK && from(RIVER, x, z, null) < CHANNEL + 0.6f || x < -244f && x > -272f && z > 140f && z < 176f && from(BRIDGE, x, z, null) < DECK && from(RIVER, x, z, null) < CHANNEL + 0.6f || x < -224f && x > -254f && z > 218f && z < 250f && from(GARDEN, x, z, null) < DECK && from(RIVER, x, z, null) < CHANNEL + 0.6f; }
 
     /** The bridge's deck: as the street would be. */
     static float deck(float x, float z) { return hill(x, z) - (road(x, z) < 0f ? Land.WALK - Land.STREET : 0f); }
@@ -305,8 +316,26 @@ final class Ways {
         // along the third street the two pieces lie over each other: no narrow place between them, on its roofs either
         float a = Math.min(Math.min(x - EAST + SEAM * Noise.step(128f, 142f, z), WEST - x), NORTH - z);
         if (a > 9f) return a;
-        if (z > 150f) a = Math.max(a, upper(x, z));
+        if (z > 150f) a = Math.max(a, Math.max(upper(x, z), middle(x, z)));
         return x > EAST + 40f || a > 9f ? a : Math.max(a, east(x, z));
+    }
+
+    /** The same of the fourth piece: how far within its corners. */
+    static float middle(float x, float z) {
+        if (z < 130f || z > 460f || x < -420f || x > 166f) return -99f;
+        // the upper town's middle, between its two streets
+        float o = x > 25f && z > 325f && z < 440f ? 70f - from(COURT, x, z, null) : -99f;
+        if (x > -30f) return o;
+        float best = 1e9f;
+        boolean in = false;
+        for (int i = 0, n = MIDDLE.length, j = n - 2; i < n; j = i, i += 2) {
+            float ax = MIDDLE[j], az = MIDDLE[j + 1], dx = MIDDLE[i] - ax, dz = MIDDLE[i + 1] - az, ex = x - ax, ez = z - az, t = Math.max(0f, Math.min(1f, (ex * dx + ez * dz) / (dx * dx + dz * dz)));
+            if (az > z != MIDDLE[i + 1] > z && x < ax + dx * (z - az) / dz) in = !in;
+            ex -= dx * t;
+            ez -= dz * t;
+            best = Math.min(best, ex * ex + ez * ez);
+        }
+        return Math.max(o, (float) Math.sqrt(best) * (in ? 1f : -1f));
     }
 
     /** The same of the second piece alone. */
@@ -331,12 +360,16 @@ final class Ways {
     /** Whether the fine ground is laid there: the pieces, a strip along the streets that go on, the river's banks. */
     static boolean laid(float x, float z) {
         if (z > 530f || x < -442f || x > 212f) return false;
-        if (upper(x, z) > -LAID || z > 470f && from(BOULEVARD, x, z, null) < 18f) return true;
+        if (upper(x, z) > -LAID || middle(x, z) > -LAID || z > 470f && from(BOULEVARD, x, z, null) < 18f) return true;
         if (z > 344f) return false;
         if (x > -196f && x < 100f && z < 214f || z < 52f) return true;
         return east(x, z) > -LAID || x < -278f && x > -360f && z < 194f && from(DOWN, x, z, null) < 15f || river(x, z) < 21f;
     }
 
     /** How near to any of the later pieces' lines, of the streets that go on, of the river. */
-    static float beside(float x, float z) { return Math.min(Math.min(from(BRIDGE, x, z, null), from(HOME, x, z, null)), Math.min(Math.min(from(BOULEVARD, x, z, null), from(DOWN, x, z, null)), Math.min(from(RIVER, x, z, null), Math.min(from(UPPER, x, z, null), Math.min(from(GATES, x, z, null), from(HIGH, x, z, null)))))); }
+    static float beside(float x, float z) {
+        float o = 1e9f;
+        for (int i = BRIDGE; i < LINE.length; i++) o = Math.min(o, from(i, x, z, null));
+        return o;
+    }
 }
