@@ -1,7 +1,7 @@
 package com.shumtugle.calasal;
 
 /**
- * The book on the table of the last house. The first of its pages are printed: the town, the brums,
+ * The book on the table in Freedie's house. The first of its pages are printed: the town, the brums,
  * the day the house was made ready. After them somebody writes by hand: a page for each story that
  * is over, and each writes itself out before the eye the first time it is come to. The last is bare.
  */
@@ -25,7 +25,7 @@ final class Book {
 
     /** Up to the table, and it is open. */
     void go() {
-        w.feet.lead(w.house.way(Home.AT_TABLE[0], Home.AT_TABLE[1]));
+        w.feet.lead(w.house.way(Loft.AT_TABLE[0], Loft.AT_TABLE[1]));
         goes = true;
     }
 
@@ -98,7 +98,7 @@ final class Book {
         if (goes) {
             if (w.feet.led()) return;
             goes = false;
-            float a = Home.inX(w.x, w.z) - Home.AT_TABLE[0], b = Home.inZ(w.x, w.z) - Home.AT_TABLE[1];
+            float a = Loft.inX(w.x, w.z) - Loft.AT_TABLE[0], b = Loft.inZ(w.x, w.z) - Loft.AT_TABLE[1];
             if (w.tale.free() && w.house.in() && a * a + b * b < 1.2f) begin();
         }
         if (!open) return;
@@ -106,12 +106,12 @@ final class Book {
         turned = Math.min(1f, turned + dt / TURNS);
         if (turned >= 1f) looked += dt;
         // the eye goes down over it
-        float k = Math.min(1f, t / COMES), ex = 10.34f, ez = 2.98f, tx = 10.375f, tz = 2.17f, ey = 2.02f, ty = 1.06f;
+        float k = Math.min(1f, t / COMES), ex = Loft.TABLE_X - 0.36f, ez = Loft.TABLE_Z + 0.98f, tx = Loft.TABLE_X - 0.325f, tz = Loft.TABLE_Z + 0.17f, ey = 2.02f, ty = 1.06f;
         k = k * k * (3f - 2f * k);
         float ax = House.x(ex, ez), az = House.z(ex, ez), dx = House.x(tx, tz) - ax, dz = House.z(tx, tz) - az;
         float yaw = (float) Math.atan2(dx, -dz), pitch = (float) Math.atan2(ty - ey, Math.sqrt(dx * dx + dz * dz));
         film[0] = from[0] + (ax - from[0]) * k;
-        film[1] = from[1] + (Home.lot.floor + ey - from[1]) * k;
+        film[1] = from[1] + (Loft.lot.floor + ey - from[1]) * k;
         film[2] = from[2] + (az - from[2]) * k;
         film[3] = from[3] + (float) Math.IEEEremainder(yaw - from[3], 2 * Math.PI) * k;
         film[4] = from[4] + (pitch - from[4]) * k;

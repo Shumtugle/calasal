@@ -33,7 +33,10 @@ final class Place {
     final Mesh[] leaf = {Town.leaf(1f), Town.leaf(-1f)};
     /** Freedie's own door, two leaves of it; the panes of that house. */
     final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
-    Mesh panes;
+    final Mesh[] panes = new Mesh[2];
+    /** The green one at home; its book. */
+    Brum host;
+    final Mesh read = Host.open();
     /** The plate by it: with the one name, and with the other over it. */
     /** A street lamp: whole and burning, its post, its glass dark and burning; a glass off its post, a crate of them; one's own steering wheel, a key. */
     Mesh lampWhole, lampPost, lampDark, lampLit, lampPane, crate, rim, key, cabin;
@@ -126,7 +129,8 @@ final class Place {
                     brum = new Brum(moves, 0.8f);
                     brumFar = new Brum(moves, 0.42f);
                     for (int i = 0; i < 2; i++) folk[i] = new Folk(moves, i);
-                    driver = new Brum(moves, 0.5f, 1f, Brum.GREEN);
+                    driver = new Brum(moves, 0.5f, 1f, Brum.PLUM);
+                    host = new Brum(moves, 0.5f, Brum.SIZE, Brum.GREEN);
                     for (int i = 0; i < Cars.KINDS.length; i++) if (Cars.KINDS[i].length > 2) {
                         Mesh[] two = {null, Brum.far(Cars.KINDS[i][2])};
                         if (i != Cars.LOOKS) {
@@ -260,7 +264,8 @@ final class Place {
         if (runs != null) runs.done();
         streets = new Streets();
         paths = new Paths();
-        panes = Home.panes();
+        panes[0] = Home.panes();
+        panes[1] = Loft.panes();
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {
             car[i] = Mesh.join(new Mesh[]{car[i], atWheel[i][0]});

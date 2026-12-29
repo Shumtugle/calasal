@@ -39,6 +39,7 @@ glClear v i
 glClearColor v ffff
 glColorMask v bbbb
 glCompileShader v i
+glCopyTexImage2D v iiiiiiii
 glCreateProgram i -
 glCreateShader i i
 glCullFace v i

@@ -67,18 +67,18 @@ final class Operator {
     /** By the sofa: before it and to its left hand, the great window behind; round it where the finger has it. */
     private void by(float dt) {
         House h = w.house;
-        float k = fresh ? 1f : Math.min(1f, dt * 3f), a = 0.76f - h.round + 0.05f * M4.sin(w.time * 0.21f), u = Home.SOFA_X + 0.1f, v = Home.SOFA_Z - 0.1f, d = 4.5f;
+        float k = fresh ? 1f : Math.min(1f, dt * 3f), a = 0.76f - h.round + 0.05f * M4.sin(w.time * 0.21f), u = Loft.SOFA_X + 0.1f, v = Loft.SOFA_Z - 0.1f, d = 4.5f;
         // in the house's own frame, kept from its walls
         float eu = u + d * M4.sin(a), ev = v + d * M4.cos(a);
-        eu = Math.max(0.95f, Math.min(Home.WIDE - 1.5f, eu));
-        ev = Math.max(0.75f, Math.min(Home.DEEP - 1.7f, ev));
-        float gx = House.x(eu, ev), gz = House.z(eu, ev), gy = Home.lot.floor + 2.15f;
+        eu = Math.max(0.95f, Math.min(Loft.WIDE - 1.5f, eu));
+        ev = Math.max(0.75f, Math.min(Loft.DEEP - 1.7f, ev));
+        float gx = House.x(eu, ev), gz = House.z(eu, ev), gy = Loft.lot.floor + 2.15f;
         x += (gx - x) * k;
         y += (gy - y) * k;
         z += (gz - z) * k;
         float tu = u - 0.55f, tx = House.x(tu, v), tz = House.z(tu, v), dx = tx - x, dz = tz - z;
         yaw = (float) Math.atan2(dx, -dz) + 0.003f * M4.sin(w.time * 0.83f);
-        pitch = (float) Math.atan2(Home.lot.floor + 1.15f - y, Math.sqrt(dx * dx + dz * dz));
+        pitch = (float) Math.atan2(Loft.lot.floor + 1.15f - y, Math.sqrt(dx * dx + dz * dz));
         rode = true;
         fresh = false;
     }
@@ -199,17 +199,26 @@ final class Operator {
             wantRise = 0.07f;
             wantLook = 1.6f;
         }
-        if (!air && !climbs && Home.in(px, w.y, pz)) {
+        if (!air && !climbs && Loft.in(px, w.y, pz)) {
             // a high hall: a little closer than out of doors, a little higher
             wantFar = 4.7f;
             wantRise = 0.13f;
             wantLook = 1.65f;
+            // between the sofa's back and the wall: over that back
+            if (Loft.at(px, w.y, pz) == Loft.HALL && Loft.inZ(px, pz) < Loft.SOFA_Z - 0.9f && Loft.inX(px, pz) > Loft.SOFA_X - 2.4f) { wantFar = 3.2f; wantRise = 0.34f; }
         }
         boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
         idle = still ? idle + dt : 0f;
         float mx = w.x - Town.mirrorX, mz = Town.MIRROR_Z - w.z;
         boolean mirror = !air && mz > 0f && mz < 7f && Math.abs(mx) < 4f && -M4.cos(w.yaw) > 0.55f;
-        if (mirror) {
+        // the one at home, over the basin: from its left hand, so that both faces are to be seen
+        boolean basin = !air && Loft.at(px, w.y, pz) == Loft.BATH && Loft.inZ(px, pz) < Loft.MIRROR_V + 2.2f && M4.cos(w.yaw - Loft.lot.yaw) > 0.6f;
+        if (basin) {
+            wantRound = 0.62f;
+            wantFar = 2.9f;
+            wantRise = 0.10f;
+            wantLook = 1.75f;
+        } else if (mirror) {
             // out of the brum's own light
             wantRound = mx > 0f ? 0.42f : -0.42f;
             wantFar = 3.7f;

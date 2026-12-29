@@ -594,32 +594,13 @@ final class Folk extends Figure {
             m.at = null;
             return;
         }
-        m.of(Mesh.PLASTER, skin(), 0.60f, Mesh.CLOTH);
-        tube(1, 0, 0f, 40, at(1.540f, 0f, -0.050f, 0.012f, 0.020f), at(1.548f, 0f, -0.050f, 0.030f, 0.040f), at(1.575f, 0f, -0.036f, 0.050f, 0.062f), at(1.61f, 0f, -0.022f, 0.064f, 0.080f), at(1.66f, 0f, -0.013f, 0.072f, 0.092f), at(1.71f, 0f, -0.009f, 0.075f, 0.096f), at(1.76f, 0f, -0.004f, 0.062f, 0.080f), at(1.785f, 0f, 0f, 0.03f, 0.04f), at(1.79f, 0f, 0f, 0.002f, 0.002f));
-        // nose, ears, lips
-        m.stone(0f, 1.653f, -0.108f, 0.0115f, 0.020f, 0.016f, 2.0f, 0f, 1, fine(10));
-        m.stone(0f, 1.641f, -0.115f, 0.0135f, 0.0095f, 0.011f, 2.0f, 0f, 1, fine(10));
-        for (int s = -1; s <= 1; s += 2) m.stone(s * 0.075f, 1.655f, -0.004f, 0.007f, 0.027f, 0.017f, 2.2f, 0f, 1, fine(10));
-        m.of(Mesh.PLASTER, Town.mix(skin(), 0xA8403A, 0.55f), 0.5f, Mesh.CLOTH);
-        m.stone(0f, 1.6085f, -0.0985f, 0.021f, 0.0036f, 0.007f, 2.0f, 0f, 1, fine(8));
-        m.stone(0f, 1.6015f, -0.0965f, 0.017f, 0.0044f, 0.007f, 2.0f, 0f, 1, fine(8));
-        int hair = look != null ? look.hair : who == VET ? HAIR : HAIR2;
-        for (int s = -1; s <= 1; s += 2) {
-            // an eye: the white, the dark of it, a lid over; a brow
-            float x = s * 0.0295f, y = 1.678f;
-            m.of(Mesh.PLASTER, 0xF2EEE8, 0.25f, Mesh.PAINT);
-            m.stone(x, y, -0.0915f, 0.0125f, 0.0068f, 0.0085f, 2f, 0f, 1, fine(10));
-            m.of(Mesh.PLASTER, who == VET ? 0x3A2A1E : 0x2E4A3A, 0.12f, Mesh.PAINT);
-            m.stone(x, y, -0.0965f, 0.0060f, 0.0064f, 0.0050f, 2f, 0f, 1, fine(10));
-            m.of(Mesh.PLASTER, Town.mix(skin(), 0x7A4A38, 0.35f), 0.6f, Mesh.CLOTH);
-            m.stone(x, y + 0.0085f, -0.0935f, 0.0145f, 0.0038f, 0.0095f, 2f, 0f, 1, fine(8));
-            m.of(Mesh.PLASTER, hair, 0.8f, Mesh.CLOTH);
-            m.pipe(new float[]{s * 0.0125f, y + 0.0215f, -0.1005f, 0.0022f, s * 0.028f, y + 0.0262f, -0.0985f, 0.0032f, s * 0.045f, y + 0.0205f, -0.0885f, 0.0014f}, 6);
-        }
+        int hair = who == VET ? HAIR : HAIR2;
+        if (who == VET) Face.of(m, skin(), hair, 0x5A3A22, 0.45f, 0.60f, 0.92f, 0.85f, 0.45f);
+        else Face.of(m, skin(), hair, 0x4E7F62, 0.05f, 0.45f, 0.70f, 1.12f, 1f);
         if (who == VET) {
             // combed back, a knot behind; spectacles
-            m.of(Mesh.PLASTER, hair, 0.42f, Mesh.PAINT);
-            tube(1, 26, 0.012f, 78, at(1.600f, 0f, 0.052f, 0.052f, 0.040f), at(1.635f, 0f, 0.034f, 0.073f, 0.068f), at(1.68f, 0f, 0.024f, 0.081f, 0.084f), at(1.725f, 0f, 0.010f, 0.0815f, 0.100f), at(1.765f, 0f, 0.0f, 0.070f, 0.092f), at(1.798f, 0f, 0.004f, 0.040f, 0.055f), at(1.803f, 0f, 0.004f, 0.002f, 0.002f));
+            m.of(Mesh.PLASTER, hair, 0.55f, Mesh.CLOTH);
+            tube(1, 30, 0.010f, 84, at(1.600f, 0f, 0.052f, 0.052f, 0.040f), at(1.635f, 0f, 0.036f, 0.073f, 0.066f), at(1.68f, 0f, 0.030f, 0.0805f, 0.078f), at(1.715f, 0f, 0.022f, 0.0820f, 0.090f), at(1.745f, 0f, 0.012f, 0.0800f, 0.096f), at(1.775f, 0f, 0.006f, 0.0670f, 0.088f), at(1.803f, 0f, 0.010f, 0.036f, 0.052f), at(1.808f, 0f, 0.012f, 0.002f, 0.002f));
             m.stone(0f, 1.705f, 0.122f, 0.042f, 0.040f, 0.034f, 2.1f, 0.07f, 3, fine(14));
             m.of(Mesh.PLASTER, 0x2A2522, 0.3f, Mesh.PAINT);
             for (int s = -1; s <= 1; s += 2) {

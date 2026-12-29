@@ -15,7 +15,7 @@ final class Cars {
     /** The colour of one's own. */
     static final int MINE = 0x2C8A82;
     /** A kind, a colour, whose clay sits at a pickup's wheel. */
-    static final int[][] KINDS = {{Carriage.SEDAN, 0x1F2C47}, {Carriage.SMALL, 0x8C9C86}, {Carriage.VAN, 0xA03A28}, {Carriage.HATCH, 0x74202A}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xC2963F}, {Carriage.HATCH, 0xC2B8A0}, {Carriage.SEDAN, 0x5B6C66}, {Carriage.SMALL, 0x9A4632}, {Carriage.PICKUP, 0x4F6874, Brum.OCHRE}, {Carriage.PICKUP, 0x75493A, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.GREEN}, {Carriage.PICKUP, MINE}};
+    static final int[][] KINDS = {{Carriage.SEDAN, 0x1F2C47}, {Carriage.SMALL, 0x8C9C86}, {Carriage.VAN, 0xA03A28}, {Carriage.HATCH, 0x74202A}, {Carriage.TAXI, 0x1E1E22}, {Carriage.SMALL, 0xC2963F}, {Carriage.HATCH, 0xC2B8A0}, {Carriage.SEDAN, 0x5B6C66}, {Carriage.SMALL, 0x9A4632}, {Carriage.PICKUP, 0x4F6874, Brum.PLUM}, {Carriage.PICKUP, 0x75493A, Brum.SLATE}, {Carriage.PICKUP, DUTY, Brum.PLUM}, {Carriage.PICKUP, MINE}};
     /** Who of the town drives the ones that are not pickups. */
     static final int[] PEOPLE = {10, 5, 2, 8, 6, 4, 9, 11, 5};
     /** How many of those are in the traffic; the last is the one on duty, by itself. */
@@ -321,9 +321,11 @@ final class Cars {
                 if (d < stop) stop = d - 2.6f;
             }
             if (y.v > 1f) {
-                // where the three streets meet, it goes first
-                float mx = c.x - duty.crossX, mz = c.z - duty.crossZ, hx = y.x - duty.crossX, hz = y.z - duty.crossZ, mine = (float) Math.sqrt(mx * mx + mz * mz);
-                if (mine > 10f && mine < 30f && hx * hx + hz * hz < 30f * 30f && mx * M4.sin(c.yaw) - mz * M4.cos(c.yaw) < 0f) stop = Math.min(stop, mine - 11f);
+                // where streets meet, it goes first
+                for (int k = 0; k < duty.cross.length; k++) {
+                    float ox = duty.cross[k][0], oz = duty.cross[k][1], mx = c.x - ox, mz = c.z - oz, hx = y.x - ox, hz = y.z - oz, mine = (float) Math.sqrt(mx * mx + mz * mz);
+                    if (mine > 10f && mine < 30f && hx * hx + hz * hz < 30f * 30f && mx * M4.sin(c.yaw) - mz * M4.cos(c.yaw) < 0f) stop = Math.min(stop, mine - 11f);
+                }
             }
             if (fare.holds(c)) stop = 0f;
             float back = duty.waited > 1.2f && c.v < 0.1f && Math.abs(y.x - c.x) + Math.abs(y.z - c.z) < 9f ? 1.3f : 0f;

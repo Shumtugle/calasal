@@ -125,6 +125,7 @@ final class Town {
             shops = a.shops;
             doorBay = door(a);
             hall = a.hall;
+            crown = a.loft;
             hung = !a.mirror;
             if (a.kind == Lot.YARD) plainHouse(a.wide, a.storeys, wall, shutters(a), a.seed);
             else {
@@ -134,6 +135,7 @@ final class Town {
             }
         }
         hall = null;
+        crown = false;
         drop = 0f;
         deep = DEEP;
         straight();
@@ -194,7 +196,7 @@ final class Town {
         m.quad(0f, foot, 0f, 0f, foot, d, 0f, top, d, 0f, top, 0f);
         m.quad(w, foot, d, w, foot, 0f, w, top, 0f, w, top, d);
         m.quad(0f, foot, d, w, foot, d, w, top, d, 0f, top, d);
-        for (int k = 0; k < 2; k++) {
+        if (!a.loft) for (int k = 0; k < 2; k++) {
             float x = k * w, n = k == 0 ? -1f : 1f;
             int p = m.corner(x, top, 0f, n, 0f, 0f, 0f, 0f), q = m.corner(x, top, d, n, 0f, 0f, d, 0f), r = m.corner(x, eaves + up - 0.1f, d * 0.5f, n, 0f, 0f, d / 2, 2f);
             if (k == 0) m.tri(p, q, r); else m.tri(p, r, q);
@@ -207,16 +209,16 @@ final class Town {
             m.quad(0f, top - 0.05f, -0.5f, w, top - 0.05f, -0.5f, w, top - 0.05f, 0f, 0f, top - 0.05f, 0f);
         }
         m.of(Mesh.TILES, tiles, 0.8f, Mesh.DULL);
-        roof(m, w, d, eaves, up, out, back, ends);
+        if (!a.loft) roof(m, w, d, eaves, up, out, back, ends);
         // chimneys
         if (a.hall != null && a.hall.lift) {
-            float x0 = a.hall.kx - 1.15f, x1 = a.hall.kx + 1.15f, z0 = a.hall.kz - 1.15f, z1 = a.hall.kz + 1.15f;
+            float x0 = a.hall.kx - 1.15f, x1 = a.hall.kx + 1.15f, z0 = a.hall.kz - 1.15f, z1 = a.hall.kz + 1.15f, eaves1 = a.loft ? a.hall.level - 2.2f : eaves;
             m.of(Mesh.PLASTER, 0xE9DEC8, 0.9f, Mesh.DULL);
-            m.box(x0, eaves, z0, x1, eaves + 5.15f, z1);
+            m.box(x0, eaves1, z0, x1, eaves1 + 5.15f, z1);
             m.of(Mesh.TILES, 0x4B8C7E, 0.55f, Mesh.DULL);
-            m.box(x0 - 0.1f, eaves + 5.15f, z0 - 0.15f, x1 + 0.1f, eaves + 5.27f, z1 + 0.15f);
+            m.box(x0 - 0.1f, eaves1 + 5.15f, z0 - 0.15f, x1 + 0.1f, eaves1 + 5.27f, z1 + 0.15f);
         }
-        if (!plain) for (int k = 0; k < (yard ? 1 : stacks(a.hall)); k++) {
+        if (!plain && !a.loft) for (int k = 0; k < (yard ? 1 : stacks(a.hall)); k++) {
             float cx = stackX(a.seed, k, w, yard), cz = stackZ(a.seed, k, d * 0.5f, yard), h = eaves + up + 0.9f;
             m.of(Mesh.PLASTER, 0xCDB79A, 0.9f, Mesh.DULL);
             m.quad(cx + 0.35f, eaves, cz - 0.3f, cx - 0.35f, eaves, cz - 0.3f, cx - 0.35f, h, cz - 0.3f, cx + 0.35f, h, cz - 0.3f);
@@ -249,11 +251,13 @@ final class Town {
         m.quad(0f, foot, i, 0f, foot, d, 0f, top, d, 0f, top, i);
         m.quad(w, foot, d, w, foot, i, w, top, i, w, top, d);
         m.quad(0f, foot, d, w, foot, d, w, top, d, 0f, top, d);
+        if (a.loft) Loft.silhouette(walls, cast); else {
         roof(m, w, d, eaves, up, out, back, ends);
         for (int k = 0; k < 2; k++) {
             float x = k * w;
             int p = m.corner(x, top, 0f, 1f, 0f, 0f, 0f, 0f), q = m.corner(x, top, d, 1f, 0f, 0f, d, 0f), r = m.corner(x, eaves + up, d * 0.5f, 1f, 0f, 0f, 0f, 2f);
             m.tri(p, q, r);
+        }
         }
         walls.at = over.at = cast.at = null;
         a.wallsMany = walls.count - a.walls;
@@ -362,6 +366,7 @@ final class Town {
         lastTop = top;
         if (laying) {
             if (hall != null) hall.solid(-1f - drop, top - y0); else Solid.block(x0, z, x1, z + DEEP, y0 - 1f - drop, top + 0.1f);
+            if (crown) { Loft.solid(this); if (doorBay >= 0) steps(x0 + side + doorBay * BAY + 0.45f, x0 + side + doorBay * BAY + 2.45f, y0, z); return; }
             Solid.roof(x0 - 0.15f, x1 + 0.15f, z - 0.62f, z + DEEP + 0.4f, top + 0.12f, top + 2.32f);
             for (int k = 0; k < stacks(hall); k++) {
                 float cx = x0 + stackX(seed, k, wide, false), cz = z + stackZ(seed, k, DEEP * 0.5f, false);
@@ -408,6 +413,7 @@ final class Town {
         m.quad(x1, y0, z + DEEP, x1, y0, z, x1, top, z, x1, top, z + DEEP);
         m.of(Mesh.PLASTER, 0xEFE6D4, 0.85f, Mesh.DULL);
         m.box(x0 - 0.1f, top - 0.05f, z - 0.5f, x1 + 0.1f, top + 0.13f, z + DEEP + 0.3f);
+        if (crown) { Loft.draw(this); return; }
         // brackets under them
         m.shade(0.85f);
         Mesh all = m;
@@ -443,6 +449,8 @@ final class Town {
     /** How close the bars of a rail are, the slats of a shutter. */
     private static final float BAR = 0.15f, SLAT = 0.105f;
     float deep = DEEP, drop, shops = 1f;
+    /** Whether it has no roof of tiles but another house on top. */
+    private boolean crown;
     boolean leftBare, rightBare;
     int doorBay = -1, paint;
     private float yaw, atX, atZ, lift;

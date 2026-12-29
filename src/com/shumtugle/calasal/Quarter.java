@@ -43,6 +43,7 @@ final class Quarter {
         // what the fourth piece's streets go through is not there
         for (int i = lots.size() - 1; i > 1; i--) if (crossed(lots.get(i))) lots.remove(i);
         middle();
+        penthouse();
         sides();
         trees();
         ground();
@@ -487,7 +488,51 @@ final class Quarter {
         homeZ = cz;
         homeY = a.floor;
         homeYaw = a.yaw;
-        Garage.place(a);
+        Garage.none();
+        Garage.place(a, 15.0f);
+    }
+
+    /**
+     * Where the boulevard begins, three houses in a row give way to one: seven storeys, on top of
+     * them Freedie's rooms, a garage beside it. It begins where the one before it ends.
+     */
+    private void penthouse() {
+        Lot by = null;
+        float best = 1e9f;
+        for (Lot l : lots) {
+            float dx = l.wx(l.wide, 0f) - 7.8f, dz = l.wz(l.wide, 0f) - 441.5f, d = dx * dx + dz * dz;
+            if (l.kind == Lot.STREET && l.line == Ways.BOULEVARD && d < best) { best = d; by = l; }
+        }
+        Lot a = new Lot();
+        a.kind = Lot.STREET;
+        a.line = Ways.BOULEVARD;
+        a.loft = true;
+        a.yaw = by.yaw;
+        a.x = by.wx(by.wide, 0f);
+        a.z = by.wz(by.wide, 0f);
+        a.wide = Loft.BASE_WIDE;
+        a.deep = Loft.BASE_DEEP;
+        a.storeys = Loft.STOREYS;
+        a.seed = by.seed + 2;
+        a.shops = 0.7f;
+        a.right = true;
+        stand(a);
+        for (float u = 0f; u <= a.wide; u += 0.5f) for (float v = 0f; v <= a.deep; v += 0.5f) a.floor = Math.max(a.floor, Ways.hill(a.wx(u, v), a.wz(u, v)) + 0.04f);
+        // whatever stands where it is to stand, and its garage, goes
+        for (int i = lots.size() - 1; i > 1; i--) {
+            Lot l = lots.get(i);
+            if (l == by || l.kind > Lot.YARD || Math.abs(l.x - a.x) + Math.abs(l.z - a.z) > 90f) continue;
+            boolean in = false;
+            for (int k = 0; k <= 6 && !in; k++) for (int j = 0; j <= 6 && !in; j++) {
+                float x = l.wx(l.wide * k / 6f, l.deep * j / 6f), z = l.wz(l.wide * k / 6f, l.deep * j / 6f), dx = x - a.x, dz = z - a.z, u = dx * M4.cos(a.yaw) + dz * M4.sin(a.yaw), v = dz * M4.cos(a.yaw) - dx * M4.sin(a.yaw);
+                in = u > 0.3f && u < a.wide + 0.35f + Garage.WIDE + 0.6f && v > -3f && v < a.deep + (l.kind == Lot.YARD ? 2.5f : 0.5f);
+            }
+            if (in) lots.remove(i);
+        }
+        a.boxed();
+        lots.add(a);
+        Loft.crown(a);
+        Garage.place(a, a.wide + 0.35f);
     }
 
     // ---- the river, the bridge, the walls ----
@@ -1135,6 +1180,7 @@ final class Quarter {
         l.add(new float[]{vetsX + M4.sin(vetsYaw) * 0.7f, vetsY + 2.5f, vetsZ - M4.cos(vetsYaw) * 0.7f});
         l.add(Garage.lantern());
         l.add(new float[]{Home.lot.wx(Home.DOOR + 1.72f, -1.5f), Home.lot.floor + 2.5f, Home.lot.wz(Home.DOOR + 1.72f, -1.5f)});
+        l.add(new float[]{Loft.lot.wx(Loft.DOOR + 1.72f, -0.6f), Loft.lot.floor + 2.5f, Loft.lot.wz(Loft.DOOR + 1.72f, -0.6f)});
         lights = new float[l.size() * 3];
         for (int i = 0; i < l.size(); i++) System.arraycopy(l.get(i), 0, lights, i * 3, 3);
     }

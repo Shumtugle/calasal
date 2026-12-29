@@ -99,11 +99,14 @@ final class Prologue {
     /** Whether the one on duty waits to take the brum home. */
     boolean waits() { return step == OVER && home && !rode && duty() != null && duty().state == Duty.STANDS; }
 
-    /** The way home is behind, and the evening not over yet: it is time to go in and sit down. */
-    boolean tired() { return step == OVER && rode && !w.house.slept && Home.lot != null; }
+    /** Shown the house, and not in it yet; or the first job done, and the evening nearly so. */
+    boolean homebound() { return step == OVER && rode && !w.house.slept && Loft.lot != null && !w.hunt.on(); }
+
+    /** All of the day is behind: it is time to go in and sit down. */
+    boolean tired() { return homebound() && w.hunt.done; }
 
     /** Whether one may be at home by a word. */
-    boolean housed() { return step == OVER && w.house.slept; }
+    boolean housed() { return step == OVER && (w.house.slept || rode && w.hunt.done); }
 
     // the picture goes dark, something is done meanwhile, and it comes back: what; for how long
     private static final int SLEEP = 1, HOUR = 2, HOMEWARD = 3;
@@ -163,6 +166,7 @@ final class Prologue {
             // on to its end, everyone where they would be
             if (t < HAND_LONG - 0.4f) t = Math.max(t, HAND_LONG - 0.4f);
         } else if (step == CALLED && t < HORN) t = HORN;
+        else if (step == HOME && round) t = House.ROUND;
         else if (step == HOME && t < GAZE) t = GAZE;
         else if (step == MORNING && t < LIGHT) t = LIGHT;
         else if (step == WINDOW) { dark = 0.6f; to(OVER); w.eye.cut(); }
@@ -192,7 +196,7 @@ final class Prologue {
     }
 
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return reading ? about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && t > GAZE ? "there" : null; }
+    String card() { return reading ? about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
 
     /** What the slate has at its head. */
     String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
@@ -238,7 +242,7 @@ final class Prologue {
     void again() {
         // over the machine, close by: up on it; over the landing: off
         if (free() && (step == GO && w.foot && w.mayRide() || step == BACK && !w.foot && moored())) { w.onFoot(!w.foot); return; }
-        if (step != GO && step != BACK && !leads() && !waits() && !tired() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND && !w.folder.on() && !w.glass.on() || reading) return;
+        if (step != GO && step != BACK && !leads() && !waits() && !homebound() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND && !w.folder.on() && !w.glass.on() || reading) return;
         reading = true;
         written = 1f;
         w.release();
@@ -254,7 +258,7 @@ final class Prologue {
         if (step != OVER) return null;
         // asked to be let off where nobody can be
         if (w.cars != null && w.cars.fare.on() && w.cars.fare.wants) return "hint.soon";
-        if (tired()) return null;
+        if (homebound()) return null;
         if (w.hunt.on() && w.hunt.hint() != null) return w.hunt.hint();
         if (w.folder.on() && w.folder.hint() != null) return w.folder.hint();
         return w.house.tells();
@@ -262,6 +266,13 @@ final class Prologue {
 
     /** Where to: its place into o; what sign stands over it (0 the puppy, 1 the machine, 2 the shore); -1, nowhere. */
     int goal(float[] o) {
+        int k = aim(o);
+        // from up at home the way to anything goes by the lift
+        if (k >= 0 && k != 8 && step == OVER && Loft.lot != null && o[1] < Loft.lot.floor - 8f && w.folder.phase != Folder.RACE && w.folder.phase != Folder.BRING) w.house.down(o);
+        return k;
+    }
+
+    private int aim(float[] o) {
         further = 0f;
         if (step == GO && w.foot && coach.hops(o)) return 15;
         if (step == GO && w.foot && w.feet.state != Foot.SWIM) {
@@ -282,12 +293,7 @@ final class Prologue {
             System.arraycopy(led, 0, o, 0, 3);
             return 0;
         }
-        if (tired() && !w.house.in() && !w.house.sits) {
-            float dx = House.x(Home.DOOR, 0f) - w.x, dz = House.z(Home.DOOR, 0f) - w.z;
-            if (dx * dx + dz * dz < 14f * 14f) return -1;
-            o[0] = House.x(Home.DOOR, -0.3f); o[1] = Home.lot.floor + 5.2f; o[2] = House.z(Home.DOOR, -0.3f);
-            return 8;
-        }
+        if (homebound()) return w.house.toward(o) ? 8 : -1;
         if (step == OVER && w.hunt.phase == Hunt.ON) return -1;
         if (step == OVER && w.folder.on()) return w.folder.goal(o);
         if (step == OVER && w.glass.on()) return w.glass.goal(o);
@@ -310,9 +316,8 @@ final class Prologue {
             streets(a.wx(17f, -4f), a.floor + 2.4f, a.wz(17f, -4f), o);
             return 13;
         }
-        if (homing && step == OVER && w.shore != null && w.shore.streets != null && Home.lot != null) {
+        if (homing && step == OVER && w.shore != null && w.shore.streets != null && Loft.lot != null) {
             // after a job: the way home, along the streets
-            float hx = House.x(Home.DOOR, -0.3f), hz = House.z(Home.DOOR, -0.3f), dx = hx - w.x, dz = hz - w.z;
             if (attended()) {
                 Cars.Car c = duty().car;
                 float ex = c.x - w.x, ez = c.z - w.z;
@@ -320,9 +325,8 @@ final class Prologue {
                 o[0] = c.x; o[1] = c.y + 3.3f; o[2] = c.z;
                 return 4;
             }
-            if (w.house.in() || w.house.sits || dx * dx + dz * dz < 14f * 14f) { if (w.house.in() || w.house.sits) homing = false; return -1; }
-            streets(hx, Home.lot.floor + 2.4f, hz, o);
-            return 8;
+            if (w.house.in() || w.house.sits) { homing = false; return -1; }
+            return w.house.toward(o) ? 8 : -1;
         }
         if (waits()) {
             Cars.Car c = duty().car;
@@ -426,7 +430,7 @@ final class Prologue {
             if (step == CALLED) called(dt);
             if (step == RIDE) ride(dt);
             if (step == HOME) arrived(dt);
-            if (step == HOME && w.house.slept && t > GAZE) { to(OVER); w.eye.cut(); }
+            if (step == HOME && !round && (w.house.slept || w.hunt.done) && t > GAZE) { to(OVER); w.eye.cut(); }
             if (step == MORNING) cam = w.house.morning(t);
             if (step == WINDOW) {
                 cam = w.house.window(t);
@@ -438,10 +442,10 @@ final class Prologue {
             if (step == OVER && home && duty() != null) {
                 if (free() && !w.busy() && duty().boarded(dt)) { if (duty().state == Duty.ATTENDS) duty().homeward(); else if (duty().state == Duty.STANDS) duty().take(); to(RIDE); dark = 0.8f; homing = false; }
                 // there by its own feet: that is as good
-                float hx = w.x - Quarter.homeX, hz = w.z - Quarter.homeZ;
-                if (!rode && hx * hx + hz * hz < 17f * 17f) rode = true;
+                float hx = w.x - Loft.base.mx, hz = w.z - Loft.base.mz;
+                if (!rode && hx * hx + hz * hz < 19f * 19f) rode = true;
             }
-            if (step == CALLED && t > HORN || step == HOME && t > GAZE || step == MORNING && t > LIGHT || step == CALL && t > LOOK || step == ASHORE || step == GIVEN) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.6f));
+            if (step == CALLED && t > HORN || step == HOME && !round && t > GAZE || step == MORNING && t > LIGHT || step == CALL && t > LOOK || step == ASHORE || step == GIVEN) written = Math.min(1f, written + dt / (step == CALL ? 5f : 3.6f));
             if (step == GO) go(dt);
             else if (step == CALL) adrift(dt);
             if (carried) aboard(dt);
@@ -1238,11 +1242,25 @@ final class Prologue {
         rode = true;
         dark = Math.max(dark, 0.6f);
         to(HOME);
+        round = !w.house.slept && !w.hunt.done;
         arrived(dt);
     }
 
-    /** By the last house: a look from the one who drove. */
+    // the round of the rooms, once: whether it goes on
+    private boolean round;
+
+    /** Before the house: shown all of it, from the pavement to the roof; then a look from the one who drove. */
     private void arrived(float dt) {
+        if (round) {
+            w.hearts.drift(0.5f);
+            if (w.house.shows(t, film)) dark = t < 0.3f ? dark : 0.75f;
+            lens = 1f;
+            cam = film;
+            if (t < House.ROUND) return;
+            round = false;
+            t = 0f;
+            dark = 0.7f;
+        }
         float[] c = duty().window();
         System.arraycopy(c, 0, film, 0, 5);
         lens = duty().lens;

@@ -11,7 +11,7 @@ package com.shumtugle.calasal;
 final class Hunt {
     static final int NONE = 0, CALL = 1, ON = 2, LAST = 3, DONE = 4, ERRAND = 5, TRIP = 6, BREAKS = 7;
     static final int MANY = 5;
-    private static final float REACH = 20f, CLOSE = 4.5f, AHEAD = 0.6f, LOOK = 9.6f, WAIT = 14f, NIGHT = 4.8f, LOOSE = 6.6f;
+    private static final float REACH = 20f, CLOSE = 4.5f, AHEAD = 0.6f, WAIT = 14f, ENTERS = 1.8f, LOOSE = 6.6f;
     /** Whose clay, how fast; where each is found, so far on through the town: x, z. */
     static final int[] CLAY = {Brum.OCHRE, Brum.PLUM, Brum.SAND, Brum.SLATE, Brum.ROSE};
     private static final float[] PACE = {8.1f, 8.5f, 8.8f, 9.0f, 9.3f};
@@ -26,6 +26,9 @@ final class Hunt {
     Runaway[] all;
     private boolean paid;
     private float idle, rang;
+    // the page of the call: how long each panel lives; what is heard in it: where, how it leans, when, how large, in a burst or not, its colour
+    private static final float[] LONG = {3.6f, 3.9f, 2.8f, 2.8f};
+    private static final float[][] SOUNDS = {{0.745f, 0.76f, 0.10f, 0.45f, 1.12f, 1f, 0.95f, 0.72f, 0.16f}, {0.56f, 0.83f, -0.10f, 1.5f, 1.05f, 0f, 0.98f, 0.62f, 0.24f}, {0.50f, 0.88f, 0.09f, 0.5f, 0.86f, 0f, 0.93f, 0.30f, 0.20f}, null};
     private final float[] film = new float[5];
     private float shotX, shotY, shotZ;
     private int shown = -1;
@@ -66,6 +69,8 @@ final class Hunt {
         paid = false;
         flying = false;
         w.tale.written = 0f;
+        w.comic.begin("hunt", LONG, SOUNDS);
+        w.folder.rustles++;
     }
 
     /** All five in their places in the workshop. */
@@ -84,7 +89,7 @@ final class Hunt {
         home();
         for (int i = 0; i < MANY; i++) if (i != STAYS) all[i].state = Runaway.AWAY;
         all[STAYS].lit = 0.8f;
-        if (w.mood != World.MORNING) w.mood(World.MORNING);
+        if (w.mood != hour(false)) w.mood(hour(false));
         phase = ERRAND;
         t = 0f;
         w.tale.cam = null;
@@ -95,6 +100,9 @@ final class Hunt {
     }
 
     private float horned;
+
+    /** When it happens: the first time all on one evening; told again, by night and in the morning. */
+    private int hour(boolean before) { return !w.house.slept ? World.EVENING : before ? World.NIGHT : World.MORNING; }
 
     /** There: the last of them breaks out. */
     private void breaks() {
@@ -156,6 +164,7 @@ final class Hunt {
     void end() {
         boolean last = phase == DONE;
         if (duty() != null) duty().dismiss();
+        w.comic.shut();
         phase = NONE;
         flying = false;
         idle = -60f;
@@ -179,8 +188,7 @@ final class Hunt {
         if (phase == TRIP) { if (t > 0.6f) breaks(); return; }
         if (phase == BREAKS) { if (t > 0.6f) after(true); return; }
         if (phase == CALL && page == 0) {
-            if (w.tale.written < 1f) { w.tale.written = 1f; if (t < NIGHT - 0.1f) return; }
-            turn(1);
+            w.comic.touch();
             return;
         }
         if (phase == DONE && t < 2.6f) { t = 2.6f; return; }
@@ -193,7 +201,6 @@ final class Hunt {
     private void turn(int p) {
         page = p;
         w.tale.written = 0f;
-        if (t < LOOK) t = LOOK;
     }
 
     /** Whether there is more to be told; and that it be told. */
@@ -201,7 +208,7 @@ final class Hunt {
 
     void tell() { if (more()) turn(2); }
 
-    String card() { return phase == CALL ? page == 0 ? t > 0.5f ? "brief" : null : page == 1 ? "hunt" : "story" : phase == DONE && t > 2.6f ? "caught" : null; }
+    String card() { return phase == CALL ? page == 0 ? null : page == 1 ? "hunt" : "story" : phase == DONE && t > 2.6f ? "caught" : null; }
 
     /** Whether the one on duty waits near enough to be the way there. */
     boolean waits() {
@@ -344,8 +351,12 @@ final class Hunt {
     void update(float dt) {
         if (all == null) return;
         boolean walk = w.tale.step == Prologue.OVER;
-        if (phase == NONE && !done && walk && w.house.slept && !w.folder.on() && !w.glass.on() && w.tale.free()) {
-            // the first call comes by itself, once one has had a look about
+        if (phase == NONE && !done && walk && !w.house.slept && w.tale.rode && w.tale.free()) {
+            // the first call comes as soon as one is in one's own house
+            idle = w.house.in() ? Math.max(0f, idle) + dt : 0f;
+            if (idle > ENTERS) { idle = 0f; begin(); }
+        } else if (phase == NONE && !done && walk && w.house.slept && !w.folder.on() && !w.glass.on() && w.tale.free()) {
+            // put off till another day, it comes once one has had a look about
             if (!(w.cars != null && w.cars.fare.on())) idle += dt * (w.house.in() || w.house.sits ? 1f : 2f);
             if (idle > WAIT) { idle = 0f; begin(); }
         }
@@ -367,7 +378,7 @@ final class Hunt {
             if (rang < 3f && t > 0.2f + 1.3f * rang) { rang++; w.tale.bells++; }
             call(dt);
             if (t > 0.5f) w.tale.written = Math.min(1f, w.tale.written + dt / (page == 0 ? 6.5f : page == 1 ? 4.5f : 9f));
-            if (page == 0 && t > LOOK + 1.2f) turn(1);
+            if (page == 0 && !w.comic.open) turn(1);
         } else if (phase == ERRAND && w.foot) {
             Duty d = duty();
             float dx = Quarter.workshop.mx - w.x, dz = Quarter.workshop.mz - w.z;
@@ -443,36 +454,50 @@ final class Hunt {
     // of each that breaks out, how far it has come
     private final int[] runs = new int[MANY];
 
-    /** The town calls: the workshop at night, one after another alight; in the morning they break out; the gates stand open. */
+    /** The town calls, on a page: its clock; the five in the workshop, one after another alight; out they break; and the last of them, alone. */
     private void call(float dt) {
-        int shot = t < NIGHT ? 0 : t < LOOK - 0.8f ? 1 : 2;
-        if (shown != shot) {
-            w.tale.dark = shown < 0 ? 0.9f : 0.6f;
-            if (shot == 0) w.mood(World.NIGHT);
-            if (shot > 0 && w.mood != World.MORNING) w.mood(World.MORNING);
+        boolean next = w.comic.update(dt);
+        if (w.comic.open && w.comic.live < 0) { w.tale.cam = null; return; }
+        int shot = w.comic.open ? w.comic.live : 3;
+        if (next || shown != shot) {
+            w.tale.dark = 0.5f;
+            if (w.mood != hour(shot < 2)) w.mood(hour(shot < 2));
             if (shown < 1) { home(); java.util.Arrays.fill(runs, 0); }
-            if (shot == 2) for (int i = 0; i < MANY; i++) all[i].state = i == STAYS ? Runaway.STANDS : Runaway.AWAY;
+            if (shot == 2) clangs++;
+            if (shot == 3) for (int i = 0; i < MANY; i++) all[i].state = i == STAYS ? Runaway.STANDS : Runaway.AWAY;
             shown = shot;
+            into = 0f;
         }
+        into += dt;
         for (int i = 0; i < MANY; i++) {
             Runaway a = all[i];
             if (a.state != Runaway.STANDS) continue;
-            if (shot == 0) a.lit = ease((t - 1.2f - 0.55f * ((i * 3 + 2) % MANY)) / 0.9f); else a.lit = i == STAYS ? 0.8f : 1f;
-            boolean go = shot == 1 && i != STAYS && t > NIGHT + 0.1f + 0.35f * i;
+            if (shot < 2) a.lit = shot == 0 ? 0f : ease((into - 0.7f - 0.45f * ((i * 3 + 2) % MANY)) / 0.7f); else a.lit = i == STAYS ? 0.8f : 1f;
+            boolean go = shot == 2 && i != STAYS && into > 0.1f + 0.22f * i;
             if (go) way(i, runs[i]);
             if (a.acts(dt, toX, toZ, go) && ++runs[i] > 1) { runs[i] = 1; a.state = Runaway.AWAY; }
         }
         if (shot == 0) {
-            float k = ease(t / NIGHT);
-            in(1.5f + 0.5f * k, 2.0f, 12.6f + 1.0f * k, 15.5f, 1.35f, 17.0f, 0.80f);
+            // up at the town hall's clock, from over the roofs
+            Lot h = Quarter.hall;
+            float k = ease(into / 4f), u = 23f - 1.5f * k, v = -14f, x = h.wx(u, v), z = h.wz(u, v), rung = t % 1.3f;
+            look(x, h.floor + 23f + k, z, h.wx(11.5f, 6f), h.floor + 24.5f, h.wz(11.5f, 6f), 0.80f);
+            // the stroke goes through all there is
+            film[4] += 0.008f * M4.sin(60f * rung) * (float) Math.exp(-5f * rung);
         } else if (shot == 1) {
-            float k = ease((t - NIGHT) / 4f);
-            in(31.0f - 1.2f * k, 1.5f + 0.3f * k, -11.5f, 15.0f, 2.3f, 1.0f, 0.95f);
+            float k = ease(into / 4f);
+            in(8.3f + 0.5f * k, 2.0f, 12.9f + 0.7f * k, 10.9f, 2.35f, 17.3f, 0.92f);
+        } else if (shot == 2) {
+            float k = ease(into / 3.4f);
+            in(20.0f - 0.6f * k, 1.0f + 0.2f * k, -7.2f, 16.6f, 2.7f, 1.0f, 0.90f);
         } else {
-            float k = ease((t - LOOK + 0.8f) / 14f);
-            in(12.0f + 2f * k, 2.4f, -15.0f + 3f * k, 18f, 4.0f, 6f, 1.0f);
+            float k = ease(into / 12f);
+            in(25.8f + 0.5f * k, 1.75f, 10.8f + 2.0f * k, 29.2f, 1.75f, 17.3f, 0.72f);
         }
     }
+
+    // how long this shot is on
+    private float into;
 
     /** The last of them: it stands alone among the empty places; then it sees who has come, and is off, past the eye. */
     private void out(float dt) {

@@ -100,7 +100,8 @@ final class Folder {
         for (int i = 0; i < Hall.ALL.size(); i++) {
             Hall h = Hall.ALL.get(i);
             float dx = h.lot.mx - x, dz = h.lot.mz - z, d = dx * dx + dz * dz;
-            if (h.lift && d < best) { best = d; o = h; }
+            // Freedie's own terrace is nobody else's
+            if (h.lift && !h.lot.loft && d < best) { best = d; o = h; }
         }
         return new float[]{o.lot.wx(o.kx - o.way * 3.4f, o.kz), o.lot.wz(o.kx - o.way * 3.4f, o.kz)};
     }
@@ -122,6 +123,9 @@ final class Folder {
 
     int brought() { int n = 0; for (int i = 0; i < ALL; i++) if (has[i] > 0) n++; return n; }
 
+    /** Whether it begins on Freedie's own terrace: nobody need drive there. */
+    private boolean near() { return up != null && up.lot.loft; }
+
     private Duty duty() { return w.cars == null ? null : w.cars.duty; }
 
     /** For the stand. */
@@ -131,7 +135,7 @@ final class Folder {
         if (racers == null) return;
         w.release();
         w.tale.homing = false;
-        if (duty() != null) duty().fetch();
+        if (duty() != null && !near()) duty().fetch();
         for (int i = 0; i < ALL; i++) { has[i] = 0; taken[i] = 0f; }
         for (Racer r : racers) r.stand();
         page = 0;
@@ -225,7 +229,7 @@ final class Folder {
     }
 
     boolean waits() {
-        if (phase != ERRAND || duty() == null || duty().state != Duty.WAITS) return false;
+        if (phase != ERRAND || near() || duty() == null || duty().state != Duty.WAITS) return false;
         float dx = duty().car.x - w.x, dz = duty().car.z - w.z;
         return dx * dx + dz * dz < 60f * 60f;
     }
@@ -257,6 +261,11 @@ final class Folder {
             if (dx * dx + dz * dz < 14f * 14f && !w.house.in() && !w.house.sits) return -1;
             o[0] = c.x; o[1] = c.y + 3.3f; o[2] = c.z;
             return 4;
+        }
+        if (phase == ERRAND && near() && w.house.in()) {
+            // out at one's own door, and there one is
+            o[0] = House.x(Loft.DOOR, -0.6f); o[1] = Loft.lot.floor + 3.2f; o[2] = House.z(Loft.DOOR, -0.6f);
+            return 16;
         }
         if (phase == ERRAND) return lift(up, o);
         if (phase == BRING) {
@@ -330,7 +339,7 @@ final class Folder {
                 phase = TRIP;
                 t = 0f;
                 w.tale.dark = 0.7f;
-            } else if (w.feet.state == Foot.GROUND || w.feet.state == Foot.AIR) {
+            } else if ((w.feet.state == Foot.GROUND || w.feet.state == Foot.AIR) && !w.house.in()) {
                 // up on any roof with a sheet not far off, by whatever way
                 int k = next();
                 if (w.y > up.lot.floor + up.level - 1.2f && far(place[0][0], place[0][1]) < 26f || k >= 0 && w.y > at[k][1] - 7f && far(at[k][0], at[k][2]) < 60f) race();

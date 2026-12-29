@@ -122,10 +122,16 @@ public final class Chases {
             if (w.hunt.phase != phase || w.hunt.page != page) { phase = w.hunt.phase; page = w.hunt.page; told.append(String.format(" %d/%d at %.0f", phase, page, t)); }
             int f = Math.round(t * 60f);
             if (w.hunt.held() && (touches || w.hunt.phase == Hunt.CALL && w.tale.written >= 1f && w.hunt.page > 0) && f % 40 == 39) { if (run % 4 == 1 && w.hunt.more() && t < 30f) w.hunt.tell(); else w.tale.touch(); }
-            if (w.hunt.phase == Hunt.ERRAND) {
+            if (w.hunt.phase == Hunt.ERRAND && Loft.up(w.x, w.y, w.z)) {
+                // down first
+                if (w.offer.what == Offer.LIFT && !w.feet.led() && f % 60 == 0) { w.release(); w.offer.take(); }
+            } else if (w.hunt.phase == Hunt.ERRAND && run % 2 == 0 && Hall.by(w.x, w.y, w.z) == Loft.base.hall) {
+                Lot b = Loft.base;
+                if (!w.feet.led() && w.tale.free()) w.feet.lead(new float[][]{{b.wx(b.hall.cx, b.hall.kz), b.wz(b.hall.cx, b.hall.kz)}, {b.wx(b.hall.cx, 1.2f), b.wz(b.hall.cx, 1.2f)}, {b.wx(b.hall.cx, -2.5f), b.wz(b.hall.cx, -2.5f)}});
+            } else if (w.hunt.phase == Hunt.ERRAND) {
                 if (run % 2 == 0) {
                     // out of the door, and the sign on the pickup
-                    if (w.house.in() && !w.feet.led()) w.feet.lead(new float[][]{{House.x(Home.DOOR, 1.5f), House.z(Home.DOOR, 1.5f)}, {House.x(Home.DOOR, -4f), House.z(Home.DOOR, -4f)}, {w.cars.duty.car.x, w.cars.duty.car.z}});
+                    if (w.house.in() && !w.feet.led()) w.feet.lead(new float[][]{{House.x(Loft.DOOR, 1.5f), House.z(Loft.DOOR, 1.5f)}, {House.x(Loft.DOOR, -4f), House.z(Loft.DOOR, -4f)}, {w.cars.duty.car.x, w.cars.duty.car.z}});
                     if (w.offer.what == Offer.PICKUP && w.offer.car.duty && !w.house.in() && f % 90 == 0) w.offer.take();
                 } else if (w.tale.goal(o) >= 0) {
                     if (!w.down) w.press(500f, 1500f);

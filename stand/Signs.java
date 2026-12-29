@@ -44,8 +44,8 @@ public final class Signs {
         w.cars.w = w; w.crowd.w = w; w.tale.pup = p.pup; w.hunt.bring(p.runners, p.streets);
         w.screen(1096, 2560); w.landing(); w.mood(World.DAY);
         w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = true; w.tale.pup.away = true; w.tale.step = Prologue.OVER;
-        one("house", Offer.HOUSE, House.x(Home.DOOR, -0.3f), House.z(Home.DOOR, -0.3f), Home.lot.floor, 1f, 14f, 240);
-        one("sofa", Offer.SOFA, House.x(3f, 4f), House.z(3f, 4f), Home.lot.floor, 0.3f, 4.5f, 120);
+        one("house", Offer.HOUSE, House.x(Loft.DOOR, -0.3f), House.z(Loft.DOOR, -0.3f), Loft.lot.floor, 1f, 14f, 240);
+        one("sofa", Offer.SOFA, House.x(8.3f, 7f), House.z(8.3f, 7f), Loft.lot.floor, 0.3f, 4.5f, 120);
         all[0] = all[1] = all[2] = 0;
         for (int i = 0; i < Hall.ALL.size(); i++) {
             Hall h = Hall.ALL.get(i);

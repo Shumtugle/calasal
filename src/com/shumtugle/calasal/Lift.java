@@ -101,9 +101,10 @@ final class Lift {
             l.add(new float[]{h.cx, h.kz});
         }
         l.add(new float[]{h.kx, h.kz});
-        float[][] o = new float[l.size()][];
-        for (int i = 0; i < o.length; i++) o[i] = new float[]{h.lot.wx(l.get(i)[0], l.get(i)[1]), h.lot.wz(l.get(i)[0], l.get(i)[1])};
-        return o;
+        java.util.ArrayList<float[]> all = new java.util.ArrayList<float[]>();
+        if (h.lot.loft) w.house.leave(all);
+        for (float[] a : l) all.add(new float[]{h.lot.wx(a[0], a[1]), h.lot.wz(a[0], a[1])});
+        return all.toArray(new float[0][]);
     }
 
     /** A place in the cage for a small one, beside the brum: x, y, z into o. */
@@ -186,8 +187,9 @@ final class Lift {
         above = up;
         float s = h.way, u, v, q;
         if (up) {
-            u = h.kx - s * 5.6f;
-            v = h.kz - 2.4f;
+            // (where rooms stand before it, from beside them)
+            u = h.kx - s * (h.lot.loft ? 3.0f : 5.6f);
+            v = h.kz - (h.lot.loft ? 5.0f : 2.4f);
             q = h.level + 2.7f;
         } else {
             u = h.cx + s * (Hall.HALF + 2.3f);

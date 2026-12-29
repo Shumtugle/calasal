@@ -11,8 +11,9 @@ uniform highp mat4 uShadowMat;
 uniform highp mat4 uCloseMat;
 uniform float uFog;
 uniform float uSoft;                   // 1: shadows with soft edges
-uniform vec4 uPane;                      // the mirror in the street: the picture's size, whether it shows now, where its plane is
-uniform float uClip;                   // the mirror's pass: 1, nothing under the water; 2, nothing behind the mirror in the street
+uniform vec4 uPane;                      // a mirror: the picture's size, whether one shows now
+uniform highp vec3 uCut;                 // the plane it is in: which way is behind it, from where on
+uniform float uClip;                   // the mirror's pass: 1, nothing under the water; 2, nothing behind the mirror
 uniform mediump sampler2DArray uStuff;
 uniform mediump sampler2DArray uRelief;
 
@@ -158,6 +159,6 @@ vec3 bend(vec3 n, vec3 t, vec3 b, vec2 xy, float much) {
 }
 /** With the picture goes how far off each spot is; in the mirror's, only that something is there. */
 /** What the pass under way leaves out: under the water, or behind the mirror in the street. */
-bool cut(vec3 p) { return uClip > 1.5 ? p.z > uPane.w - 0.2 : uClip > 0.5 && p.y < 0.02; }
+bool cut(vec3 p) { return uClip > 1.5 ? dot(p.xz, uCut.xy) > uCut.z : uClip > 0.5 && p.y < 0.02; }
 float off(float far) { return uClip > 0.5 ? 1.0 : far; }
 vec3 lin(vec3 c) { return c * c * (c * 0.305306 + 0.682171) + c * 0.012522; }

@@ -96,6 +96,7 @@ final class Render {
     void created() {
         halt();
         began = 0;
+        java.util.Arrays.fill(tPast, 0);
         stage = loaded = vNone = 0;
         waited = 0f;
         vWait = 0;
@@ -700,7 +701,7 @@ final class Render {
             case 9: {
                 for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
                 for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
-                vPanes = put(place.panes, null);
+                for (int k = 0; k < 2; k++) vPanes[k] = put(place.panes[k], null);
                 for (int k = 0; k < 2; k++) vBoard[k] = put(place.board[k], null);
                 return true;
             }
@@ -725,6 +726,11 @@ final class Render {
                     for (int i = 0; i < vDriver.length; i++) if (place.driver.on[i] != null) vDriver[i] = put(place.driver.on[i], null);
                     vDriverFar = put(place.driverFar, null);
                 }
+                if (place.host != null) {
+                    vHost = new int[place.host.on.length];
+                    for (int i = 0; i < vHost.length; i++) if (place.host.on[i] != null) vHost[i] = put(place.host.on[i], null);
+                }
+                vRead = put(place.read, null);
                 vCage = put(place.cage, null);
                 vGate = put(place.gate, null);
                 return true;
@@ -1307,9 +1313,11 @@ final class Render {
     private void panes() {
         if (w.cars == null) return;
         Program p = null;
-        if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 150f && seen(Home.lot.box, 0)) {
-            p = clear();
-            draw(vPanes, place.panes.count);
+        for (int k = 0; k < 2; k++) {
+            Lot a = k == 0 ? Home.lot : Loft.lot;
+            if (a == null || Math.abs(w.eyeX - a.mx) + Math.abs(w.eyeZ - a.mz) > 150f || !seen((k == 0 ? a : Loft.base).box, 0)) continue;
+            if (p == null) p = clear();
+            draw(vPanes[k], place.panes[k].count);
         }
         for (int i = 0; i < w.cars.all.length; i++) {
             Cars.Car c = w.cars.all[i];
@@ -1367,10 +1375,10 @@ final class Render {
                 draw(vBoard[1], place.board[1].count);
             }
         }
-        if (w.hunt.done && !shade && Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 30f) {
+        if (w.hunt.done && !shade && Loft.lot != null && Math.abs(w.eyeX - Loft.lot.mx) + Math.abs(w.eyeZ - Loft.lot.mz) < 30f) {
             // on its little stand, leaning back; larger than life, as what is kept is
-            inside(p, House.x(Home.RELIC[0], Home.RELIC[2]), Home.lot.floor + 1.5f, House.z(Home.RELIC[0], Home.RELIC[2]));
-            M4.place(relic, House.x(Home.RELIC[0], Home.RELIC[2]), Home.lot.floor + Home.RELIC[1] + 0.115f, House.z(Home.RELIC[0], Home.RELIC[2]), Home.lot.yaw - 1.5708f, 0.22f, 0f);
+            inside(p, House.x(Loft.RELIC[0], Loft.RELIC[2]), Loft.lot.floor + 1.5f, House.z(Loft.RELIC[0], Loft.RELIC[2]));
+            M4.place(relic, House.x(Loft.RELIC[0], Loft.RELIC[2]), Loft.lot.floor + Loft.RELIC[1] + 0.115f, House.z(Loft.RELIC[0], Loft.RELIC[2]), Loft.lot.yaw + Loft.RELIC_TURN, 0.22f, 0f);
             for (int i = 0; i < 12; i++) relic[i] *= 2.1f;
             p.matrix("uPut", relic);
             draw(vBoard[1], place.board[1].count);
@@ -1435,10 +1443,10 @@ final class Render {
                 p.matrix("uPut", turned);
                 draw(vFolder, place.boards.count);
             }
-            if (f.done && Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 30f) {
-                float x = House.x(Home.RELIC2[0], Home.RELIC2[2]), y = Home.lot.floor + Home.RELIC2[1], z = House.z(Home.RELIC2[0], Home.RELIC2[2]);
+            if (f.done && Loft.lot != null && Math.abs(w.eyeX - Loft.lot.mx) + Math.abs(w.eyeZ - Loft.lot.mz) < 30f) {
+                float x = House.x(Loft.RELIC2[0], Loft.RELIC2[2]), y = Loft.lot.floor + Loft.RELIC2[1], z = House.z(Loft.RELIC2[0], Loft.RELIC2[2]);
                 inside(p, x, y - 0.8f, z);
-                M4.place(turned, x, y + 0.012f, z, Home.lot.yaw - 1.5708f, 0.16f, 0f);
+                M4.place(turned, x, y + 0.012f, z, Loft.lot.yaw + Loft.RELIC_TURN, 0.16f, 0f);
                 for (int i = 0; i < 12; i++) turned[i] *= 1.75f;
                 p.matrix("uPut", turned);
                 draw(vFolder, place.boards.count);
@@ -1519,14 +1527,14 @@ final class Render {
             p.matrix("uPut", g.helper.put[i]);
             draw(vRunner[g.who][i], g.helper.on[i].count);
         }
-        if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 45f) {
+        if (Loft.lot != null && Math.abs(w.eyeX - Loft.lot.mx) + Math.abs(w.eyeZ - Loft.lot.mz) < 45f) {
             if (w.cars != null && w.cars.truck.kept() && !w.cars.truck.on()) {
                 Garage.peg(turned);
                 p.matrix("uPut", turned);
                 draw(vKey, place.key.count);
             }
             if (g.done) {
-                float x = House.x(Home.RELIC3[0], Home.RELIC3[2]), y = Home.lot.floor + Home.RELIC3[1], z = House.z(Home.RELIC3[0], Home.RELIC3[2]);
+                float x = House.x(Loft.RELIC3[0], Loft.RELIC3[2]), y = Loft.lot.floor + Loft.RELIC3[1], z = House.z(Loft.RELIC3[0], Loft.RELIC3[2]);
                 inside(p, x, y - 0.8f, z);
                 M4.place(turned, x, y + 0.012f, z, 0.4f, 0f, 0f);
                 p.matrix("uPut", turned);
@@ -1537,25 +1545,52 @@ final class Render {
         p.matrix("uPut", ONE);
     }
 
-    private int brow, vPanes;
+    private int brow, vRead;
+    private final int[] vPanes = new int[2];
+    private int[] vHost;
     private final int[] vOwn = new int[2], vPlate = new int[2];
 
     /** The two leaves of Freedie's own door, folded in as far as they are open. */
     private void own(Program p) {
-        Lot a = Home.lot;
-        if (a == null || vOwn[0] == 0 || Math.abs(a.mx - w.eyeX) + Math.abs(a.mz - w.eyeZ) > 200f) return;
-        for (int k = 0; k < 2; k++) {
-            float s = k == 0 ? 1f : -1f, u = Home.DOOR - s * Home.DOOR_HALF;
-            M4.place(leafPut, a.wx(u, 0.12f), a.floor, a.wz(u, 0.12f), a.yaw + s * 1.72f * w.house.door, 0f, 0f);
-            p.matrix("uPut", leafPut);
-            draw(vOwn[k], place.own[k].count);
-        }
+        if (vOwn[0] == 0) return;
+        leaves(p, Home.lot, Home.DOOR, w.host.door);
+        host(p);
+        Lot a = Loft.lot;
+        if (!leaves(p, a, Loft.DOOR, w.house.door)) return;
         // the plate, as it is in the language of now
         int k = Lang.say("plate").length() > 0 ? 1 : 0;
-        M4.place(leafPut, a.wx(Home.PLATE_X, -0.012f), a.floor + Home.PLATE_Y, a.wz(Home.PLATE_X, -0.012f), a.yaw, 0f, 0f);
+        M4.place(leafPut, a.wx(Loft.PLATE_X, -0.012f), a.floor + Loft.PLATE_Y, a.wz(Loft.PLATE_X, -0.012f), a.yaw, 0f, 0f);
         p.matrix("uPut", leafPut);
         draw(vPlate[k], place.plate[k].count);
         p.matrix("uPut", ONE);
+    }
+
+    /** The two leaves of a house's door; false, that is far off. */
+    private boolean leaves(Program p, Lot a, float door, float open) {
+        if (a == null || Math.abs(a.mx - w.eyeX) + Math.abs(a.mz - w.eyeZ) > 200f) return false;
+        for (int k = 0; k < 2; k++) {
+            float s = k == 0 ? 1f : -1f, u = door - s * Home.DOOR_HALF;
+            M4.place(leafPut, a.wx(u, 0.12f), a.floor, a.wz(u, 0.12f), a.yaw + s * 1.72f * open, 0f, 0f);
+            p.matrix("uPut", leafPut);
+            draw(vOwn[k], place.own[k].count);
+        }
+        p.matrix("uPut", ONE);
+        return true;
+    }
+
+    /** The green one over the river, on its sofa with its book. */
+    private void host(Program p) {
+        Lot a = Home.lot;
+        if (a == null || vHost == null || p == pDepth || Math.abs(a.mx - w.eyeX) + Math.abs(a.mz - w.eyeZ) > 60f || !seen(a.box, 0)) return;
+        w.host.pose(place.host);
+        inside(p, w.host.book[12], w.host.book[13], w.host.book[14]);
+        for (int k = 0; k < vHost.length; k++) if (place.host.on[k] != null) {
+            p.matrix("uPut", place.host.put[k]);
+            draw(vHost[k], place.host.on[k].count);
+        }
+        p.matrix("uPut", w.host.book);
+        draw(vRead, place.read.count);
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f);
     }
 
     /** The two leaves of the vets' door, as far open as they are. */
@@ -1580,7 +1615,7 @@ final class Render {
     private void inside(Program p, float x, float y, float z) {
         Hall h = Hall.by(x, y, z);
         in[0] = in[1] = 0f;
-        if (h != null) h.light(x, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
+        if (h != null) h.light(x, z, in); else if (Loft.in(x, y, z)) Loft.light(x, y, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
         p.set("uIn", in[0], in[1]);
     }
 
@@ -1628,7 +1663,7 @@ final class Render {
         p.use().matrix("uVP", eyeVP).matrix("uPut", ONE).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time);
         p.set("uSun", sun[0], sun[1], sun[2]).set("uSunCol", m[2], m[3], m[4]);
         p.matrix("uShadowMat", shadowMat).matrix("uCloseMat", closeMat);
-        p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, Town.MIRROR_Z).set("uFog", m[8]).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uSkyLod", (float) SKY_LODS);
+        p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, 0f).set("uFog", m[8]).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uCut", cutX, cutZ, cutAt).set("uSkyLod", (float) SKY_LODS);
         p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT).set("uDead", dead[0], dead[1], dead[2], dead[3]);
         if (w.room.open) {
             // the lantern on its beam, turned to the slate: from over and behind, a little to the left
@@ -1796,10 +1831,15 @@ final class Render {
     }
 
     private void eye() {
-        aspect = sw / (float) sh;
+        // in a comic's panel all of it is as broad and as high as that is
+        paged = w.comic.open && w.comic.live >= 0;
+        if (paged) w.comic.at(w.comic.live, sw, sh, panel);
+        else { panel[0] = panel[1] = 0; panel[2] = sw; panel[3] = sh; }
+        if (w.comic.open && w.comic.live != wasLive) { wasLive = w.comic.live; first = true; }
+        aspect = (panel[2] - panel[0]) / (float) (panel[3] - panel[1]);
         float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
         tanY = (w.room.open ? Math.max(0.92f, Math.min(1.10f, 0.47f / aspect)) : (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open) * (w.tale.cam != null ? w.tale.lens : 1f) * zoom;
-        float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (aspect > 1f || w.room.open ? 0f : 0.10f * (w.tale.cam != null ? Math.min(1f, w.tale.lens) : 1f)), cp = M4.cos(pitch), sp = M4.sin(pitch);
+        float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (sw > sh || w.room.open ? 0f : 0.10f * (w.tale.cam != null ? Math.min(1f, w.tale.lens) : 1f)), cp = M4.cos(pitch), sp = M4.sin(pitch);
         float[] put = new float[16];
         M4.place(put, 0f, 0f, 0f, w.eyeYaw, pitch, w.eyeRoll);
         for (int i = 0; i < 3; i++) {
@@ -1852,15 +1892,38 @@ final class Render {
         look(vp);
         float dx = w.eyeX - Town.mirrorX, dz = w.eyeZ - Town.MIRROR_Z;
         paned = quality > 0 && dz < -0.3f && dx * dx + dz * dz < 24f * 24f && seen(Town.mirrorX, Town.mirrorY, Town.MIRROR_Z, 1.8f);
+        // which way it looks, and how far off its plane is; what of the other side is left out
+        wayX = 0f;
+        wayZ = -1f;
+        float at = -Town.MIRROR_Z, clear = 0.2f;
+        if (!paned && quality > 0 && Loft.at(w.eyeX, w.eyeY, w.eyeZ) >= 0) {
+            // the one over the basin
+            Lot a = Loft.lot;
+            float u = 0.5f * (Loft.MIRROR[0] + Loft.MIRROR[2]);
+            if (Loft.inZ(w.eyeX, w.eyeZ) > Loft.MIRROR_V + 0.1f && seen(a.wx(u, Loft.MIRROR_V), a.floor + 2f, a.wz(u, Loft.MIRROR_V), 1.3f)) {
+                paned = true;
+                wayX = -M4.sin(a.yaw);
+                wayZ = M4.cos(a.yaw);
+                at = wayX * a.wx(u, Loft.MIRROR_V) + wayZ * a.wz(u, Loft.MIRROR_V);
+                clear = 0.02f;
+            }
+        }
         if (!paned) return;
+        cutX = -wayX;
+        cutZ = -wayZ;
+        cutAt = -at - clear;
         System.arraycopy(ONE, 0, flip, 0, 16);
-        flip[10] = -1f;
-        flip[14] = 2f * Town.MIRROR_Z;
+        flip[0] = 1f - 2f * wayX * wayX;
+        flip[2] = flip[8] = -2f * wayX * wayZ;
+        flip[10] = 1f - 2f * wayZ * wayZ;
+        flip[12] = 2f * at * wayX;
+        flip[14] = 2f * at * wayZ;
         float[] seenVP = new float[16], seenBack = new float[16];
         M4.mul(seenVP, vp, flip);
         M4.invert(seenBack, seenVP);
-        float z = w.eyeZ;
-        w.eyeZ = 2f * Town.MIRROR_Z - z;
+        float x = w.eyeX, z = w.eyeZ, off = wayX * x + wayZ * z - at;
+        w.eyeX = x - 2f * off * wayX;
+        w.eyeZ = z - 2f * off * wayZ;
         turnAbout();
         bind(8, GL_TEXTURE_2D, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, fPane);
@@ -1879,16 +1942,26 @@ final class Render {
         scene(pBack, seenVP, 2f).matrix("uBack", seenBack).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
         full();
         glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, new int[]{GL_DEPTH_ATTACHMENT}, 0);
+        w.eyeX = x;
         w.eyeZ = z;
         turnAbout();
         look(vp);
     }
 
     private void turnAbout() {
-        right[2] = -right[2];
-        up[2] = -up[2];
-        behind[2] = -behind[2];
+        about(right);
+        about(up);
+        about(behind);
     }
+
+    private void about(float[] v) {
+        float a = 2f * (wayX * v[0] + wayZ * v[2]);
+        v[0] -= a * wayX;
+        v[2] -= a * wayZ;
+    }
+
+    // which way the mirror looks that is in view; what its pass leaves out
+    private float wayX, wayZ = -1f, cutX, cutZ = 1f, cutAt;
 
     private void refill(int b, FloatBuffer f, float[] a, int n) {
         f.clear();
@@ -2066,7 +2139,8 @@ final class Render {
             pRain.use().matrix("uVP", vp).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time).set("uFall", -3.6f, -12.5f, 1.2f);
             pRain.set("uWay", -3.6f - (rides ? w.vx : 0f), -12.5f, 1.2f - (rides ? w.vz : 0f)).set("uTone", 0.60f, 0.64f, 0.68f);
             Hall h = Hall.close(w.eyeX, w.eyeZ);
-            if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 40f) pRain.set("uDry", Home.lot.mx, Home.lot.mz, M4.cos(Home.lot.yaw), M4.sin(Home.lot.yaw)).set("uDryBy", Home.WIDE * 0.5f, Home.DEEP * 0.5f, Home.lot.floor + Home.TOP);
+            if (Loft.lot != null && Math.abs(w.eyeX - Loft.lot.mx) + Math.abs(w.eyeZ - Loft.lot.mz) < 40f) pRain.set("uDry", Loft.lot.mx, Loft.lot.mz, M4.cos(Loft.lot.yaw), M4.sin(Loft.lot.yaw)).set("uDryBy", Loft.WIDE * 0.5f, Loft.DEEP * 0.5f, Loft.lot.floor + Loft.TOP);
+            else if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 40f) pRain.set("uDry", Home.lot.mx, Home.lot.mz, M4.cos(Home.lot.yaw), M4.sin(Home.lot.yaw)).set("uDryBy", Home.WIDE * 0.5f, Home.DEEP * 0.5f, Home.lot.floor + Home.TOP);
             else if (Quarter.workshop != null && Math.abs(w.eyeX - Quarter.workshop.mx) + Math.abs(w.eyeZ - Quarter.workshop.mz) < 36f) {
                 Lot a = Quarter.workshop;
                 pRain.set("uDry", a.mx, a.mz, M4.cos(a.yaw), M4.sin(a.yaw)).set("uDryBy", a.wide * 0.5f, a.deep * 0.5f, a.floor + 9f);
@@ -2124,6 +2198,8 @@ final class Render {
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, sw, sh);
+        if (paged) under();
+        glViewport(panel[0], sh - panel[3], panel[2] - panel[0], panel[3] - panel[1]);
         bind(0, GL_TEXTURE_2D, tScene);
         bind(1, GL_TEXTURE_2D, tGlow[0]);
         bind(2, GL_TEXTURE_2D, tRays);
@@ -2135,6 +2211,11 @@ final class Render {
         pFinal.set("uCurtain", dawn > 0f ? -ease(dawn) : w.room.open ? 1f - w.room.in : w.cars != null && w.cars.duty.white > 0f ? -w.cars.duty.white : w.tale.dark, w.tale.flash);
         pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), w.room.open ? 0f : BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
         full();
+        if (paged) {
+            if (w.comic.take) keep();
+            glViewport(0, 0, sw, sh);
+            aspect = sw / (float) sh;
+        }
         if (w.tale.step == Prologue.TITLE) again(w.tale.t, dt);
         hud();
         // the film comes out of the lamp's light, and so does the game
@@ -2232,7 +2313,7 @@ final class Render {
             pHud.set("uRect", buttonX(k) / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * u / sw, 2f * u / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
-        if (!filmed) {
+        if (!filmed && !w.comic.open) {
             count(fps, u * 1.6f, u * 1.45f, u * 0.42f);
             count(percent(), u * 1.6f, u * 2.35f, u * 0.24f);
             offered = false;
@@ -2241,7 +2322,7 @@ final class Render {
                 sign(u);
             }
             if (w.hunt.phase == Hunt.ON) balls(u);
-            if (w.hunt.on()) for (int k = 0; k < Hunt.MANY; k++) {
+            if (w.hunt.on() && w.hunt.phase != Hunt.CALL) for (int k = 0; k < Hunt.MANY; k++) {
                 // a board for each of them: alight, or out
                 float s = u * 0.44f, x = u * (4.0f + 1.02f * k);
                 pHud.use().set("uWhat", 6).set("uTone", 0).set("uValue", w.hunt.all[k].caught() ? 14 : 13).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
@@ -2254,7 +2335,7 @@ final class Render {
             pHud.use().set("uWhat", 14).set("uValue", w.folder.has[k]).set("uPx", s).set("uRect", x / sw * 2f - 1f, 1f - u * 1.6f / sh * 2f, 2f * s / sw, 2f * s / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
-        if (w.tale.step != Prologue.TITLE && !w.book.open) likes(u);
+        if (w.tale.step != Prologue.TITLE && !w.book.open && !w.comic.open) likes(u);
         coached(u);
         if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
         words(u);
@@ -2576,8 +2657,12 @@ final class Render {
         String key = name + '/' + Math.round(size) + '/' + wide;
         int[] q = pages.get(key);
         if (q != null) return q;
-        q = sheet(letters.write(words == null ? Lang.say(name) : words, size, wide, hand, middle));
+        Letters.Page l = letters.write(words == null ? Lang.say(name) : words, size, wide, hand, middle);
+        q = sheet(l);
         pages.put(key, q);
+        int from = l.w, to = 0;
+        for (int i = 0; i < l.ink.length; i += 3) if (l.ink[i] != 0) { int x = i % l.w; if (x < from) from = x; if (x > to) to = x; }
+        broad.put(name + l.w + "/" + l.h, middle ? Math.max(0f, to - from) : to + 1f);
         return q;
     }
 
@@ -2639,6 +2724,7 @@ final class Render {
         asked = false;
         cardTop = 1e9f;
         if (w.book.open) { book(u); hint = null; hinted = 0f; return; }
+        if (w.comic.open) { over(u); hint = null; hinted = 0f; return; }
         if ("brief".equals(card) || "gust".equals(card) || "dark".equals(card)) {
             // two lines under a living picture, with nothing round them
             int[] b = page(card, u * 0.80f, Math.round(sw * 0.88f), Letters.PLAIN, true);
@@ -2699,6 +2785,101 @@ final class Render {
         lineHigh = p[2] + u * 0.9f;
         lay(1, sw * 0.5f, y, Math.min(sw * 0.94f, wide + u * 1.4f), p[2] + u * 0.9f);
         set(p, y - p[2] * 0.5f, 99f, 0.96f, 0.94f, 0.90f, hinted);
+    }
+
+    // ---- a page of a comic ----
+
+    // where the panel is that is alive; those that are over, as they were
+    private final int[] panel = new int[4], spot = new int[4], tPast = new int[Comic.MANY];
+    private boolean paged;
+    private int wasLive = -2;
+
+    private void box(int kind, int[] b, float down) { lay(kind, (b[0] + b[2]) * 0.5f, (b[1] + b[3]) * 0.5f + down, b[2] - b[0], b[3] - b[1]); }
+
+    /** The page itself and what is on it already, under the picture of now. */
+    private void under() {
+        glBindVertexArray(vNone);
+        pText.use().set("uLean", 0f, 1f).set("uInkCol", 1f, 1f, 1f, 1f);
+        lay(10, sw * 0.5f, sh * 0.5f, sw, sh);
+        for (int k = 0; k < w.comic.live; k++) if (tPast[k] != 0) {
+            w.comic.at(k, sw, sh, spot);
+            bind(0, GL_TEXTURE_2D, tPast[k]);
+            pText.set("uInk", 0);
+            box(6, spot, 0f);
+        }
+    }
+
+    /** The panel as it is on the screen now, for good. */
+    private void keep() {
+        int k = w.comic.live;
+        if (tPast[k] == 0) tPast[k] = one(0);
+        bind(15, GL_TEXTURE_2D, tPast[k]);
+        glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, panel[0], sh - panel[3], panel[2] - panel[0], panel[3] - panel[1], 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+
+    /** What is drawn over the pictures: the lines round them, what is told, what is heard. */
+    private void over(float u) {
+        Comic c = w.comic;
+        float down = c.live < 0 ? (1f - ease(c.in)) * sh : 0f, line = Math.max(2f, u * 0.075f), gone = c.grow > 0f ? Math.max(0f, 1f - c.grow * 3f) : 1f;
+        pText.set("uLean", 0f, 1f).set("uInkCol", 1f, 1f, 1f, 1f);
+        if (c.live < 0) lay(10, sw * 0.5f, sh * 0.5f + down, sw, sh);
+        for (int k = 0; k < Comic.MANY; k++) {
+            c.at(k, sw, sh, spot);
+            boolean bare = k > c.live;
+            if (gone <= 0f) continue;
+            // what is still to come is there as an empty frame
+            float t = bare ? 0.45f : 1f;
+            pText.set("uInkCol", 0.05f, 0.045f, 0.05f, t * gone);
+            for (int e = 0; e < 4; e++) {
+                boolean flat = e < 2;
+                float x = flat ? (spot[0] + spot[2]) * 0.5f : e == 2 ? spot[0] : spot[2], y = flat ? e == 0 ? spot[1] : spot[3] : (spot[1] + spot[3]) * 0.5f;
+                pText.set("uRound", 99f);
+                lay(8, x, y + down, flat ? spot[2] - spot[0] + line : line, flat ? line : spot[3] - spot[1] + line);
+            }
+            if (!bare) told(c, k, u, gone);
+        }
+        pText.set("uLean", 0f, 1f);
+    }
+
+    private void told(Comic c, int k, float u, float a) {
+        c.at(k, sw, sh, spot);
+        float s = k < c.live ? 99f : c.s, wide = spot[2] - spot[0], high = spot[3] - spot[1];
+        String line = c.name + "." + (k + 1), sound = line + ".sound";
+        if (Lang.say(line).length() > 0 && s > 0.35f && a > 0f) {
+            float in = Math.min(1f, (s - 0.35f) / 0.25f) * a, pad = u * 0.36f;
+            int[] p = page(line, u * 0.58f, Math.round(Math.min(wide * 0.94f, u * 10.5f) - pad * 2f), Letters.PRINT, false);
+            float x = spot[0] - u * 0.14f, y = spot[1] - u * 0.14f, w0 = letters(line, p) + pad * 2f, h0 = p[2] + pad * 1.3f;
+            pText.set("uInkCol", 0.99f, 0.95f, 0.78f, in).set("uRound", Math.max(2f, u * 0.055f));
+            lay(8, x + w0 * 0.5f, y + h0 * 0.5f, w0, h0);
+            ink(p, x + pad + p[1] * 0.5f, y + h0 * 0.5f, 1f, 99f, 0.07f, 0.06f, 0.06f, in);
+        }
+        float[] f = c.sounds[k];
+        if (f == null || s < f[3] || Lang.say(sound).length() == 0 || a <= 0f) return;
+        // it springs up larger than it is, and trembles while it is heard
+        float now = s - f[3], big = now > 0.5f ? 1f : 1f + 0.55f * (float) Math.exp(-now * 9f) * M4.cos(now * 26f), lean = f[2] + (now < 1.6f ? 0.018f * M4.sin(now * 47f) * (1.6f - now) : 0f);
+        int[] p = page(sound, u * f[4], Math.round(u * f[4] * 9f), Letters.BOLD, true);
+        float grow = u * 0.30f, x = spot[0] + wide * f[0], y = spot[1] + high * f[1], w1 = letters(sound, p);
+        pText.set("uLean", lean, sw / (float) sh);
+        if (f[5] > 0f) {
+            pText.set("uInkCol", 0.99f, 0.97f, 0.90f, a).set("uRound", u * 0.09f);
+            lay(9, x, y, (w1 * 1.60f) * big, p[2] * 2.9f * big);
+        }
+        bind(0, GL_TEXTURE_2D, p[0]);
+        pText.set("uInk", 0).set("uInkCol", f[6], f[7], f[8], a).set("uRound", u * 0.10f).set("uWritten", grow);
+        lay(7, x, y, p[1] * big + grow * 2f, p[2] * big + grow * 2f);
+        pText.set("uLean", 0f, 1f);
+    }
+
+    private final java.util.HashMap<String, Float> broad = new java.util.HashMap<String, Float>();
+
+    /** How broad the words themselves are on their sheet: as far as there is ink. */
+    private float letters(String name, int[] p) {
+        Float f = broad.get(name + p[1] + "/" + p[2]);
+        return f == null ? p[1] : f;
     }
 
     private float leafX, leafY, leafW, leafH;

@@ -130,13 +130,41 @@ public final class Stand {
                 world.tale.step = Prologue.OVER;
                 world.tale.cam = null;
                 world.house.put(c.length == 2 && c[1].equals("1"));
-                if (c.length > 2) { world.x = House.x(f(c[1]), f(c[2])); world.z = House.z(f(c[1]), f(c[2])); if (c.length > 3) world.yaw = Home.lot.yaw + (float) Math.toRadians(f(c[3])); world.feet.place(); world.eye.cut(); }
+                if (c.length > 2) { world.x = House.x(f(c[1]), f(c[2])); world.z = House.z(f(c[1]), f(c[2])); if (c.length > 3) world.yaw = Loft.lot.yaw + (float) Math.toRadians(f(c[3])); world.feet.place(); world.eye.cut(); }
                 world.update(0.02f);
             } else if (c[0].equals("den")) {
                 // den U Y V TU TY TV: the eye in the house, looking at a place there
                 float du = f(c[4]) - f(c[1]), dv = f(c[6]) - f(c[3]);
                 float ex = House.x(f(c[1]), f(c[3])), ez = House.z(f(c[1]), f(c[3])), qx = House.x(f(c[4]), f(c[6])) - ex, qz = House.z(f(c[4]), f(c[6])) - ez;
-                world.held5 = new float[]{ex, Home.lot.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(du * du + dv * dv))};
+                world.held5 = new float[]{ex, Loft.lot.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(du * du + dv * dv))};
+                world.look5();
+            } else if (c[0].equals("old")) {
+                // old U Y V TU TY TV: the same in the green one's house
+                Lot g = Home.lot;
+                float ex = g.wx(f(c[1]), f(c[3])), ez = g.wz(f(c[1]), f(c[3])), qx = g.wx(f(c[4]), f(c[6])) - ex, qz = g.wz(f(c[4]), f(c[6])) - ez;
+                world.held5 = new float[]{ex, g.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(qx * qx + qz * qz))};
+                world.look5();
+            } else if (c[0].equals("called")) {
+                // called SECONDS: the first evening, in the new house, the town calls: so far into it
+                world.tale.home = world.tale.rode = true;
+                world.house.slept = world.hunt.done = false;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.put(false);
+                world.mood(World.EVENING);
+                world.hunt.begin();
+                for (int i = 0; i < f(c[1]) * 60; i++) { world.update(1f / 60f); if (world.comic.take || i % 20 == 0) r.frame(1f / 60f); }
+            } else if (c[0].equals("near")) {
+                // near WHO TURN DISTANCE UP: the eye before one of the two at the vets' door, so far round them
+                Folk who = world.folk[Integer.parseInt(c[1])];
+                double ang = who.yaw + Math.toRadians(f(c[2]));
+                float k = f(c[3]), top = who.y + 1.66f * (c[1].equals("0") ? 1f : 0.95f), ex = who.x + k * (float) Math.sin(ang), ez = who.z - k * (float) Math.cos(ang);
+                world.held5 = new float[]{ex, top + f(c[4]), ez, (float) Math.atan2(who.x - ex, ez - who.z), (float) Math.atan2(-f(c[4]), k)};
+                world.look5();
+            } else if (c[0].equals("tour")) {
+                // tour SECONDS: the round of the new house, so far into it
+                world.held5 = new float[5];
+                world.house.shows(f(c[1]), world.held5);
                 world.look5();
             } else if (c[0].equals("scene")) {
                 // scene STEP SECONDS: one of the story's steps, so far into it

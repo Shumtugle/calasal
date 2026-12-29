@@ -11,9 +11,15 @@ final class Garage {
     static final float[] BAY = {2.15f, 6.25f};
     static final float HALF = 1.7f, GATE = 3.2f;
     /** Where it is in the house's frame; how far the drive slopes down before it. */
-    private static final float AT_U = 15.0f, AT_V = 0.4f, SLOPE = 5.2f;
+    private static final float AT_V = 0.4f, SLOPE = 5.2f;
     private static final int CREAM = 0xF1E6CF, STONE = 0xDCCFB6, LINE = 0xFFF6DA, IRON = 0x23302E, OAK = 0xA97B4E;
     static float x, z, yaw, floor;
+    /** All there are, the same but for the place: by the last house of the road, by Freedie's; the last is Freedie's. */
+    private static final java.util.ArrayList<float[]> SPOTS = new java.util.ArrayList<float[]>();
+
+    static void none() { SPOTS.clear(); }
+
+    private static void turn(float[] s) { x = s[0]; z = s[1]; yaw = s[2]; floor = s[3]; }
 
     private final Mesh m;
     private final Town t;
@@ -24,12 +30,13 @@ final class Garage {
     }
 
     /** Where it goes, once the house stands. */
-    static void place(Lot home) {
+    static void place(Lot home, float at) {
         yaw = home.yaw;
-        x = home.wx(AT_U, AT_V);
-        z = home.wz(AT_U, AT_V);
+        x = home.wx(at, AT_V);
+        z = home.wz(at, AT_V);
         floor = -99f;
         for (float u = -0.3f; u <= WIDE + 0.3f; u += 0.3f) for (float v = -0.1f; v <= DEEP + 0.3f; v += 0.3f) floor = Math.max(floor, Ways.hill(wx(u, v), wz(u, v)) + 0.07f);
+        SPOTS.add(new float[]{x, z, yaw, floor});
     }
 
     static float wx(float u, float v) { return x + u * M4.cos(yaw) - v * M4.sin(yaw); }
@@ -42,18 +49,29 @@ final class Garage {
 
     /** How far a place is from its drive, which goes as far as the road; under 0, on it. */
     static float drive(float px, float pz) {
-        if (Math.abs(px - x) + Math.abs(pz - z) > 60f) return 99f;
-        float u = inX(px, pz), v = inZ(px, pz);
-        return Math.max(Math.abs(u - WIDE * 0.5f) - 3.7f, Math.max(-19f - v, v - 0.3f));
+        float d = 99f;
+        for (float[] s : SPOTS) {
+            if (Math.abs(px - s[0]) + Math.abs(pz - s[1]) > 60f) continue;
+            float c = M4.cos(s[2]), e = M4.sin(s[2]), u = (px - s[0]) * c + (pz - s[1]) * e, v = (pz - s[1]) * c - (px - s[0]) * e;
+            d = Math.min(d, Math.max(Math.abs(u - WIDE * 0.5f) - 3.7f, Math.max((s == SPOTS.get(0) ? -19f : -9f) - v, v - 0.3f)));
+        }
+        return d;
     }
 
     /** Whether a place is to be kept free for it: under its roof, by its walls, on its drive. */
     static boolean over(float px, float pz, float by) {
-        float u = inX(px, pz), v = inZ(px, pz);
-        return u > -by && u < WIDE + by && v > -0.1f && v < DEEP + by || drive(px, pz) < by * 0.6f;
+        for (float[] s : SPOTS) {
+            float c = M4.cos(s[2]), e = M4.sin(s[2]), u = (px - s[0]) * c + (pz - s[1]) * e, v = (pz - s[1]) * c - (px - s[0]) * e;
+            if (u > -by && u < WIDE + by && v > -0.1f && v < DEEP + by) return true;
+        }
+        return drive(px, pz) < by * 0.6f;
     }
 
     static void build(Town t, Mesh whole, Mesh near) {
+        for (float[] s : SPOTS) { turn(s); one(t, whole, near); }
+    }
+
+    private static void one(Town t, Mesh whole, Mesh near) {
         float[] at = new float[16];
         M4.place(at, x, floor, z, yaw, 0f, 0f);
         whole.at = near.at = at;

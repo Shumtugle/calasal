@@ -1,7 +1,7 @@
 // Words, and the dark glass they stand on.
 in vec2 vUv;
 uniform sampler2D uInk;
-uniform int uKind;                       // 0 words, 1 a panel, 2 a line, 3 words in chalk, 4 a leaf of paper, 5 an old seal
+uniform int uKind;                       // 0 words, 1 a panel, 2 a line, 3 words in chalk, 4 a leaf of paper, 5 an old seal; of a comic: 6 a picture, 7 words with a line round them, 8 a box, 9 a burst, 10 its page
 uniform vec4 uInkCol;
 uniform float uWritten;                  // how much of it is written: rows, and a part of a row
 uniform float uRows;
@@ -9,7 +9,41 @@ uniform vec2 uHalf;                      // half its size, in pixels
 uniform float uRound;
 out vec4 o;
 float grain(vec2 q) { return fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453); }
+float inkAt(vec2 q) {
+    vec2 p = q / (uHalf - uWritten);
+    return max(abs(p.x), abs(p.y)) > 1.0 ? 0.0 : texture(uInk, vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5)).r;
+}
 void main() {
+    if (uKind == 6) { o = vec4(texture(uInk, vUv * 0.5 + 0.5).rgb, uInkCol.a); return; }
+    if (uKind == 7) {
+        // uRound: how thick the line; uWritten: how far the box goes out over the words
+        vec2 q = vUv * uHalf;
+        float a = inkAt(q), b = a;
+        for (int i = 0; i < 12; i++) {
+            float t = 0.5236 * float(i);
+            vec2 e = vec2(cos(t), sin(t)) * uRound;
+            b = max(b, max(inkAt(q + e), inkAt(q + e * 0.55)));
+        }
+        o = vec4(mix(vec3(0.05, 0.045, 0.05), uInkCol.rgb, a), uInkCol.a * b);
+        return;
+    }
+    if (uKind == 8) {
+        vec2 q = uHalf - abs(vUv) * uHalf;
+        float e = min(q.x, q.y);
+        o = vec4(mix(vec3(0.05, 0.045, 0.05), uInkCol.rgb * (0.985 + 0.03 * grain(gl_FragCoord.xy * 0.5)), smoothstep(uRound - 0.6, uRound + 0.6, e)), uInkCol.a);
+        return;
+    }
+    if (uKind == 9) {
+        float r = length(vUv), t = atan(vUv.y, vUv.x) * 2.5465, k = abs(fract(t) - 0.5) * 2.0, h = 0.72 + 0.10 * sin(floor(t) * 12.9898 + 1.0);
+        float edge = mix(h - 0.10, h + 0.14, k * k), e = uRound / uHalf.y;
+        float a = smoothstep(edge + 0.01, edge - 0.01, r);
+        o = vec4(mix(uInkCol.rgb, vec3(0.05, 0.045, 0.05), smoothstep(edge - e - 0.01, edge - e + 0.01, r)), uInkCol.a * a);
+        return;
+    }
+    if (uKind == 10) {
+        o = vec4(vec3(0.965, 0.955, 0.925) * (0.985 + 0.03 * grain(gl_FragCoord.xy * 0.5)), 1.0);
+        return;
+    }
     if (uKind == 4) {
         // uRound: how far its shadow goes round it; uWritten: how far it lies flat, 0 on edge
         vec2 size = uHalf - uRound, p = vUv * uHalf, q = abs(p) - size;

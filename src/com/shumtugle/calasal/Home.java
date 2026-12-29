@@ -7,9 +7,8 @@ package com.shumtugle.calasal;
  * with nothing on it yet, a table with a book. All its places are in the house's own frame: along
  * the front, up from the floor, in from the street.
  */
-final class Home {
+final class Home extends Rooms {
     static final float WIDE = 12.4f, DEEP = 10f, WALL = 0.36f, HIGH = 6.55f, TOP = 7.0f, RAIL = 7.62f;
-    static final int FRONT = 0, BACK = 1, EAST = 2, FAR = 3;
     /** The way in: its middle, half its width, its height. */
     static final float DOOR = 7.65f, DOOR_HALF = 1.05f, DOOR_HIGH = 3.0f;
     /** Every opening: in which wall, from where to where along it, from how high to how high. */
@@ -24,12 +23,19 @@ final class Home {
     static final float[] AT_WINDOW = {3.35f, 1.9f}, AT_SHELF = {10.6f, 5.6f}, AT_TABLE = {9.6f, 3.3f}, AT_HEARTH = {5.0f, 7.3f};
     /** Where on the shelf the first thing stands: in from the wall, how high, how far along. */
     static final float[] RELIC = {WIDE - WALL - 0.36f, 0.10f + 4.53f * 0.5f + 0.07f, 3.1f + 5.2f * 0.125f}, RELIC3 = {WIDE - WALL - 0.34f, 0.10f + 4.53f * 0.5f + 0.07f, 3.1f + 5.2f * 0.375f}, RELIC2 = {WIDE - WALL - 0.34f, 0.10f + 4.53f * 0.5f + 0.07f, 3.1f + 5.2f * 0.625f};
-    private static final float F = Land.FRONT, W = Land.WALK;
     private static final int CREAM = 0xF1E6CF, STONE = 0xDCCFB6, CORAL = 0xE2735A, WHITE = 0xEFE8D8, OAK = 0xA97B4E, DARK = 0x5A3D28, SAGE = 0x9DB3A6;
+
+    // its lamps: x, y, z, how strong
+    private static final float[][] LAMPS = {{5.4f, 4.55f, 5.9f, 3.6f}, {7.45f, 2.35f, 4.4f, 1.1f}, {11.0f, 3.1f, 4.6f, 0.5f}, {11.0f, 3.1f, 6.8f, 0.5f}, {10.7f, 2.3f, 2.0f, 0.55f}};
 
     static Lot lot;
 
-    private Home() { }
+    private Home() { super(WIDE, DEEP, WALL, HIGH, OPEN, LAMPS); }
+
+    @Override
+    float[] kept(int wall) { return wall == BACK ? new float[]{BACK, HEARTH_X - 1.95f, HEARTH_X + 1.95f} : null; }
+
+    private static final Home IT = new Home();
 
     // ---- where one is ----
 
@@ -49,16 +55,16 @@ final class Home {
     /** How far in out of the open a place in it is; how much of the day comes to it, into o. */
     static void light(float x, float y, float z, float[] o) {
         float u = inX(x, z), v = inZ(x, z), h = Math.max(0.8f, y - lot.floor), d = 0f;
-        for (int k = 0; k < 4; k++) d += 0.25f * day(u, h, v, k == 0 ? -1f : k == 1 ? 1f : 0f, 0.3f, k == 2 ? -1f : k == 3 ? 1f : 0f);
+        for (int k = 0; k < 4; k++) d += 0.25f * IT.day(u, h, v, k == 0 ? -1f : k == 1 ? 1f : 0f, 0.3f, k == 2 ? -1f : k == 3 ? 1f : 0f);
         o[0] = Noise.step(-0.5f, 0.9f, v);
         o[1] = Math.min(1f, d * 1.25f);
     }
 
     // ---- what is solid of it ----
 
-    private static void block(float x0, float z0, float x1, float z1, float y0, float y1) { Solid.block(Math.min(x0, x1), F + Math.min(z0, z1), Math.max(x0, x1), F + Math.max(z0, z1), W + y0, W + y1); }
+    static void solid(Town t, float drop) { IT.stone(t, drop); }
 
-    static void solid(Town t, float drop) {
+    private void stone(Town t, float drop) {
         float low = -1f - drop;
         block(0f, 0f, WIDE, DEEP, low, 0f);
         block(0f, 0f, WIDE, DEEP, HIGH, TOP);
@@ -93,141 +99,8 @@ final class Home {
 
     // ---- the light in it, worked out when it is built ----
 
-    // its lamps: x, y, z, how strong
-    private static final float[][] LAMPS = {{5.4f, 4.55f, 5.9f, 3.6f}, {7.45f, 2.35f, 4.4f, 1.1f}, {11.0f, 3.1f, 4.6f, 0.5f}, {11.0f, 3.1f, 6.8f, 0.5f}, {10.7f, 2.3f, 2.0f, 0.55f}};
-
-    private static float glow(float x, float y, float z, float nx, float ny, float nz) {
-        float g = 0.07f;
-        for (int i = 0; i < LAMPS.length; i++) {
-            float dx = LAMPS[i][0] - x, dy = LAMPS[i][1] - y, dz = LAMPS[i][2] - z, d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-3f;
-            g += LAMPS[i][3] * 0.80f * (0.28f + 0.72f * Math.max(0f, (dx * nx + dy * ny + dz * nz) / d)) / (1f + 0.42f * d * d);
-        }
-        return Math.min(1f, g);
-    }
-
-    /** How much of the sky a face there sees through the windows, and a little of what the walls throw back. */
-    private static float day(float x, float y, float z, float nx, float ny, float nz) {
-        float all = 0f;
-        for (int i = 0; i < OPEN.length; i++) {
-            float[] o = OPEN[i];
-            int w = (int) o[0];
-            float du = (o[2] - o[1]) / 3f, dy = (o[4] - o[3]) / 2f, area = du * dy;
-            for (int k = 0; k < 6; k++) {
-                float u = o[1] + du * (k % 3 + 0.5f), q = o[3] + dy * (k / 3 + 0.5f);
-                float px = w < 2 ? u : w == EAST ? 0.1f : WIDE - 0.1f, pz = w == FRONT ? 0.1f : w == BACK ? DEEP - 0.1f : u;
-                float dx = px - x, dh = q - y, dz = pz - z, d2 = dx * dx + dh * dh + dz * dz + 0.15f, d = (float) Math.sqrt(d2);
-                float a = (dx * nx + dh * ny + dz * nz) / d, b = Math.abs(w < 2 ? dz : dx) / d;
-                if (a > 0f) all += area * a * b / (3.1416f * d2);
-            }
-        }
-        return Math.min(1f, 0.10f + 3.4f * all);
-    }
 
     // ---- what is seen of it ----
-
-    private Mesh m;
-
-    private void stuff(int layer, int color, float rough) { m.of(layer, color, rough, Mesh.ROOM); }
-
-    private void face(float ax, float ay, float az, float ux, float uy, float uz, float vx, float vy, float vz, float cell) {
-        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-        if (l < 1e-6f) return;
-        nx /= l; ny /= l; nz /= l;
-        float U = (float) Math.sqrt(ux * ux + uy * uy + uz * uz), V = (float) Math.sqrt(vx * vx + vy * vy + vz * vz);
-        int n = Math.max(1, (int) Math.ceil(U / cell)), k = Math.max(1, (int) Math.ceil(V / cell)), first = m.verts;
-        for (int j = 0; j <= k; j++) for (int i = 0; i <= n; i++) {
-            float a = i / (float) n, b = j / (float) k, x = ax + ux * a + vx * b, y = ay + uy * a + vy * b, z = az + uz * a + vz * b;
-            m.open = glow(x, y, z, nx, ny, nz);
-            m.day = day(x, y, z, nx, ny, nz);
-            if (m.layer == Mesh.WOOD && V > U) m.corner(x, W + y, F + z, nx, ny, nz, ay + V * b, ax + az + U * a);
-            else m.corner(x, W + y, F + z, nx, ny, nz, ax + az + ay + U * a, ay + V * b);
-        }
-        for (int j = 0; j < k; j++) for (int i = 0; i < n; i++) {
-            int q = first + j * (n + 1) + i;
-            m.tri(q, q + 1, q + n + 2);
-            m.tri(q, q + n + 2, q + n + 1);
-        }
-        m.open = 1f;
-        m.day = 0f;
-    }
-
-    private void box(float x0, float y0, float z0, float x1, float y1, float z1) {
-        float x = x1 - x0, y = y1 - y0, z = z1 - z0, c = 1.6f;
-        face(x0, y0, z1, x, 0f, 0f, 0f, y, 0f, c);
-        face(x1, y0, z0, -x, 0f, 0f, 0f, y, 0f, c);
-        face(x1, y0, z1, 0f, 0f, -z, 0f, y, 0f, c);
-        face(x0, y0, z0, 0f, 0f, z, 0f, y, 0f, c);
-        face(x0, y1, z1, x, 0f, 0f, 0f, 0f, -z, c);
-        if (y0 > 0.02f) face(x0, y0, z0, x, 0f, 0f, 0f, 0f, z, c);
-    }
-
-    /** A soft thing: rounded, lit as its middle is. */
-    private void soft(float x, float y, float z, float hx, float hy, float hz, float sharp, int n) {
-        lit(x, y + hy * 0.6f, z);
-        m.stone(x, W + y, F + z, hx, hy, hz, sharp, 0f, 1, n);
-        m.open = 1f;
-        m.day = 0f;
-    }
-
-    private void lit(float x, float y, float z) {
-        float g = 0f, d = 0f;
-        for (int k = 0; k < 5; k++) {
-            float a = k == 0 ? 1f : k == 1 ? -1f : 0f, b = k == 4 ? 1f : 0f, c = k == 2 ? 1f : k == 3 ? -1f : 0f;
-            g += 0.2f * glow(x, y, z, a, b, c);
-            d += 0.2f * day(x, y, z, a, b, c);
-        }
-        m.open = g;
-        m.day = d;
-    }
-
-    /** A flat piece of the wall with that number: along it from u0 to u1, from y0 to y1, so deep in from its outer face; looking in, or out. */
-    private void piece(int wall, float u0, float u1, float y0, float y1, float deep, boolean in, float cell) {
-        float u = u1 - u0, h = y1 - y0;
-        if (u < 0.01f || h < 0.01f) return;
-        boolean turn = (wall == FRONT || wall == FAR) == in;
-        if (wall < 2) {
-            float z = wall == FRONT ? deep : DEEP - deep;
-            if (turn) face(u0, y0, z, u, 0f, 0f, 0f, h, 0f, cell); else face(u1, y0, z, -u, 0f, 0f, 0f, h, 0f, cell);
-        } else {
-            float x = wall == EAST ? deep : WIDE - deep;
-            if (turn) face(x, y0, u0, 0f, 0f, u, 0f, h, 0f, cell); else face(x, y0, u1, 0f, 0f, -u, 0f, h, 0f, cell);
-        }
-    }
-
-    /** All of a wall that is not an opening, from so far to so far along it, up from y0 to y1. */
-    private void pieces(int wall, float a, float b, float y0, float y1, float deep, boolean in, float cell) {
-        float[] us = new float[OPEN.length * 2 + 2], ys = new float[OPEN.length * 2 + 2];
-        int n = 0, k = 0;
-        us[n++] = a;
-        us[n++] = b;
-        ys[k++] = y0;
-        ys[k++] = y1;
-        for (int i = 0; i < OPEN.length; i++) if (OPEN[i][0] == wall) {
-            for (int e = 1; e < 3; e++) if (OPEN[i][e] > a && OPEN[i][e] < b) us[n++] = OPEN[i][e];
-            for (int e = 3; e < 5; e++) if (OPEN[i][e] > y0 && OPEN[i][e] < y1) ys[k++] = OPEN[i][e];
-        }
-        java.util.Arrays.sort(us, 0, n);
-        java.util.Arrays.sort(ys, 0, k);
-        for (int j = 0; j + 1 < k; j++) {
-            // as long pieces as may be between the holes
-            float from = us[0];
-            for (int i = 0; i + 1 < n; i++) {
-                float u = (us[i] + us[i + 1]) * 0.5f, y = (ys[j] + ys[j + 1]) * 0.5f;
-                boolean hole = false;
-                for (int o = 0; o < OPEN.length && !hole; o++) hole = OPEN[o][0] == wall && u > OPEN[o][1] && u < OPEN[o][2] && y > OPEN[o][3] && y < OPEN[o][4];
-                if (hole) { piece(wall, from, us[i], ys[j], ys[j + 1], deep, in, cell); from = us[i + 1]; }
-            }
-            piece(wall, from, us[n - 1], ys[j], ys[j + 1], deep, in, cell);
-        }
-    }
-
-    /** A bar lying in the plane of a wall, so deep from its outer face, so thick. */
-    private void bar(int wall, float u0, float u1, float y0, float y1, float d0, float d1) {
-        if (wall == FRONT) box(u0, y0, d0, u1, y1, d1);
-        else if (wall == BACK) box(u0, y0, DEEP - d1, u1, y1, DEEP - d0);
-        else if (wall == EAST) box(d0, y0, u0, d1, y1, u1);
-        else box(WIDE - d1, y0, u0, WIDE - d0, y1, u1);
-    }
 
     /** All of it into t: from afar, whole, and what is only made out close by. */
     static void draw(Town t, float drop) {
@@ -335,23 +208,6 @@ final class Home {
         }
     }
 
-    private void band(float y0, float y1, float out) {
-        solidBox(-out, y0, -out, WIDE + out, y1, 0.01f);
-        solidBox(-out, y0, DEEP - 0.01f, WIDE + out, y1, DEEP + out);
-        solidBox(-out, y0, 0f, 0.01f, y1, DEEP);
-        solidBox(WIDE - 0.01f, y0, 0f, WIDE + out, y1, DEEP);
-    }
-
-    private void solidBox(float x0, float y0, float z0, float x1, float y1, float z1) { m.box(x0, W + y0, F + z0, x1, W + y1, F + z1); }
-
-    /** A slab on the outside of a wall. */
-    private void out(int wall, float u0, float u1, float y0, float y1, float d) {
-        if (wall == FRONT) solidBox(u0, y0, -d, u1, y1, 0.01f);
-        else if (wall == BACK) solidBox(u0, y0, DEEP - 0.01f, u1, y1, DEEP + d);
-        else if (wall == EAST) solidBox(-d, y0, u0, 0.01f, y1, u1);
-        else solidBox(WIDE - 0.01f, y0, u0, WIDE + d, y1, u1);
-    }
-
     /** Its outer faces with the holes in them, and the holes' depth. */
     private void outside(float far) {
         for (int wall = 0; wall < 4; wall++) {
@@ -361,14 +217,6 @@ final class Home {
                 plain(wall, l, s == 0 ? 0f : 3.5f, s == 0 ? 3.5f : RAIL);
             }
         }
-    }
-
-    /** As pieces(), of a stuff for out of doors. */
-    private void plain(int wall, float l, float y0, float y1) {
-        int from = m.verts;
-        pieces(wall, 0f, l, y0, y1, 0f, false, 99f);
-        // out of doors nothing is kept from it
-        for (int i = from; i < m.verts; i++) { m.v.put(i * Mesh.BYTES + 19, (byte) 255); m.v.put(i * Mesh.BYTES + 23, (byte) 0); }
     }
 
     /** The same house for afar, and what throws its shadow: with the windows open in it. */
@@ -508,42 +356,6 @@ final class Home {
         bar(FAR, 2.18f, 2.26f, 1.2f, 1.45f, WALL + 0.05f, WALL + 0.12f);
     }
 
-    /** Where a strip along a wall is broken off: by its openings that reach so low, by the hearth; in order. */
-    private static float[][] gaps(int wall, float y0, float y1) {
-        java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
-        for (int i = 0; i < OPEN.length; i++) if (OPEN[i][0] == wall && OPEN[i][3] < y1 && OPEN[i][4] > y0) l.add(OPEN[i]);
-        if (wall == BACK) l.add(new float[]{BACK, HEARTH_X - 1.95f, HEARTH_X + 1.95f});
-        for (int i = 0; i < l.size(); i++) for (int k = i + 1; k < l.size(); k++) if (l.get(k)[1] < l.get(i)[1]) { float[] a = l.get(i); l.set(i, l.get(k)); l.set(k, a); }
-        return l.toArray(new float[0][]);
-    }
-
-    /** The four sides of a hole through a wall. */
-    private void depth(int wall, float u0, float u1, float y0, float y1) {
-        float t = WALL, l = u1 - u0, h = y1 - y0;
-        if (wall < 2) {
-            float z0 = wall == FRONT ? 0f : DEEP - t;
-            face(u0, y0, z0 + t, 0f, 0f, -t, 0f, h, 0f, 0.8f);
-            face(u1, y0, z0, 0f, 0f, t, 0f, h, 0f, 0.8f);
-            face(u0, y0 + 0.004f, z0 + t, l, 0f, 0f, 0f, 0f, -t, 0.8f);
-            face(u0, y1, z0, l, 0f, 0f, 0f, 0f, t, 0.8f);
-        } else {
-            float x0 = wall == EAST ? 0f : WIDE - t;
-            face(x0, y0, u0, t, 0f, 0f, 0f, h, 0f, 0.8f);
-            face(x0 + t, y0, u1, -t, 0f, 0f, 0f, h, 0f, 0.8f);
-            face(x0, y0, u1, t, 0f, 0f, 0f, 0f, -l, 0.8f);
-            face(x0, y1, u0, t, 0f, 0f, 0f, 0f, l, 0.8f);
-        }
-    }
-
-    private void lathe(float x, float z, float[] line, int n) {
-        lit(x, line[1] + 0.2f, z);
-        float[] l = line.clone();
-        for (int i = 1; i < l.length; i += 2) l[i] += W;
-        m.lathe(x, F + z, l, n);
-        m.open = 1f;
-        m.day = 0f;
-    }
-
     private void things() {
         rug();
         sofa();
@@ -569,23 +381,6 @@ final class Home {
             stuff(Mesh.PLASTER, k == 0 ? 0xE2735A : 0xF5EEDF, 0.8f);
             if (k == 0) bar(FRONT, u - 0.12f, u + 0.10f, y - 0.09f, y - 0.03f, WALL + 0.044f, WALL + 0.047f); else bar(FRONT, u + 0.04f, u + 0.12f, y - 0.10f, y + 0.24f, WALL + 0.044f, WALL + 0.047f);
         }
-    }
-
-    /** A long leaf that rises and hangs over: from a place, that way round, so high, so far out. */
-    private void leafy(float x, float y, float z, float way, float high, float out, float wide, int color) {
-        float c = M4.cos(way), s = M4.sin(way);
-        int n = 6, last = -1;
-        stuff(Mesh.GRASS, color, 0.6f);
-        for (int side = 0; side < 2; side++) for (int i = 0; i <= n; i++) {
-            float u = i / (float) n, d = out * u * (0.35f + 0.65f * u), h = y + high * (float) Math.sin(1.9f * u) * 1.05f, w = wide * (float) Math.sin(3.0f * Math.min(1f, 0.12f + 0.9f * u));
-            float px = x + c * d, pz = z + s * d, sg = side == 0 ? 1f : -1f;
-            lit(px, h, pz);
-            int a = m.corner(px - s * w, W + h + 0.02f, F + pz + c * w, c * 0.4f * sg, sg, s * 0.4f * sg, 0f, u * 3f);
-            m.corner(px + s * w, W + h + 0.02f, F + pz - c * w, c * 0.4f * sg, sg, s * 0.4f * sg, 1f, u * 3f);
-            if (i > 0) { m.tri(a - 2, a - 1, a + 1); m.tri(a - 2, a + 1, a); }
-        }
-        m.open = 1f;
-        m.day = 0f;
     }
 
     private void rug() {

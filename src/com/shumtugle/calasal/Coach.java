@@ -151,7 +151,7 @@ final class Coach {
     /** The first evening: the signs that are there to be touched. */
     private int after() {
         if (w.offer.what == Offer.PICKUP && w.offer.car != null && w.offer.car.duty && w.tale.waits()) return BED;
-        if (!w.tale.tired()) return -1;
+        if (!w.tale.homebound()) return -1;
         return w.offer.what == Offer.HOUSE ? DOOR : w.offer.what == Offer.SOFA ? SOFA : -1;
     }
 }

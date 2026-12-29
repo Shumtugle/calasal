@@ -428,7 +428,7 @@ final class Foot {
     }
 
     /** Whether the sky is over one. */
-    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z); }
+    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z) && !Loft.in(w.x, w.y + 1f, w.z); }
 
     /** Whether there is room for one ahead, so far to the right of straight on. */
     private boolean passes(float turn) {

@@ -9,6 +9,8 @@ final class Lot {
     int storeys, kind, seed;
     /** The last house of the road, Freedie's own. */
     boolean home;
+    /** The house Freedie lives on top of. */
+    boolean loft;
     boolean left, right, climbLeft, climbRight, mirror;
     float shops;
     /** The way into it, if it has one for the tall; the street it stands on, how far along, on which side. */
@@ -42,7 +44,7 @@ final class Lot {
         box[1] = kind == FAR ? floor - 5f : low - 1f;
         box[2] = b;
         box[3] = c;
-        box[4] = kind == FAR ? floor + high + 2.6f : floor + storeys * Town.STOREY + (hall != null && hall.lift ? 7f : 4.2f);
+        box[4] = kind == FAR ? floor + high + 2.6f : floor + storeys * Town.STOREY + (loft ? 8f : hall != null && hall.lift ? 7f : 4.2f);
         box[5] = d;
         mx = wx(wide * 0.5f, deep * 0.5f);
         mz = wz(wide * 0.5f, deep * 0.5f);

@@ -16,6 +16,7 @@ public final class Ride {
         w.tale.pup = p.pup;
         w.screen(1096, 2560);
         w.landing();
+        w.hunt.bring(p.runners, p.streets);
         w.mood(World.STORM);
         w.foot = true;
         return w;
@@ -33,7 +34,7 @@ public final class Ride {
             Duty d = w.cars.duty;
             if (run == 0) w.update(dt);
             for (int i = 0; i < 60 * run * 9; i++) w.cars.update(dt);
-            d.state = Duty.STANDS;
+            d.stand();
             d.aboard = false;
             d.car.s = d.car.v = 0f;
             Quarter.before(5.6f, -0.5f, new float[2]);
@@ -71,7 +72,21 @@ public final class Ride {
                 if (w.tale.step == Prologue.OVER && w.tale.rode) there = t;
             }
             boolean in = Solid.inside(w.x, w.z, w.y + 0.45f, w.y + 2.2f);
-            System.out.printf("%d: %s; card %.0f s, aboard %.1f, home %.0f; stood %.1f s, others %.1f m; mood %d; %.0f m from the house%s, foot %d%n", run, way, card, on, there, stood, near, w.mood, far(w.x, w.z, Quarter.homeX, Quarter.homeZ), in ? " IN A WALL" : "", w.feet.state);
+            System.out.printf("%d: %s; card %.0f s, aboard %.1f, home %.0f; stood %.1f s, others %.1f m; mood %d; %.0f m from the house%s, foot %d%n", run, way, card, on, there, stood, near, w.mood, far(w.x, w.z, Loft.base.mx, Loft.base.mz), in ? " IN A WALL" : "", w.feet.state);
+            // on, by the signs: in, up, in at the door, till the town calls
+            float[] g = new float[3];
+            String saw = "";
+            float home = t, top = -99f;
+            for (int i = 0; i < 60 * 90 && w.hunt.phase == Hunt.NONE; i++) {
+                int q = w.offer.what;
+                if (w.tale.free() && !w.feet.led() && (q == Offer.LIFT || q == Offer.HOUSE) && i % 40 == 0) { saw += q == Offer.LIFT ? "L" : "H"; w.release(); w.offer.take(); }
+                else if (w.tale.free() && !w.feet.led() && w.tale.goal(g) >= 0 && q != Offer.LIFT && q != Offer.HOUSE) { w.yaw = (float) Math.atan2(g[0] - w.x, -(g[2] - w.z)); if (!w.down) w.press(500, 500); }
+                w.update(dt);
+                w.offer.update();
+                top = Math.max(top, w.y);
+                t += dt;
+            }
+            System.out.printf("   in after %.0f s, by %s, room %d, y %.1f of %.1f, call %d%n", t - home, saw, Loft.at(w.x, w.y, w.z), w.y, Loft.lot.floor, w.hunt.phase);
             t = 0f;
             w.release();
             while (d.state != Duty.STANDS && t < 200f) { w.update(dt); t += dt; }
@@ -80,8 +95,8 @@ public final class Ride {
         World w = world();
         w.tale.home = true;
         w.tale.step = Prologue.OVER;
-        w.put(-395f, 215f, 0f);
-        for (int i = 0; i < 600; i++) { w.yaw = (float) Math.atan2(Quarter.homeX - w.x, -(Quarter.homeZ - w.z)); if (!w.down) w.press(500, 500); w.update(dt); }
+        w.put(38f, 435f, 0f);
+        for (int i = 0; i < 600; i++) { w.yaw = (float) Math.atan2(Loft.base.mx - w.x, -(Loft.base.mz - w.z)); if (!w.down) w.press(500, 500); w.update(dt); }
         System.out.println("walked there: " + w.tale.rode);
     }
 }

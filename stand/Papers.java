@@ -22,7 +22,7 @@ public final class Papers {
         w.yaw += Math.max(-0.08f, Math.min(0.08f, to + wobble));
         if (kind > 1) return;
         float s = M4.sin(w.yaw), c = M4.cos(w.yaw), under = Solid.floor(w.x + s * 2.6f, w.z - c * 2.6f, w.y + 1f), here = Solid.floor(w.x + s * 2.6f, w.z - c * 2.6f, w.y + 9f);
-        if (w.feet.state == Foot.GROUND && g != Offer.LIFT && (under < w.y - 3f && o[1] > w.y - 12f && f % (kind == 1 ? 25 : 3) == 0 || here > w.y + 1.2f && f % 20 == 0)) w.jump();
+        if (w.feet.state == Foot.GROUND && g != Offer.LIFT && (under < w.y - 3f && o[1] > w.y - 12f && f % (kind == 1 ? 25 : 3) == 0 || here > w.y + 0.7f && f % 20 == 0)) w.jump();
         if (w.feet.state == Foot.AIR && under < w.y - 3f && f % (kind == 1 ? 34 : 24) == 0 && o[1] > w.y - 14f) w.jump();
     }
 
@@ -52,12 +52,8 @@ public final class Papers {
             told.append(String.format(" called after %.0f s;", t));
             for (int i = 0; i < 9000 && q.phase == Folder.CALL; i++) { w.update(1 / 60f); if (i % 40 == 39) { if (run == 1 && q.more() && i < 700) q.tell(); else w.tale.touch(); } }
             if (run % 2 == 0) {
-                w.put(q.duty0().car.x + 2.2f, q.duty0().car.z + 2f, 0f);
-                w.feet.place();
-                for (int i = 0; i < 60 * 60 && q.phase == Folder.ERRAND && !(i > 60 && q.goal(o) == Offer.LIFT); i++) { if (w.offer.what == Offer.PICKUP && i % 60 == 30) w.offer.take(); w.update(1 / 60f); }
-                int took = 0;
-                for (; took < 60 * 60 && q.phase == Folder.TRIP; took++) w.update(1 / 60f);
-                told.append(String.format(" rode %d s, set down at %.0f %.0f;", took / 60, w.x, w.z));
+                // from one's own hall, out at the door
+                w.house.put(false);
             } else { w.put(Quarter.workshop.wx(17f, -11f), Quarter.workshop.wz(17f, -11f), 0f); w.feet.place(); }
             int f = 0;
             for (; f < 60 * 120 && q.phase == Folder.ERRAND; f++) { steer(0, f); w.update(1 / 60f); }

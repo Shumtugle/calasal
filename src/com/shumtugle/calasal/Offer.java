@@ -27,7 +27,7 @@ final class Offer {
 
     /** Whether this very thing is what one is out for. */
     private boolean meant() {
-        if (what == LIFT) return w.folder.phase == Folder.ERRAND || w.folder.fell();
+        if (what == LIFT) return w.folder.phase == Folder.ERRAND || w.folder.fell() || w.lift.hall != null && w.lift.hall.lot.loft && (Loft.up(w.x, w.y, w.z) ? w.busy() && !w.folder.on() : w.house.wanted());
         if (what == PICKUP) return car != null && car.duty && (w.hunt.phase == Hunt.ERRAND || w.folder.phase == Folder.ERRAND || w.glass.phase == Glass.ERRAND || w.tale.homing || !w.tale.rode);
         if (what == HOUSE) return w.tale.homing || !w.house.slept;
         if (what == WHEEL) return w.glass.on();
@@ -82,7 +82,7 @@ final class Offer {
         }
         if (w.house.sits && w.tale.free()) {
             // the window, from the sofa: the hours go by
-            if (w.house.slept && w.house.still > 1.2f && !w.busy()) nearer(HOUR, House.x(3.35f, 0.4f), Home.lot.floor + 3.6f, House.z(3.35f, 0.4f), 1f);
+            if (w.house.slept && w.house.still > 1.2f && !w.busy()) nearer(HOUR, House.x(Loft.PANE[0], Loft.PANE[1]), Loft.lot.floor + 3.0f, House.z(Loft.PANE[0], Loft.PANE[1]), 1f);
             return;
         }
         if (!w.foot || !w.tale.free() || w.feet.state != Foot.GROUND || w.feet.led()) return;
@@ -93,9 +93,11 @@ final class Offer {
             ladder = l;
         }
         // in the race over the roofs nobody wants down; from the street, up
-        if (!(w.folder.phase == Folder.RACE && !w.folder.fell()) && w.lift.offered(o)) {
+        if (!(w.folder.phase == Folder.RACE && !w.folder.fell()) && (!w.house.in() || w.busy() && !w.folder.on()) && w.lift.offered(o)) {
             float dx = o[0] - w.x, dz = o[2] - w.z;
-            nearer(LIFT, o[0], o[1], o[2], (float) Math.sqrt(dx * dx + dz * dz) * 0.5f);
+            // out on an errand down in the street, the way up can wait
+            boolean later = w.busy() && !w.folder.on() && w.lift.y < 1f && w.y < w.lift.hall.lot.floor + 3f;
+            nearer(LIFT, o[0], o[1], o[2], (float) Math.sqrt(dx * dx + dz * dz) * (later ? 2f : 0.5f) + (later ? 2f : 0f));
         }
         if (w.glass.phase == Glass.LOAD) {
             int k = w.glass.next();
@@ -115,21 +117,21 @@ final class Offer {
             float dx = c.x - w.x, dz = c.z - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
             if (d < 14f && Math.abs(c.y - w.y) < 2f) nearer(WHEEL, c.x, c.y + 3.0f, c.z, d * (w.glass.on() ? 0.2f : 0.55f));
         }
-        if (Home.lot != null && w.tale.rode) {
+        if (Loft.lot != null && w.tale.rode) {
             if (w.house.in()) {
-                float u = Home.inX(w.x, w.z), v = Home.inZ(w.x, w.z), a = u - Home.AT_WINDOW[0], b = v - Home.AT_WINDOW[1];
-                if (a * a + b * b < 2.6f * 2.6f) nearer(WINDOW, House.x(3.35f, 0.4f), Home.lot.floor + 2.9f, House.z(3.35f, 0.4f), 0.5f);
-                else if (w.hunt.done && !w.busy() && (u - Home.AT_SHELF[0]) * (u - Home.AT_SHELF[0]) + (v - Home.AT_SHELF[1]) * (v - Home.AT_SHELF[1]) < 1.9f * 1.9f) {
+                float u = Loft.inX(w.x, w.z), v = Loft.inZ(w.x, w.z), a = u - Loft.AT_WINDOW[0], b = v - Loft.AT_WINDOW[1];
+                if (a * a + b * b < 2.6f * 2.6f) nearer(WINDOW, House.x(Loft.PANE[0], Loft.PANE[1]), Loft.lot.floor + 2.9f, House.z(Loft.PANE[0], Loft.PANE[1]), 0.5f);
+                else if (w.hunt.done && !w.busy() && (u - Loft.AT_SHELF[0]) * (u - Loft.AT_SHELF[0]) + (v - Loft.AT_SHELF[1]) * (v - Loft.AT_SHELF[1]) < 1.9f * 1.9f) {
                     // which of the things on the shelf one stands before
                     kept = w.house.kept(v);
-                    float[] r = kept == 1 ? Home.RELIC2 : kept == 2 ? Home.RELIC3 : Home.RELIC;
-                    nearer(AGAIN, House.x(r[0], r[2]), Home.lot.floor + r[1] + 0.85f, House.z(r[0], r[2]), 0.5f);
+                    float[] r = kept == 1 ? Loft.RELIC2 : kept == 2 ? Loft.RELIC3 : Loft.RELIC;
+                    nearer(AGAIN, House.x(r[0], r[2]), Loft.lot.floor + r[1] + 0.85f, House.z(r[0], r[2]), 0.5f);
                 }
-                else if (!w.busy() && (u - Home.AT_TABLE[0]) * (u - Home.AT_TABLE[0]) + (v - Home.AT_TABLE[1]) * (v - Home.AT_TABLE[1]) < 1.9f * 1.9f) nearer(BOOK, House.x(10.4f, 2.17f), Home.lot.floor + 1.85f, House.z(10.4f, 2.17f), 0.5f);
-                else nearer(SOFA, House.x(Home.SOFA_X, Home.SOFA_Z), Home.lot.floor + 2.15f, House.z(Home.SOFA_X, Home.SOFA_Z), 1f);
+                else if (!w.busy() && (u - Loft.AT_TABLE[0]) * (u - Loft.AT_TABLE[0]) + (v - Loft.AT_TABLE[1]) * (v - Loft.AT_TABLE[1]) < 1.9f * 1.9f) nearer(BOOK, House.x(Loft.TABLE_X - 0.3f, Loft.TABLE_Z + 0.17f), Loft.lot.floor + 1.85f, House.z(Loft.TABLE_X - 0.3f, Loft.TABLE_Z + 0.17f), 0.5f);
+                else if (!w.busy() && (Loft.at(w.x, w.y, w.z) == 0 || !w.house.slept)) nearer(SOFA, House.x(Loft.SOFA_X, Loft.SOFA_Z), Loft.lot.floor + 2.15f, House.z(Loft.SOFA_X, Loft.SOFA_Z), 1f);
             } else {
-                float dx = w.x - House.x(Home.DOOR, 0f), dz = w.z - House.z(Home.DOOR, 0f), d = dx * dx + dz * dz;
-                if (d < 14f * 14f && Home.inZ(w.x, w.z) < 0.3f) nearer(HOUSE, House.x(Home.DOOR, -0.3f), Home.lot.floor + 4.5f, House.z(Home.DOOR, -0.3f), (float) Math.sqrt(d) * 0.6f);
+                float dx = w.x - House.x(Loft.DOOR, 0f), dz = w.z - House.z(Loft.DOOR, 0f), d = dx * dx + dz * dz;
+                if (d < 14f * 14f && Loft.up(w.x, w.y, w.z) && w.y < Loft.lot.floor + 1.5f) nearer(HOUSE, House.x(Loft.DOOR, -0.3f), Loft.lot.floor + 4.3f, House.z(Loft.DOOR, -0.3f), (float) Math.sqrt(d) * (w.house.wanted() ? 0.1f : 0.6f));
             }
         }
         if (w.cars != null) {
@@ -153,7 +155,7 @@ final class Offer {
         else if (what == CRATE) { if (w.glass.carries()) w.glass.bear(); else w.glass.take(); }
         else if (what == SOFA) w.house.toSofa();
         else if (what == BOOK) w.book.go();
-        else if (what == HOUSE) w.feet.lead(w.house.way(Home.DOOR, 2.6f));
+        else if (what == HOUSE) w.feet.lead(w.house.way(Loft.DOOR - 1.1f, 2.4f));
         else if (what == WINDOW) w.tale.out();
         else if (what == HOUR) w.tale.later();
         what = NONE;

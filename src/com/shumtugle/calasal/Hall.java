@@ -77,13 +77,23 @@ final class Hall {
         kz = a.deep * 0.5f - 0.11f;
         w1 = kz + CAGE + 0.15f;
         w0 = kz - CAGE - 0.15f - 2.9f;
-        level = a.storeys * Town.STOREY + 0.5f + 2.32f;
+        level = a.loft ? Loft.level() : a.storeys * Town.STOREY + 0.5f + 2.32f;
         return true;
     }
 
     /** Which of all these houses have a way in, which of those a lift: spread out, so that none is far to seek. */
     static void choose(ArrayList<Lot> lots, Quarter q) {
         ALL.clear();
+        // Freedie's before all others: the lift on the side away from its rooms
+        for (int i = 0; i < lots.size(); i++) if (lots.get(i).loft) {
+            Lot a = lots.get(i);
+            Hall h = at(a, Loft.BAY, q);
+            h.way = -1f;
+            h.raise();
+            a.hall = h;
+            a.boxed();
+            ALL.add(h);
+        }
         for (int turn = 0; turn < 2; turn++) for (int o = 0; o < 64; o++) for (int i = 0; i < lots.size(); i++) {
             Lot a = lots.get(i);
             // in an order of their own, not the street's
@@ -125,7 +135,7 @@ final class Hall {
         for (int i = 0; i < ALL.size(); i++) {
             Hall h = ALL.get(i);
             float dx = x - h.lot.mx, dz = z - h.lot.mz;
-            if (dx * dx + dz * dz > 170f) continue;
+            if (dx * dx + dz * dz > (h.lot.loft ? 260f : 170f)) continue;
             float u = h.inX(x, z), v = h.inZ(x, z), up = y - h.lot.floor;
             if (v < -0.8f || v > h.lot.deep + 0.8f || up < -0.5f || up > (h.lift ? h.level - 2.4f : HIGH)) continue;
             float a = h.cx - HALF - (h.lift && h.way < 0f ? WELL : 0f), b = h.cx + HALF + (h.lift && h.way > 0f ? WELL : 0f);

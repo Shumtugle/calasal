@@ -21,7 +21,7 @@ public final class Housed {
         run(w, 1f);
         float[] o = new float[3];
         System.out.println("the way there: goal " + w.tale.goal(o) + ", offered " + w.offer.what + ", said " + w.tale.hint());
-        w.put(House.x(Home.DOOR + 4f, -9f), House.z(Home.DOOR + 4f, -9f), 2f);
+        w.put(House.x(Loft.DOOR + 4f, -9f), House.z(Loft.DOOR + 4f, -9f), 2f);
         w.feet.place();
         run(w, 0.2f);
         System.out.println("before it: offered " + w.offer.what);
@@ -49,7 +49,7 @@ public final class Housed {
         run(w, 0.5f);
         System.out.println("up: " + !w.house.sits + ", state " + w.feet.state);
         // to the window by its sign, from in front of the sofa
-        w.feet.lead(w.house.way(Home.AT_WINDOW[0], Home.AT_WINDOW[1] + 0.4f));
+        w.feet.lead(w.house.way(Loft.AT_WINDOW[0], Loft.AT_WINDOW[1] + 0.4f));
         run(w, 6f);
         System.out.println("offered " + w.offer.what);
         w.offer.take();
@@ -71,11 +71,11 @@ public final class Housed {
             for (int i = 0; i < 90; i++) { w.move(500f + (r.nextFloat() - 0.5f) * 900f, 1500f); w.update(1 / 60f); if (r.nextInt(70) == 0) w.jump(); if (w.house.sits) break; }
             w.lift();
             if (Math.hypot(w.x - x, w.z - z) < 0.05 && Solid.inside(w.x, w.z, w.y + 0.45f, w.y + Foot.TALL)) stuck++;
-            if (!w.house.in()) { out++; if (w.y > Home.lot.floor + 5f || w.y < Home.lot.floor - 3f) System.out.printf("at %.1f %.1f %.1f%n", w.x, w.y, w.z); w.house.put(false); }
+            if (!w.house.in()) { out++; if (w.y > Loft.lot.floor + 5f || w.y < Loft.lot.floor - 3f) System.out.printf("at %.1f %.1f %.1f%n", w.x, w.y, w.z); w.house.put(false); }
         }
         System.out.println("ten minutes about: went out " + out + " times, stuck " + stuck);
         // up the ladder
-        for (int i = 0; i < Solid.LADDERS.size(); i++) { float[] l = Solid.LADDERS.get(i); if (Math.hypot(l[0] - Home.lot.mx, l[1] - Home.lot.mz) < 9) { w.put(l[0] - l[4] * 3f, l[1] - l[5] * 3f, 0f); w.feet.place(); w.feet.lead(l); run(w, 12f); System.out.printf("on the roof: %.1f over the floor, inside %b%n", w.y - Home.lot.floor, Solid.inside(w.x, w.z, w.y + 0.45f, w.y + 2f)); } }
+        for (int i = 0; i < Solid.LADDERS.size(); i++) { float[] l = Solid.LADDERS.get(i); if (Math.hypot(l[0] - Loft.lot.mx, l[1] - Loft.lot.mz) < 9) { w.put(l[0] - l[4] * 3f, l[1] - l[5] * 3f, 0f); w.feet.place(); w.feet.lead(l); run(w, 12f); System.out.printf("on the roof: %.1f over the floor, inside %b%n", w.y - Loft.lot.floor, Solid.inside(w.x, w.z, w.y + 0.45f, w.y + 2f)); } }
     }
 
     private static void run(World w, float s) { for (int i = 0; i < s * 60; i++) w.update(1 / 60f); }

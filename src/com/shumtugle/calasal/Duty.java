@@ -3,11 +3,11 @@ package com.shumtugle.calasal;
 import java.util.ArrayList;
 
 /**
- * The pickup on duty and who drives it. It stands before the vets' house from the first, whoever
- * may need it; once the puppy is in, it takes Freedie home: round in the street, over the bridge,
- * up to the terrace and the last house; then it goes back by itself and stands there again. When
- * the town calls, it waits before the last house instead, takes Freedie over the other bridge to
- * the workshop, and comes home the long way round; the job done, it draws up near Freedie. It is
+ * The pickup on duty and who drives it: a violet one, as most of them are. It stands before the
+ * vets' house from the first, whoever may need it; once the puppy is in, it takes Freedie home: up
+ * the avenue, past the town hall, up the boulevard to the tall house; then it goes back by itself
+ * and stands there again. When the town calls, it waits before the house instead, takes Freedie
+ * round to the workshop, and comes back the long way; the job done, it draws up near Freedie. It is
  * a car among the others all the while: it keeps to the right, brakes, and is braked for.
  */
 final class Duty {
@@ -38,16 +38,17 @@ final class Duty {
     float t;
     private final Cars cars;
     private World w;
-    private Cars.Ring way, home, work;
-    // along the other way: the middle of the bridge, the boulevard's foot, the workshop; which piece of it is filmed now
-    private float over, foot, shop;
+    private Cars.Ring way, home, work, west;
+    // along the other way: where it has turned about, the corner, the workshop; which piece is filmed now
+    private float about, foot, shop;
     private int leg;
-    private static final float[][] LEGS = new float[4][2], RETURN = new float[3][2];
-    private float again;
-    // along the way: out of the turn before the clinic, onto the bridge's street, the middle of the river, up the hill, the last house
-    float turned, street, river, hill, house;
+    private static final float[][] RETURN = new float[2][2];
+    // along the way: off from the clinic, the avenue's corner, half up it, before the town hall; what is left out, from where to where; the last crossing, the house
+    float turned, corner, middle, square, skipFrom, skipTo, last, house;
     private boolean struck;
-    float waited, crossX, crossZ;
+    float waited;
+    /** The crossings where it goes first. */
+    final float[][] cross = new float[4][2];
     private float touching, horned = 9f;
     private int shot = -1;
     private final float[] put = new float[16], p3 = new float[3], cam = new float[5], o = new float[4];
@@ -64,16 +65,6 @@ final class Duty {
 
     // ---- its way ----
 
-    private static void lane(ArrayList<float[]> l, int line, float from, float to) {
-        float[] p = new float[4];
-        int n = Math.max(1, Math.round(Math.abs(to - from) / 2f));
-        float g = Math.signum(to - from);
-        for (int i = 0; i <= n; i++) {
-            Ways.at(line, from + (to - from) * i / n, p);
-            l.add(new float[]{p[0] - p[3] * g * LANE, p[1] + p[2] * g * LANE});
-        }
-    }
-
     private static void door(ArrayList<float[]> l, float out, float aside) {
         float[] p = new float[2];
         Quarter.before(out, aside, p);
@@ -82,45 +73,54 @@ final class Duty {
 
     private void lay() {
         ArrayList<float[]> l = new ArrayList<float[]>();
-        float[] s = new float[1];
-        // from its place, nose to the avenue, round to the left over the street
+        // from its place, nose to the avenue, straight on
         door(l, 4.4f, -5.0f);
         door(l, 4.4f, -4.4f);
-        for (int i = 1; i <= 9; i++) {
+        door(l, 4.4f, -2.0f);
+        float by = along(Ways.THIRD, Quarter.vetsX, Quarter.vetsZ), up = Ways.length(Ways.AVENUE), r = 9f, end = top();
+        float third = along(Ways.THIRD, -36f, 142f), avenue = along(Ways.AVENUE, -36f, 142f);
+        into(l, Ways.THIRD, by + 6f, third - r, LANE);
+        into(l, Ways.AVENUE, avenue + r, up - 3f, 1.9f);
+        into(l, Ways.BOULEVARD, 4f, end, 3f);
+        turn(l, end);
+        into(l, Ways.BOULEVARD, end - 1f, 4f, 3f);
+        into(l, Ways.AVENUE, up - 3f, avenue + r, 1.9f);
+        into(l, Ways.THIRD, third - r, by - 9f, LANE);
+        // round in the street, back to its place
+        for (int i = 0; i <= 10; i++) {
             double a = Math.PI * i / 10;
-            door(l, 8.25f - 3.85f * (float) Math.cos(a), -4.2f + 3.2f * (float) Math.sin(a));
+            door(l, 7.7f + 3.0f * (float) Math.cos(a), -12.5f - 3.0f * (float) Math.sin(a));
         }
-        Ways.from(Ways.THIRD, Quarter.vetsX, Quarter.vetsZ, s);
-        float by = s[0];
-        lane(l, Ways.THIRD, by - 7f, 0f);
-        lane(l, Ways.BRIDGE, 2f, Ways.length(Ways.BRIDGE) - 5f);
-        lane(l, Ways.HOME, 5f, Ways.ROUNDEL_AT - 9f);
-        // round before the last house
+        door(l, 4.6f, -9f);
+        door(l, 4.45f, -6.6f);
+        way = home = Cars.lay(l, FAST);
+        int half = home.n / 2;
+        turned = on(Ways.THIRD, by + 16f, LANE, 0, half);
+        corner = on(Ways.THIRD, third - 14f, LANE, 0, half);
+        middle = on(Ways.AVENUE, up - 14f, 1.9f, 0, half);
+        square = on(Ways.BOULEVARD, 30f, 3f, 0, half);
+        skipFrom = on(Ways.BOULEVARD, 66f, 3f, 0, half);
+        skipTo = on(Ways.BOULEVARD, 176f, 3f, 0, half);
+        Lot b = Loft.base;
+        float s = along(Ways.BOULEVARD, b.wx(b.hall.cx, -4f), b.wz(b.hall.cx, -4f));
+        last = on(Ways.BOULEVARD, s - 30f, 3f, 0, half);
+        house = on(Ways.BOULEVARD, s, 3f, 0, half);
+        float[][] at = {{-36f, 142f}, {-60f, 208f}, {-36f, 342f}, {6f, 414f}};
+        for (int i = 0; i < at.length; i++) { cross[i][0] = at[i][0]; cross[i][1] = at[i][1]; }
+    }
+
+    /** How far up the boulevard it turns about: a little past the house. */
+    private static float top() { return along(Ways.BOULEVARD, Loft.base.mx, Loft.base.mz) + 26f; }
+
+    /** About, at a place on the boulevard, from one side of it to the other. */
+    private static void turn(ArrayList<float[]> l, float s) {
         float[] p = new float[4];
-        Ways.at(Ways.HOME, Ways.ROUNDEL_AT, p);
-        for (int i = 0; i <= 12; i++) {
-            double a = Math.PI * (-0.12 + 1.24 * i / 12);
-            float aside = 3.8f * (float) Math.cos(a), on = 3.8f * (float) Math.sin(a);
+        Ways.at(Ways.BOULEVARD, s, p);
+        for (int i = 1; i < 14; i++) {
+            double a = Math.PI * (-0.12 + 1.24 * i / 14);
+            float aside = 4.1f * (float) Math.cos(a), on = 4.1f * (float) Math.sin(a) + 1.5f;
             l.add(new float[]{p[0] - p[3] * aside + p[2] * on, p[1] + p[2] * aside + p[3] * on});
         }
-        lane(l, Ways.HOME, Ways.ROUNDEL_AT - 9f, 5f);
-        lane(l, Ways.BRIDGE, Ways.length(Ways.BRIDGE) - 5f, 2f);
-        lane(l, Ways.THIRD, 0f, by - 17f);
-        door(l, 8.3f, -13.5f);
-        door(l, 7.2f, -10.5f);
-        door(l, 5.8f, -8.2f);
-        door(l, 4.7f, -6.3f);
-        way = home = Cars.lay(l, FAST);
-        Ways.at(Ways.BRIDGE, Ways.length(Ways.BRIDGE), p);
-        crossX = p[0];
-        crossZ = p[1];
-        turned = near(Ways.THIRD, by - 12f, 0f);
-        street = near(Ways.BRIDGE, 2f, 0f);
-        Ways.from(Ways.BRIDGE, -257f, 157f, s);
-        river = near(Ways.BRIDGE, s[0], 0f);
-        hill = near(Ways.HOME, 6f, 0f);
-        Ways.at(Ways.HOME, Ways.ROUNDEL_AT + 3.8f, p);
-        house = close(p[0], p[1]);
     }
 
     /** On along a street, round the corner into it; from where on it to where, so far aside. */
@@ -149,45 +149,49 @@ final class Duty {
         return s[0];
     }
 
-    /** The way to the workshop, from before the last house and, round the upper town, back to it. */
+    /** The way to the workshop, from before the house, and round by the upper street back to it. */
     private void upper() {
         ArrayList<float[]> l = new ArrayList<float[]>();
-        float[] p = new float[4];
-        float high = Ways.length(Ways.HIGH), u = Ways.length(Ways.UPPER), r = 11f;
+        float r = 11f, end = top(), at = along(Ways.BOULEVARD, 6f, 414f), up = along(Ways.BOULEVARD, -36f, 342f);
         int h = Math.round(house) % home.n;
         l.add(new float[]{home.x[h], home.z[h]});
         l.add(new float[]{home.x[(h + 1) % home.n], home.z[(h + 1) % home.n]});
-        into(l, Ways.HIGH, high - 7f, 4f, LANE);
-        into(l, Ways.UPPER, u - 8f, along(Ways.UPPER, -36f, 342f) + r, 2.5f);
-        into(l, Ways.BOULEVARD, along(Ways.BOULEVARD, -36f, 342f) + r, along(Ways.BOULEVARD, 6f, 414f) - r, 3f);
+        into(l, Ways.BOULEVARD, along(Ways.BOULEVARD, home.x[h], home.z[h]) + 3f, end, 3f);
+        turn(l, end);
+        into(l, Ways.BOULEVARD, end - 1f, at + r, 3f);
         into(l, Ways.GATES, along(Ways.GATES, 6f, 414f) - r, 9f, 2f);
-        into(l, Ways.UPPER, 9f, u - 6f, 2.5f);
-        into(l, Ways.HIGH, 6f, high - 7f, LANE);
-        Ways.at(Ways.HOME, Ways.ROUNDEL_AT, p);
-        for (int i = 0; i <= 12; i++) {
-            double a = Math.PI * (1.2 + 1.24 * i / 12);
-            float aside = 3.8f * (float) Math.cos(a), on = 3.8f * (float) Math.sin(a);
-            l.add(new float[]{p[0] - p[3] * aside + p[2] * on, p[1] + p[2] * aside + p[3] * on});
-        }
+        into(l, Ways.UPPER, 9f, along(Ways.UPPER, -36f, 342f) - r, 2.5f);
+        into(l, Ways.BOULEVARD, up + r, along(Ways.BOULEVARD, home.x[h], home.z[h]) - 2f, 3f);
         way = work = Cars.lay(l, FAST);
-        over = close(-209f, 309f, 0, work.n / 2);
         Lot a = Quarter.workshop;
         shop = close(a.wx(a.wide * 0.5f - 4f, -9f), a.wz(a.wide * 0.5f - 4f, -9f), 0, work.n);
-        Ways.at(Ways.BOULEVARD, along(Ways.BOULEVARD, -36f, 342f) + 12f, p);
-        foot = close(p[0], p[1], 0, work.n / 2);
-        again = close(-209f, 309f, work.n / 2, work.n);
-        LEGS[0][0] = 0f; LEGS[0][1] = 34f;
-        LEGS[1][0] = over - 34f; LEGS[1][1] = over + 30f;
-        LEGS[2][0] = foot - 16f; LEGS[2][1] = foot + 62f;
-        LEGS[3][0] = shop - 52f; LEGS[3][1] = shop;
+        about = 2f * (end - along(Ways.BOULEVARD, home.x[h], home.z[h])) + 6f;
+        foot = on(Ways.GATES, along(Ways.GATES, 6f, 414f) - r - 6f, 2f, 0, work.n / 2);
     }
 
-    /** How far along its way it is at a place on a line, going out. */
-    private float near(int line, float s, float aside) {
+    /** The long way round, over the river and by the terrace: only to be met on. */
+    private void round() {
+        ArrayList<float[]> l = new ArrayList<float[]>();
+        float r = 11f, up = along(Ways.BOULEVARD, -36f, 342f), third = along(Ways.THIRD, -36f, 142f), avenue = along(Ways.AVENUE, -36f, 142f), top = Ways.length(Ways.AVENUE);
+        float[] p = new float[4];
+        Ways.at(Ways.AVENUE, avenue + 9f, p);
+        Ways.at(Ways.AVENUE, avenue + 8f, o);
+        l.add(new float[]{o[0] - o[3] * 1.9f, o[1] + o[2] * 1.9f});
+        l.add(new float[]{p[0] - p[3] * 1.9f, p[1] + p[2] * 1.9f});
+        into(l, Ways.AVENUE, avenue + 11f, top - 3f, 1.9f);
+        into(l, Ways.BOULEVARD, 4f, up - r, 3f);
+        into(l, Ways.UPPER, along(Ways.UPPER, -36f, 342f) + r, Ways.length(Ways.UPPER) - 5f, 2.5f);
+        into(l, Ways.HIGH, 5f, Ways.length(Ways.HIGH) - 7f, LANE);
+        into(l, Ways.HOME, Ways.ROUNDEL_AT - 9f, 6f, LANE);
+        into(l, Ways.BRIDGE, Ways.length(Ways.BRIDGE) - 6f, 4f, LANE);
+        into(l, Ways.THIRD, 4f, third - 9f, LANE);
+        west = Cars.lay(l, FAST);
+    }
+
+    /** How far along the way now laid it is at a place on a line, so far to its right as that runs. */
+    private float on(int line, float s, float aside, int from, int to) {
         Ways.at(line, s, o);
-        // the lane out is the first of the two
-        float x = o[0] + o[3] * LANE * (line == Ways.THIRD ? 1f : -1f), z = o[1] - o[2] * LANE * (line == Ways.THIRD ? 1f : -1f);
-        return close(x, z);
+        return close(o[0] - o[3] * aside, o[1] + o[2] * aside, from, to);
     }
 
     private float close(float x, float z) { return close(x, z, 0, way.n); }
@@ -210,6 +214,7 @@ final class Duty {
             if (Quarter.vetsX == 0f) return;
             lay();
             upper();
+            round();
             way = home;
             car.ring = way;
             car.s = 0f;
@@ -221,7 +226,7 @@ final class Duty {
         else if (state == THERE) stop = 0f;
         else if (state == BACK || state == ROUND) stop = way.n - 0.5f - car.s;
         else if (state == GOES) stop = shop - car.s;
-        else if (state == HOMES) stop = way.n - 0.5f - car.s;
+        else if (state == HOMES) stop = end() - car.s;
         boolean moves = state == TAKES || state == BACK || state == GOES || state == ROUND || state == HOMES;
         if (state == ROUND) stop += 9f;
         if (moves) {
@@ -262,6 +267,13 @@ final class Duty {
         car.spin += car.v * dt / Carriage.DIMS[car.kind][5];
         cars.place(car, dt);
         if (state == TAKES) {
+            if (car.s > skipFrom && car.s < skipTo) {
+                // over what lies between: the picture goes dark for a moment
+                car.s = skipTo;
+                car.v = FAST;
+                sweep(home.x[(int) car.s + 8], home.z[(int) car.s + 8]);
+                w.tale.dark = 0.7f;
+            }
             if (aboard) seat();
             if (car.s > house - 0.4f && car.v < 0.15f) { state = THERE; t = 0f; }
         } else if (state == THERE) {
@@ -273,29 +285,23 @@ final class Duty {
             }
         } else if (state == GOES) {
             if (aboard) seat();
-            if (car.s > LEGS[leg][1] && leg < 3) {
-                // over what lies between: the picture goes dark for a moment
-                leg++;
-                car.s = LEGS[leg][0];
-                car.v = FAST;
-                sweep(work.x[(int) car.s + 8], work.z[(int) car.s + 8]);
-                w.tale.dark = 0.7f;
-            } else if (car.s > shop - 0.4f && car.v < 0.15f) { state = DROPS; t = 0f; }
+            if (car.s > shop - 0.4f && car.v < 0.15f) { state = DROPS; t = 0f; }
         } else if (state == DROPS) {
             if (!aboard && !w.hunt.held() && !w.folder.held() && !w.glass.held() && t > 6f && dx * dx + dz * dz > 5f * 5f) { state = ROUND; t = 0f; }
         } else if (state == ATTENDS) {
             if (dx * dx + dz * dz > 60f * 60f || t > 60f) { state = ROUND; t = 0f; }
         } else if (state == HOMES) {
             seat();
-            if (car.s > RETURN[leg][1] && leg < 2) {
+            if (car.s > RETURN[leg][1] && leg < 1) {
                 leg++;
+                if (way == west) { way = car.ring = home; car.s = 0f; }
                 if (RETURN[leg][0] > car.s) {
                     car.s = RETURN[leg][0];
                     car.v = FAST;
-                    sweep(work.x[((int) car.s + 8) % work.n], work.z[((int) car.s + 8) % work.n]);
+                    sweep(way.x[((int) car.s + 8) % way.n], way.z[((int) car.s + 8) % way.n]);
                     w.tale.dark = 0.7f;
                 }
-            } else if (car.s > way.n - 1.5f && car.v < 0.3f) {
+            } else if (car.s > end() - 1.5f && car.v < 0.3f) {
                 way = car.ring = home;
                 car.s = house;
                 state = THERE;
@@ -304,6 +310,8 @@ final class Duty {
         } else if (state == ROUND) {
             float ex = car.x - w.eyeX, ez = car.z - w.eyeZ, vx = Quarter.vetsX - w.eyeX, vz = Quarter.vetsZ - w.eyeZ;
             if (ex * ex + ez * ez > 130f * 130f && vx * vx + vz * vz > 110f * 110f) stand();
+            else if (way == home) state = BACK;
+            else if (way == west) { if (t > 40f && ex * ex + ez * ez > 60f * 60f) stand(); }
             else if (car.s > way.n - 1.2f) back();
         } else if (state == BACK && car.s > way.n - 1.2f && car.v < 0.2f) {
             state = STANDS;
@@ -319,14 +327,14 @@ final class Duty {
         if ((state == STANDS || state == WAITS) && dx * dx + dz * dz < 144f) {
             float a = (float) Math.IEEEremainder(Math.atan2(dx, -dz) - car.yaw, 2 * Math.PI);
             lookTo = Math.max(-1.3f, Math.min(1.3f, a));
-        } else if (state == STANDS || state == WAITS) nodTo = 0.45f;                              // reading
+        } else if (state == STANDS || state == WAITS) lookTo = 0.5f * M4.sin(w.time * 0.31f);      // up the street, down the street
         else if (w.tale.step == Prologue.HOME && w.tale.t > 0.7f && w.tale.t < 1.35f) lookTo = -1.25f;
-        if (state == TAKES && car.s > river - 14f && car.s < river + 3f) pressTo = 1f;
+        if (state == TAKES && car.s > square - 20f && car.s < square + 6f) nodTo = -0.12f;          // up at the clock
         look += (lookTo - look) * Math.min(1f, dt * 7f);
         nod += (nodTo - nod) * Math.min(1f, dt * 4f);
         press += (pressTo - press) * Math.min(1f, dt * (pressTo > press ? 5f : 3f));
-        // the button, on the bridge: and the storm is over
-        if (state == TAKES && !struck && car.s > river - 5f) {
+        // the clock of the town hall strikes: and the storm is over
+        if (state == TAKES && !struck && car.s > square) {
             struck = true;
             if (w.mood == World.STORM) {
                 white = 1f;
@@ -340,14 +348,17 @@ final class Duty {
     }
 
     /** Before the vets' house again. */
-    private void stand() {
+    void stand() {
         way = car.ring = home;
         state = STANDS;
         car.s = car.v = t = 0f;
         cars.place(car, 0.02f);
     }
 
-    /** From before the last house down to where it stands. */
+    /** Where along its way the house is. */
+    private float end() { return way == home ? house : way.n - 0.5f; }
+
+    /** From before the house down to where it stands. */
     private void back() {
         way = car.ring = home;
         car.s = house;
@@ -355,7 +366,7 @@ final class Duty {
         t = 0f;
     }
 
-    /** The town has called: it waits before the last house. */
+    /** The town has called: it waits before the house. */
     void fetch() {
         if (work == null || aboard) return;
         way = car.ring = work;
@@ -371,17 +382,23 @@ final class Duty {
         if (work == null || aboard || w == null) return;
         float best = 1e9f;
         int at = -1;
-        for (int i = 0; i < work.n - 40; i += 2) {
-            float dx = work.x[i] - w.x, dz = work.z[i] - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
-            // rather in sight than close, and not right in the way
-            float good = Math.abs(d - 11f) + (Math.abs(work.y[i] - w.y) > 4f ? 99f : 0f) + (Solid.open(w.x, w.y + 1.6f, w.z, work.x[i], work.y[i] + 1.6f, work.z[i], 0.2f) < 0.95f ? 40f : 0f);
-            if (d > 7f && d < 45f && good < best) { best = good; at = i; }
+        Cars.Ring ring = work;
+        for (int k = 0; k < 3; k++) {
+            Cars.Ring q = k == 0 ? work : k == 1 ? home : west;
+            // the long way round only where no other goes
+            if (k == 2 && best < 40f) break;
+            for (int i = k == 1 ? 20 : 0; i < (k == 0 ? work.n - 40 : k == 1 ? house - 50f : west.n - 70); i += 2) {
+                float dx = q.x[i] - w.x, dz = q.z[i] - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+                // rather in sight than close, and not right in the way
+                float good = Math.abs(d - 11f) + (Math.abs(q.y[i] - w.y) > 4f ? 99f : 0f) + (Solid.open(w.x, w.y + 1.6f, w.z, q.x[i], q.y[i] + 1.6f, q.z[i], 0.2f) < 0.95f ? 40f : 0f);
+                if (d > 7f && d < 45f && good < best) { best = good; at = i; ring = q; }
+            }
         }
         if (at < 0) { if (state == DROPS) { state = ROUND; t = 0f; } return; }
-        way = car.ring = work;
+        way = car.ring = ring;
         car.s = at;
         car.v = car.aside = car.wantAside = 0f;
-        sweep(work.x[at], work.z[at]);
+        sweep(way.x[at], way.z[at]);
         cars.place(car, 0.02f);
         state = ATTENDS;
         t = 0f;
@@ -395,10 +412,9 @@ final class Duty {
         state = HOMES;
         leg = 0;
         t = waited = 0f;
-        float end = work.n;
-        RETURN[0][0] = car.s; RETURN[0][1] = Math.min(car.s + 55f, end - 45f);
-        RETURN[1][0] = again - 34f; RETURN[1][1] = again + 30f;
-        RETURN[2][0] = end - 42f; RETURN[2][1] = end;
+        float end = way == west ? house : end();
+        RETURN[0][0] = car.s; RETURN[0][1] = way == west ? car.s + 60f : Math.min(car.s + 60f, end - 70f);
+        RETURN[1][0] = end - 66f; RETURN[1][1] = end;
         w.release();
         w.feet.sits();
         seat();
@@ -422,7 +438,6 @@ final class Duty {
     /** At the workshop at once. */
     void arrive() {
         if (state != GOES) return;
-        leg = 3;
         car.s = shop;
         car.v = 0f;
         cars.place(car, 0.02f);
@@ -544,50 +559,38 @@ final class Duty {
         held(ax, Math.max(ay, Land.drive(ax, az) + 0.5f), az, p3[0], p3[1], p3[2], wide);
     }
 
-    /** The camera for where it is now: by the clinic; beside the bed; the one who drives; within, over the book; from the river; back over the town; from the house. */
+    /** By the roadside: so far along a line, so far to the right of it, so high, looking at the car. */
+    private void by(int line, float s, float aside, float high, float up, float wide) {
+        Ways.at(line, s, o);
+        float x = o[0] - o[3] * aside, z = o[1] + o[2] * aside;
+        held(x, Ways.hill(x, z) + high, z, car.x, car.y + up, car.z, wide);
+    }
+
+    private static float houseAt() { return along(Ways.BOULEVARD, Loft.base.wx(Loft.base.hall.cx, -4f), Loft.base.wz(Loft.base.hall.cx, -4f)); }
+
+    /** The camera for where it is now: by the clinic; beside the bed; the one who drives; before the town hall, whose clock strikes; back over the town and the sea; from up the street, the house over it. */
     float[] film() {
         float s = car.s, x = car.x, y = car.y + 1.4f, z = car.z, sway = 0.05f * M4.sin(w.time * 1.1f);
         if (s < turned) {
             Quarter.before(13.6f, 5.5f, p3);
             held(p3[0], Quarter.vetsY + 0.7f, p3[1], x, y, z, 0.92f);
-        } else if (s < street - 6f) {
-            with(-2.9f, 2.15f + sway, 5.2f, 0f, 1.85f, 0.2f, 0.95f);
-        } else if (s < river - 24f) {
-            with(-1.9f + sway, 1.75f, -6.6f, 0.1f, 1.62f, 0f, 0.80f);
-        } else if (s < river + 1.5f) {
-            with(0.74f, 1.92f + 0.2f * sway, -1.50f, -0.20f, 1.70f, 0.5f, 1.02f);
-        } else if (s < river + 46f) {
-            Ways.at(Ways.BRIDGE, 0f, o);
-            Ways.from(Ways.BRIDGE, -257f, 157f, p3);
-            Ways.at(Ways.BRIDGE, p3[0] + 13f, o);
-            held(o[0] - o[3] * 4.6f, Ways.hill(o[0], o[1]) + 1.5f, o[1] + o[2] * 4.6f, x, y + 0.4f, z, 0.9f);
-        } else if (s < hill + 38f) {
-            with(0.02f, 3.34f + sway, -0.10f, -0.16f, 2.23f, 3.6f, 1.15f);
-        } else {
-            Ways.at(Ways.HOME, Ways.ROUNDEL_AT + 6.8f, o);
-            held(o[0] + o[3] * 4.6f, Ways.hill(o[0], o[1]) + 2.3f, o[1] - o[2] * 4.6f, x, y, z, 0.95f);
-        }
+        } else if (s < corner) with(-2.9f, 2.15f + sway, 5.2f, 0f, 1.85f, 0.2f, 0.95f);
+        else if (s < middle) with(-1.9f + sway, 1.75f, -6.6f, 0.1f, 1.62f, 0f, 0.80f);
+        else if (s < skipTo) by(Ways.BOULEVARD, 74f, -4.4f, 1.5f, 3.2f, 0.95f);
+        else if (s < last) with(0.02f, 3.34f + sway, -0.10f, -0.16f, 2.23f, 3.6f, 1.15f);
+        else by(Ways.BOULEVARD, houseAt() + 13f, -6.4f, 1.3f, 3.4f, 1.15f);
         return cam;
     }
 
-    /** The camera of the other way: before the house; by the river; behind the cab, up the boulevard; from the workshop's forecourt. */
+    /** The camera of the other way: before the house; beside the cab; from the workshop's forecourt; and home again. */
     float[] trip() {
         float s = car.s, y = car.y + 1.4f, sway = 0.05f * M4.sin(w.time * 1.1f);
-        if (state == HOMES && leg == 2) {
-            Ways.at(Ways.HOME, Ways.ROUNDEL_AT - 15f, o);
-            held(o[0] - o[3] * 3.6f, Ways.hill(o[0], o[1]) + 1.7f, o[1] + o[2] * 3.6f, car.x, y, car.z, 0.95f);
-        } else if (state == HOMES && leg == 0) {
-            with(0.7f, 3.3f + sway, 5.4f, -0.1f, 3.1f, -6f, 1.05f);
-        } else if (state == HOMES) {
-            with(3.4f + 1.2f * M4.sin((s - again) * 0.02f), 2.7f + sway, -7.2f, -0.4f, 1.6f, 1.5f, 1.0f);
-        } else if (leg == 0) {
-            Ways.at(Ways.HIGH, Ways.length(Ways.HIGH) - 24f, o);
-            held(o[0] - o[3] * 4.2f, Ways.hill(o[0], o[1]) + 1.5f, o[1] + o[2] * 4.2f, car.x, y, car.z, 0.66f);
-        } else if (leg == 1) {
-            with(-3.4f - 1.2f * M4.sin((s - over) * 0.02f), 2.7f + sway, -7.2f, 0.4f, 1.6f, 1.5f, 1.0f);
-        } else if (leg == 2) {
-            with(0.7f, 3.3f + sway, 5.4f, -0.1f, 3.1f, -6f, 1.05f);
-        } else {
+        if (state == HOMES && leg == 1) by(Ways.BOULEVARD, houseAt() + 13f, -6.4f, 1.3f, 3.4f, 1.15f);
+        else if (state == HOMES) with(0.7f, 3.3f + sway, 5.4f, -0.1f, 3.1f, -6f, 1.05f);
+        else if (s < about) by(Ways.BOULEVARD, houseAt() - 9f, -6.8f, 1.6f, 1.8f, 0.95f);
+        else if (s < foot) with(-3.4f - 1.2f * M4.sin((s - about) * 0.02f), 2.7f + sway, -7.2f, 0.4f, 1.6f, 1.5f, 1.0f);
+        else if (s < shop - 34f) with(0.7f, 3.3f + sway, 5.4f, -0.1f, 3.1f, -6f, 1.05f);
+        else {
             Lot a = Quarter.workshop;
             held(a.wx(18f, -6.2f), a.floor + 1.7f, a.wz(18f, -6.2f), car.x, y, car.z, 0.9f);
         }

@@ -445,19 +445,11 @@ final class Carriage {
             bar(o, 0.10f, 1.385f, -1.05f, 0.60f, 1.42f, -1.03f, 0.009f, true);
         } else glass(o.of(Mesh.PLASTER, 0xFF3040, 0.06f, Mesh.GLASS), PICKUP);
         if (duty) {
-            // the lamp on the roof; on the shelf, a book lying open, a ribbon in it, a round button by it; in the bed, a box and a small mallet
+            // the lamp on the roof; on the shelf, a round button; in the bed, a box and a small mallet
             o.of(Mesh.PLASTER, 0x3A3430, 0.5f, Mesh.METAL);
             o.stone(0f, 2.40f, -0.24f, 0.13f, 0.03f, 0.13f, 3f, 0f, 1, 9);
             o.of(Mesh.PLASTER, 0xFF9A20, 0.3f, Mesh.LAMP);
             o.stone(0f, 2.495f, -0.24f, 0.095f, 0.105f, 0.095f, 2.4f, 0f, 1, 10);
-            for (int s = -1; s <= 1; s += 2) {
-                o.of(Mesh.PLASTER, 0x6B1F24, 0.6f, Mesh.CLOTH);
-                o.box(s < 0 ? 0.13f : 0.32f, 1.476f, -0.98f, s < 0 ? 0.32f : 0.51f, 1.486f, -0.72f);
-                o.of(Mesh.PLASTER, 0xEFE4CB, 0.9f, Mesh.CLOTH);
-                o.stone(0.32f + s * 0.087f, 1.492f, -0.85f, 0.084f, 0.017f, 0.117f, 5f, 0f, 1, 10);
-            }
-            o.of(Mesh.PLASTER, 0xD8902C, 0.8f, Mesh.CLOTH);
-            o.box(0.312f, 1.49f, -0.98f, 0.328f, 1.511f, -0.66f);
             o.of(Mesh.PLASTER, 0xC9CED0, 0.25f, Mesh.METAL);
             o.stone(-0.03f, 1.48f, -0.80f, 0.052f, 0.014f, 0.052f, 2.6f, 0f, 1, 10);
             o.of(Mesh.PLASTER, 0xD03020, 0.25f, Mesh.PAINT);
