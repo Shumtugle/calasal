@@ -13,6 +13,7 @@ uniform vec4 uFall;                      // where the falling water strikes: x, 
 out vec4 o;
 
 uniform highp vec4 uHull;                // the machine: where it floats, its yaw's sine and cosine; a sine of 9, none
+uniform highp vec4 uPup;                 // a small one that swims: x, z, its stroke, how much of it swims
 uniform highp vec2 uHullLie;             // how high its sides are there; its nose's lean
 void main() {
     if (uHull.z < 2.0) {
@@ -43,6 +44,15 @@ void main() {
         trail.x = textureLod(uTrail, t, 0.0).r;
         lean += vec2(textureLod(uTrail, t + vec2(px * 2.0, 0.0), 0.0).r - textureLod(uTrail, t - vec2(px * 2.0, 0.0), 0.0).r,
                      textureLod(uTrail, t + vec2(0.0, px * 2.0), 0.0).r - textureLod(uTrail, t - vec2(0.0, px * 2.0), 0.0).r) * 0.35;
+    }
+    float froth = 0.0;
+    highp vec2 pq = q - uPup.xy;
+    if (uPup.w > 0.01 && dot(pq, pq) < 12.0) {
+        // rings going out from it, froth close about it
+        float pd = length(pq), beat = 0.5 + 0.5 * sin(uTime * uPup.z * 2.0);
+        lean += pq / max(pd, 0.05) * sin(pd * 11.0 - uTime * uPup.z) * smoothstep(0.1, 0.35, pd) * exp(-pd * 1.15) * 0.42 * uPup.w;
+        float torn = vnoise2(pq * 7.0 + vec2(uTime * 0.9, -uTime * 0.7));
+        froth = uPup.w * (smoothstep(0.66 + 0.10 * beat, 0.12, pd + 0.34 * torn) * (0.42 + 0.50 * torn) + 0.55 * smoothstep(0.35, 1.0, sin(pd * 11.0 - uTime * uPup.z)) * smoothstep(1.5, 0.4, pd) * torn);
     }
     vec3 n = normalize(vec3(-lean.x, 1.0, -lean.y));
     // a wave's far side is not seen: what leans away is turned to the eye
@@ -113,7 +123,7 @@ void main() {
     white = max(white, cliff * (0.75 + 0.5 * sin(uTime * 0.9 + q.x * 0.21 + q.y * 0.17)));
     float under = distance(q, uFall.xy);
     white = max(white, smoothstep(uFall.z * 2.6, uFall.z * 0.5, under + 3.0 * vnoise2(q * 0.4 + uTime * 0.3)) * 1.1);
-    white = max(white, trail.x);
+    white = max(max(white, trail.x), froth);
     c += lampsOn(vPos, n, v, vec3(0.0), 0.22, 0.03) * calm;
     if (white > 0.004) {
     vec2 fuv = vFlat + small * 0.4;

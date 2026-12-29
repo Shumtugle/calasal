@@ -1785,7 +1785,7 @@ final class Render {
     private void eye() {
         aspect = sw / (float) sh;
         float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
-        tanY = (w.room.open ? Math.max(0.92f, Math.min(1.10f, 0.47f / aspect)) : (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open) * (w.tale.cam != null ? w.tale.lens : 1f);
+        tanY = (w.room.open ? Math.max(0.92f, Math.min(1.10f, 0.47f / aspect)) : (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open) * (w.tale.cam != null ? w.tale.lens : 1f) * zoom;
         float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (aspect > 1f || w.room.open ? 0f : 0.10f * (w.tale.cam != null ? Math.min(1f, w.tale.lens) : 1f)), cp = M4.cos(pitch), sp = M4.sin(pitch);
         float[] put = new float[16];
         M4.place(put, 0f, 0f, 0f, w.eyeYaw, pitch, w.eyeRoll);
@@ -1826,6 +1826,8 @@ final class Render {
         // no water in the hull, however the waves stand
         float a = w.foot ? w.leftYaw : w.yaw;
         p.set("uHull", w.foot ? w.leftX : w.x, w.foot ? w.leftZ : w.z, w.tale.filmed() ? 9f : M4.sin(a), M4.cos(a)).set("uHullLie", (w.foot ? w.leftY : w.y) + 0.40f, w.foot ? w.leftPitch : w.pitch);
+        float[] swims = place.pup == null || place.pup.away ? null : place.pup.put[0];
+        p.set("uPup", swims == null ? 0f : swims[12], swims == null ? 0f : swims[14], Pup.STROKE, swims == null ? 0f : place.pup.swim);
     }
 
     /** The street as the mirror in it has it, when that is in view: all of it once more, from behind the glass. */
@@ -2186,7 +2188,10 @@ final class Render {
 
     private boolean titling;
 
+    static boolean clean;
+    static float zoom = 1f;
     private void hud() {
+        if (clean) return;
         float u = unit();
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

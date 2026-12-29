@@ -630,7 +630,12 @@ final class Prologue {
         p.yaw = 3.14f + 0.5f * M4.sin(wander * 0.23f);
         p.look = 0.6f * M4.sin(wander * 0.6f);
         p.nod = 0.12f;
-        ground(p, 0f);
+        // now and then a crest goes over it: under to the eyes, up again, its head shaken
+        float round = wander % 6.4f - 3.6f, under = round > 0f && round < 0.9f ? M4.sin(3.1416f * round / 0.9f) : 0f, after = round > 0.75f && round < 1.6f ? M4.sin(3.1416f * (round - 0.75f) / 0.85f) : 0f;
+        ground(p, -0.15f * under);
+        p.nod += 0.42f * under;
+        p.shake = 0.55f * after;
+        paddles(under, round - dt <= 0.62f && round > 0.62f, after);
         ballGone += dt;
         ballX = p.x + 2.6f + 0.2f * ballGone;
         ballZ = p.z - 5.5f - 0.9f * ballGone;
@@ -645,6 +650,23 @@ final class Prologue {
     }
 
     private float shoveX, shoveZ;
+    private int strokes;
+
+    /** What the water shows of it: a splash for each stroke, a greater one as it comes up. */
+    private void paddles(float under, boolean up, float after) {
+        Pup p = pup;
+        float dx = p.x - w.eyeX, dz = p.z - w.eyeZ;
+        if (dx * dx + dz * dz > 60f * 60f) return;
+        float fx = M4.sin(p.yaw), fz = -M4.cos(p.yaw);
+        int n = (int) Math.floor(p.time * Pup.STROKE / 3.1416f);
+        if (n != strokes) {
+            strokes = n;
+            float s = (n & 1) == 0 ? -1f : 1f, x = p.x + 0.30f * fx - 0.13f * s * fz, z = p.z + 0.30f * fz + 0.13f * s * fx;
+            w.spray.paw(x, w.water(x, z), z, 0.5f * fx - 0.5f * s * fz, 0.5f * fz + 0.5f * s * fx, 0.9f);
+        }
+        if (up) w.spray.burst(p.x + 0.1f * fx, w.water(p.x, p.z), p.z + 0.1f * fz, 0.16f);
+        if (after > 0.3f && w.time % 0.05f < 0.02f) w.spray.fling(p.x + 0.2f * fx, w.water(p.x, p.z) + 0.25f, p.z + 0.2f * fz);
+    }
 
     private void go(float dt) {
         if (w.foot) moved += (float) Math.sqrt((w.x - wasX) * (w.x - wasX) + (w.z - wasZ) * (w.z - wasZ)) + Math.abs(w.feet.spin) * dt;

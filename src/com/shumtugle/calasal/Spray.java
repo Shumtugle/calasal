@@ -56,6 +56,12 @@ final class Spray {
         }
     }
 
+    /** What a small paw throws up: a few drops, ahead and to its side. */
+    void paw(float x, float y, float z, float ax, float az, float hard) {
+        for (int i = 0; i < 5; i++) add(x + 0.05f * r(), y + 0.02f, z + 0.05f * r(), ax * (0.4f + rnd.nextFloat()) + 0.35f * r(), hard * (0.7f + 0.9f * rnd.nextFloat()), az * (0.4f + rnd.nextFloat()) + 0.35f * r(),
+                0.28f + 0.22f * rnd.nextFloat(), 0.018f + 0.040f * rnd.nextFloat(), i == 0 ? 0 : 1);
+    }
+
     /** A drop off a wet coat, straight down. */
     void drip(float x, float y, float z) { add(x + 0.10f * r(), y, z + 0.10f * r(), w.vx * 0.8f + 0.15f * r(), -0.2f, w.vz * 0.8f + 0.15f * r(), 0.45f, 0.012f + 0.014f * rnd.nextFloat(), 1); }
 

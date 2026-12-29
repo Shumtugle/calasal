@@ -8,7 +8,7 @@ import java.util.Random;
  */
 final class Pup {
     static final int CHEST = 0, RUMP = 1, HEAD = 2, EAR_L = 3, EAR_R = 4, TAIL = 5, LEGS = 6, PARTS = 14;
-    static final float SIZE = 1.25f;
+    static final float SIZE = 1.25f, STROKE = 10.5f;
     private static final int COAT = 0xCF9A5E, DEEP = 0xB07A45, CREAM = 0xF3E6CF, DARK = 0x1B1512;
 
     final Mesh[] on = new Mesh[PARTS], bare = new Mesh[PARTS];
@@ -263,20 +263,23 @@ final class Pup {
     /** Its bones put where all that is said above has them; its paws brought to the ground unless it leaps or swims. */
     void pose() {
         float gait = run * (1f - sit) * (1f - swim) * (1f - leap), ph = phase, s1 = M4.sin(ph), c1 = M4.cos(ph);
+        // a paddle: one paw, then the other; the whole of it goes with them
+        float pa = time * STROKE, row = swim * M4.sin(pa), heave = swim * M4.sin(2f * pa + 0.5f);
         float quake = shake * M4.sin(time * 46f), bob = gait * 0.022f * M4.sin(ph + 0.6f);
-        float lean = pitch + 0.72f * sit + gait * 0.09f * M4.sin(ph + 2.2f) - 0.30f * crouch + 0.14f * swim;
-        M4.place(root, x, y, z, yaw, lean, roll + 0.34f * quake);
+        float lean = pitch + 0.72f * sit + gait * 0.09f * M4.sin(ph + 2.2f) - 0.30f * crouch + 0.40f * swim + 0.045f * heave;
+        M4.place(root, x, y + 0.028f * heave, z, yaw + 0.07f * row, lean, roll + 0.34f * quake + 0.13f * row);
         for (int i = 0; i < 12; i++) root[i] *= SIZE;
         float flex = gait * 0.20f * M4.sin(ph + 0.4f) - 0.12f * leap;
-        hang(CHEST, root, 0f, bob, 0f, 0.10f * quake, flex * 0.5f, 0f);
-        hang(RUMP, root, 0f, bob, 0.02f, -0.12f * quake, -flex * 1.1f - 0.16f * sit, 0f);
-        float up = nod - lean * 0.85f + 0.06f * M4.sin(time * 1.9f) * (1f - gait) + gait * 0.10f * M4.sin(ph + 1.2f) + 0.30f * swim - 0.05f;
-        hang(HEAD, put[CHEST], 0f, 0.052f, -0.150f, look, up, 0.9f * quake + 0.10f * M4.sin(time * 0.7f) * (1f - gait));
+        hang(CHEST, root, 0f, bob, 0f, 0.10f * quake + 0.13f * row, flex * 0.5f, 0.05f * row);
+        hang(RUMP, root, 0f, bob, 0.02f, -0.12f * quake - 0.24f * swim * M4.sin(pa - 0.7f), -flex * 1.1f - 0.16f * sit, 0f);
+        float up = nod - lean * 0.85f + 0.06f * M4.sin(time * 1.9f) * (1f - gait) + gait * 0.10f * M4.sin(ph + 1.2f) + 0.24f * swim + 0.07f * swim * M4.sin(2f * pa + 1.4f) - 0.05f;
+        // held level over the water, whatever goes on under it
+        hang(HEAD, put[CHEST], 0f, 0.052f + 0.012f * swim, -0.150f - 0.010f * swim, look - 0.16f * row, up, 0.9f * quake - 0.12f * row + 0.10f * M4.sin(time * 0.7f) * (1f - gait));
         for (int e = 0; e < 2; e++) {
-            float sd = e == 0 ? -1f : 1f, flap = gait * 0.45f * Math.max(0f, M4.sin(ph + 2.6f)) + 0.9f * Math.abs(quake) + blown * (0.5f + 0.18f * M4.sin(time * 17f + e));
+            float sd = e == 0 ? -1f : 1f, flap = gait * 0.45f * Math.max(0f, M4.sin(ph + 2.6f)) + 0.9f * Math.abs(quake) + blown * (0.5f + 0.18f * M4.sin(time * 17f + e)) + swim * (0.13f + 0.12f * M4.sin(2f * pa + e * 0.8f));
             hang(EAR_L + e, put[HEAD], sd * 0.063f, 0.132f, -0.036f, 0f, -0.55f * blown - 0.3f * gait * c1 * 0.5f, sd * -(0.24f + flap));
         }
-        hang(TAIL, put[RUMP], 0f, 0.050f, 0.155f, wag * 0.75f * M4.sin(time * 13f), 0.25f * sit + 1.15f * swim + 0.5f * gait * 0.3f - 0.5f * crouch, 0f);
+        hang(TAIL, put[RUMP], 0f, 0.050f, 0.155f, wag * 0.75f * M4.sin(time * 13f) + 0.45f * swim * M4.sin(pa - 1.5f), 0.25f * sit + 0.75f * swim + 0.5f * gait * 0.3f - 0.5f * crouch, 0f);
         for (int l = 0; l < 4; l++) {
             boolean hind = l >= 2;
             float sd = (l & 1) == 0 ? -1f : 1f, a = ph + (hind ? 2.5f : 0f) + sd * (hind ? 0.18f : 0.32f), sa = M4.sin(a), ca = M4.cos(a);
@@ -286,9 +289,9 @@ final class Pup {
             // sitting: folded under behind, straight in front
             u = Noise.mix(u, hind ? 0.80f : -lean + 0.05f, sit);
             v = Noise.mix(v, hind ? -1.55f + 0.0f : 0.0f, sit);
-            float pa = time * 9.5f + (l == 0 || l == 3 ? 0f : 3.14f);
-            u = Noise.mix(u, (hind ? -0.25f : 0.55f) + 0.62f * M4.sin(pa), swim);
-            v = Noise.mix(v, (hind ? -0.35f : -0.75f) - 0.5f * M4.cos(pa), swim);
+            float pl = pa + (l == 0 || l == 3 ? 0f : 3.14f);
+            u = Noise.mix(u, (hind ? -0.55f : 0.72f) + (hind ? 0.55f : 0.88f) * M4.sin(pl), swim);
+            v = Noise.mix(v, (hind ? -0.40f : -0.70f) - (hind ? 0.45f : 0.70f) * M4.cos(pl), swim);
             u = Noise.mix(u, hind ? -0.95f : 1.15f, leap);
             v = Noise.mix(v, hind ? 0.10f : -0.35f, leap);
             u += (hind ? 0.25f : 0.35f) * crouch;

@@ -460,6 +460,19 @@ public final class Stand {
                 // what a finger at that place on the screen would find
                 float x = Float.parseFloat(c[1]), y = Float.parseFloat(c[2]);
                 System.out.println("at " + c[1] + " " + c[2] + ": row " + r.row(x, y) + ", button " + r.button(x, y) + ", sign " + r.sign(x, y));
+            } else if (c[0].equals("zoom")) {
+                Render.zoom = f(c[1]);
+            } else if (c[0].equals("clean")) {
+                Render.clean = true;
+            } else if (c[0].equals("roll")) {
+                // roll SECONDS FPS NAME: whatever the game itself films, frame after frame
+                int fps = Integer.parseInt(c[2]);
+                for (int i = 0, n = Math.round(f(c[1]) * fps); i < n; i++) {
+                    for (int k = 0; k < 4; k++) world.update(0.25f / fps);
+                    if (world.held5 != null) { world.look5(); if (c.length > 4) { world.tale.cam = world.held5; world.tale.lens = f(c[4]); } }
+                    r.frame(1f / fps);
+                    save(w, h, new File(out, String.format("%s-%03d.png", c[3], i)), "png");
+                }
             } else if (c[0].equals("numbers")) {
                 r.placed = !r.placed;
             } else if (c[0].equals("moor")) {
@@ -549,6 +562,22 @@ public final class Stand {
                     save(w, h, new File(out, String.format("film-%04d.jpg", film++)), "jpg");
                 }
                 world.release();
+            } else if (c[0].equals("pupnear")) {
+                // near SECONDS FPS ANGLE DISTANCE HEIGHT NAME: the puppy where it is, the eye held by it, frame after frame
+                int fps = Integer.parseInt(c[2]);
+                Pup d = place.pup;
+                for (int i = 0, n = Math.round(f(c[1]) * fps); i < n; i++) {
+                    for (int k = 0; k < 4; k++) world.update(0.25f / fps);
+                    double q = Math.toRadians(f(c[3]));
+                    float l = f(c[4]), hx = d.x + (float) Math.sin(q) * l, hz = d.z - (float) Math.cos(q) * l, sea = world.water(d.x, d.z);
+                    world.held5 = new float[]{hx, Math.max(world.water(hx, hz) + 0.35f, sea + f(c[5])), hz, (float) (q + Math.PI), (float) Math.atan2(sea + 0.15f - Math.max(world.water(hx, hz) + 0.35f, sea + f(c[5])), l)};
+                    world.look5();
+                    if (c.length > 7) { world.tale.cam = world.held5; world.tale.lens = f(c[7]); }
+                    r.frame(1f / fps);
+                    save(w, h, new File(out, String.format("%s-%03d.png", c[6], i)), "png");
+                    System.out.printf("near %d y %.2f sea %.2f swim %.2f pitch %.2f roll %.2f%n", i, d.y, sea, d.swim, d.pitch, d.roll);
+                }
+                world.held5 = null;
             } else if (c[0].equals("shot")) {
                 // a few frames, so what builds up over them is there
                 long t = System.nanoTime();
