@@ -492,7 +492,11 @@ final class Glass {
         int shot = t < SHOT ? 0 : t < LOOK - 0.4f ? 1 : 2;
         if (shown != shot) {
             w.tale.dark = shown < 0 ? 0.9f : 0.5f;
-            if (shot == 0 && w.mood != World.NIGHT) w.mood(World.NIGHT);
+            if (shot == 0) {
+                if (w.mood != World.NIGHT) w.mood(World.NIGHT);
+                // the storm that broke the lamps is hardly over
+                w.rain = 1f;
+            }
             shown = shot;
         }
         if (shot == 0) along(222f - 5f * t, 9f - 0.5f * t, 110f, 3f, 1f);

@@ -5,6 +5,7 @@ in vec4 vTint;
 uniform sampler2D uTrail;
 uniform vec4 uTrailAt;                   // its middle (x, z), its width, spare
 uniform float uRock;                     // 1: a cliff
+uniform float uRained;                   // how wet the rain has left it
 out vec4 o;
 
 void side(vec2 uv, float layer, float w, inout vec3 c, inout vec3 r, inout float rough) {
@@ -122,6 +123,8 @@ void main() {
         e = mix(e, (sr.xy * 2.0 - 1.0) * 1.3, stone);
         n = normalize(n + vec3(e.x, 0.0, e.y));
     }
+    base *= 1.0 - 0.42 * uRained;
+    rough = mix(rough, rough * 0.72, uRained);
     float sun = sunAt(vPos, g);
     vec3 c = shine(base, n, v, rough, f0, ao, sun) + lampsOn(vPos, n, v, base, rough, 0.03) * ao;
     o = vec4(airTo(c, vPos), off(far));

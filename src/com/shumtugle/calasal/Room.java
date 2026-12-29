@@ -9,7 +9,7 @@ import java.util.ArrayList;
  * to be set. Seen from its middle, looking out; the room's own frame: x right, y up, the front at -z.
  */
 final class Room {
-    static final int GO_ON = 0, ABOUT = 1, SKIP = 2, AGAIN = 3, WEATHER = 4, SOUND = 5, PICTURE = 6, LANGUAGE = 7, HOUSE = 8, JOURNAL = 9;
+    static final int GO_ON = 0, ABOUT = 1, SKIP = 2, AGAIN = 3, WEATHER = 4, SOUND = 5, PICTURE = 6, LANGUAGE = 7, HOUSE = 8, JOURNAL = 9, PUDDLES = 10;
     static final float FRONT = 2.2f;
     /** The head bent so far while within: the sea stands in the middle of the windows. */
     static final float BENT = -0.33f;
@@ -42,7 +42,7 @@ final class Room {
     /** What stands on the slate, top to bottom. */
     static int[] rows(Prologue tale) {
         boolean job = tale.step != Prologue.OVER || tale.w.busy();
-        return job ? new int[]{GO_ON, ABOUT, SKIP, SOUND, PICTURE, LANGUAGE, JOURNAL} : tale.housed() ? new int[]{GO_ON, HOUSE, AGAIN, WEATHER, SOUND, PICTURE, LANGUAGE, JOURNAL} : new int[]{GO_ON, AGAIN, WEATHER, SOUND, PICTURE, LANGUAGE, JOURNAL};
+        return job ? new int[]{GO_ON, ABOUT, SKIP, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : tale.housed() ? new int[]{GO_ON, HOUSE, AGAIN, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : new int[]{GO_ON, AGAIN, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL};
     }
 
     static Mesh build() {

@@ -377,6 +377,7 @@ final class Foot {
                 down(SWIM);
             } else if (vy <= 0f && w.y <= g) {
                 landed = Math.min(1f, -vy / 9f);
+                if (w.rain > 0.25f && landed > 0.2f && open()) for (int i = 0; i < 4; i++) w.spray.tread(w.x, w.y, w.z, 2.4f * M4.cos(i * 1.57f), 2.4f * M4.sin(i * 1.57f), w.rain * landed);
                 landT = 0f;
                 w.y = g;
                 int roof = Solid.roofAt(w.x, w.z, w.y);
@@ -399,7 +400,13 @@ final class Foot {
         w.y += (g - w.y) * Math.min(1f, dt * 16f);
         // the feet keep to the ground: the step's pace goes with the way made; the last one is finished, not left in the air
         float step = 1.7f + 2.6f * ease(1.9f, 3.4f, w.speed) + 2.3f * ease(4.8f, 7.6f, w.speed);
+        float before = stepT;
         stepT += dt * Math.max(w.speed / step, 1.15f * gait * (1f - ease(0.8f, 2f, w.speed)));
+        if (w.rain > 0.25f && state == GROUND && w.speed > 2.5f && (int) (stepT * 2f) != (int) (before * 2f) && open()) {
+            // a wet street answers every step
+            float side = ((int) (stepT * 2f) & 1) == 0 ? 0.24f : -0.24f, c = M4.cos(w.yaw), s = M4.sin(w.yaw);
+            w.spray.tread(w.x + c * side, w.y, w.z + s * side, s * w.speed * 0.45f, -c * w.speed * 0.45f, w.rain * Math.min(1f, w.speed / 9f));
+        }
     }
 
     private float cleft;
@@ -419,6 +426,9 @@ final class Foot {
         }
         return true;
     }
+
+    /** Whether the sky is over one. */
+    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z); }
 
     /** Whether there is room for one ahead, so far to the right of straight on. */
     private boolean passes(float turn) {

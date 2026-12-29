@@ -14,6 +14,65 @@ uniform float uHot, uClear;                      // the brum: how its seams glow
 out vec4 o;
 
 uniform sampler2D uMirror;               // the street as the mirror in it has it
+#if !defined(INSTANCED) && !defined(CUT)
+#define RAINED
+uniform vec4 uRain;                      // how wet the streets are; whether it falls now; what is seen in them: 0 the sky, 1 in the puddles, 2 in all that shines; how far off the brum is
+uniform highp sampler2D uBefore;         // the picture before this one, with how far off each spot was
+uniform highp mat4 uWasVP;
+uniform highp vec3 uWasEye;
+
+/** What stands where the look off a wet stone goes, found in the picture before: its light, and how sure it is. */
+vec4 thrown(highp vec3 p, highp vec3 d, float j) {
+    highp vec4 a = uWasVP * vec4(p, 1.0), b = uWasVP * vec4(d, 0.0);
+    highp float t = 0.25 + 0.10 * j, was = 0.0;
+    for (int i = 0; i < 15; i++) {
+        highp vec4 q = a + b * t;
+        if (q.w < 0.1) break;
+        highp vec2 at = q.xy / q.w * 0.5 + 0.5;
+        if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) break;
+        highp float s = textureLod(uBefore, at, 0.0).a, l = distance(p + d * t, uWasEye);
+        // the brum has no distance of its own there
+        bool own = s < 0.4;
+        if (own) s = uRain.w;
+        if (l > s && l - s < (own ? 1.3 : 0.6 + 1.15 * (t - was))) {
+            // between the last two looks: nearer and nearer
+            highp float lo = was, hi = t;
+            for (int k = 0; k < 5; k++) {
+                highp float m = (lo + hi) * 0.5;
+                q = a + b * m;
+                at = q.xy / q.w * 0.5 + 0.5;
+                s = textureLod(uBefore, at, 0.0).a;
+                if (s < 0.4) s = uRain.w;
+                if (distance(p + d * m, uWasEye) > s) hi = m; else lo = m;
+            }
+            q = a + b * hi;
+            at = q.xy / q.w * 0.5 + 0.5;
+            highp vec4 got = textureLod(uBefore, at, 0.0);
+            // behind a post, not on it: on, past it
+            if (!own && distance(p + d * hi, uWasEye) - got.a > 0.35 + 0.06 * hi) { was = t; t = t * 1.36 + 0.10; continue; }
+            vec2 e = smoothstep(vec2(0.0), vec2(0.10, 0.06), at) * smoothstep(vec2(0.0), vec2(0.10, 0.06), 1.0 - at);
+            return vec4(min(got.rgb, vec3(24.0)), e.x * e.y);
+        }
+        was = t;
+        t = t * 1.36 + 0.10;
+    }
+    return vec4(0.0);
+}
+
+/** Rings where drops fall into standing water: how they lean it. */
+vec2 rings(highp vec2 q) {
+    vec2 o1 = vec2(0.0);
+    for (int k = 0; k < 2; k++) {
+        highp vec2 g = q * (k == 0 ? 2.6 : 4.1) + float(k) * 7.3;
+        ivec2 i = ivec2(floor(g));
+        highp float beat = uTime * (1.3 + 0.5 * float(k)) + hash2(i + k * 31);
+        vec2 c = fract(g) - 0.5 - 0.5 * (vec2(hash2(i + ivec2(int(beat), 5)), hash2(i + ivec2(9, int(beat)))) - 0.5);
+        float l = length(c), r = fract(beat) * 0.42;
+        o1 += c / max(l, 0.02) * sin((l - r) * 60.0) * smoothstep(0.09, 0.0, abs(l - r)) * (1.0 - fract(beat));
+    }
+    return o1;
+}
+#endif
 void main() {
 #ifdef CUT
     if (cut(vPos)) discard;
@@ -257,8 +316,56 @@ void main() {
             o = vec4(c, uNear > 0.5 ? 0.0 : off(far));
             return;
         }
+        float glaze = 0.0;
+#ifdef RAINED
+        if (uRain.x > 0.003 && uNear < 0.5 && flag == 0) {
+            vec3 g = normalize(vNormal);
+            float up1 = smoothstep(0.45, 0.88, g.y), soaked = uRain.x * mix(0.35, 1.0, up1);
+            // stone drinks: darker, its colour deeper
+            base *= mix(vec3(1.0), vec3(0.60, 0.59, 0.60), soaked);
+            rough = mix(rough, max(rough * 0.50, 0.26), soaked * up1);
+            if (up1 > 0.5 && layer != 5) {
+                // water stands where it is level: in broad hollows, by the kerb, in the joints
+                highp vec2 q = vPos.xz;
+                float low1 = 0.62 * vnoise2(q * 0.21 + 11.0) + 0.30 * vnoise2(q * 0.83 + 3.0) + 0.08 * vnoise2(q * 4.1) + (layer == 2 ? 0.10 * (1.0 - r.z) : 0.0);
+                if (layer == 4 && vTint.r < 0.9) low1 += 0.14 * smoothstep(4.0, 5.4, vTint.b * 8.0);
+                float line = mix(0.90, 0.50, uRain.x), pool = smoothstep(line, line + 0.045, low1) * smoothstep(0.972, 0.996, g.y) * smoothstep(90.0, 50.0, far);
+                float edge = smoothstep(line - 0.10, line, low1) * uRain.x;
+                base *= 1.0 - 0.18 * edge * up1;
+                n = normalize(mix(n, g, max(0.62 * uRain.x, pool)));
+                vec2 w = vec2(vnoise2(q * 1.7 + uTime * 0.35), vnoise2(q * 1.7 - uTime * 0.31 + 9.0)) - 0.5;
+                n.xz += pool * (w * 0.012 + (uRain.y > 0.0 && far < 16.0 ? rings(q) * 0.10 * uRain.y * smoothstep(16.0, 8.0, far) : vec2(0.0)));
+                n = normalize(n);
+                rough = mix(rough, 0.07, pool);
+                base *= 1.0 - 0.20 * pool;
+                f0 = mix(f0, vec3(0.06), pool);
+                ao = mix(ao, 1.0, 0.5 * pool);
+                glaze = max(pool, 0.45 * uRain.x * smoothstep(70.0, 35.0, far));
+            }
+        }
+#endif
         float sun = sunAt(vPos, uNear > 0.5 ? n : normalize(vNormal));
         c = shine(base, n, v, rough, f0, ao, sun) + lampsOn(vPos, n, v, base, rough, 0.04) * (0.35 + 0.65 * ao);
+#ifdef RAINED
+        if (glaze > 0.02 && uRain.z > (glaze > 0.5 ? 0.5 : 1.5)) {
+            float nv = max(dot(n, v), 0.02), slick = smoothstep(0.45, 1.0, glaze);
+            // so much of the sky is in it already, as the light was reckoned
+            float had = (f0.r + (max(1.0 - rough, f0.r) - f0.r) * pow(1.0 - nv, 5.0)) * ao * (1.0 - 0.55 * rough) * (0.25 + 0.75 * max(sun, 1.0 - rough));
+            // a little more than life: water at one's feet has a house in it too
+            float f = max(had, (0.10 + 0.90 * pow(1.0 - nv, 4.0)) * slick), much = smoothstep(0.012, 0.045, f);
+            if (much > 0.01) {
+                // a film over rough stone throws back a smooth picture, only fainter
+                vec3 rd = reflect(-v, normalize(mix(normalize(vNormal), n, mix(0.30, 1.0, slick))));
+                rd.y = max(rd.y, 0.02);
+                rd = normalize(rd);
+                vec4 s = thrown(vPos + vec3(0.0, 0.02, 0.0), rd, hash2(ivec2(gl_FragCoord.xy)));
+                // it stands in the place of the sky that would be there
+                float hor = clamp(1.0 + rd.y * 1.4, 0.0, 1.0);
+                vec3 sky1 = around(reflect(-v, n), rough * (uSkyLod - 2.5)) * mix(0.35, 1.0, hor * hor);
+                c = max(c + (s.rgb * f - sky1 * had) * s.a * much, c * 0.25);
+            }
+        }
+#endif
         if (uHot > 0.004 && flag == 0) {
             // the mortar burns, and the bricks' edges by it
             float seam = step(0.93, vStuff.z), beat = 0.75 + 0.5 * vnoise(vec3(vOwn * 5.0 + vec3(0.0, -uTime * 0.35, 0.0)));

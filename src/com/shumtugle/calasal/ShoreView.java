@@ -65,6 +65,8 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         render.placed = kept.getBoolean("placed", false);
         int m = kept.getInt("mood", World.EVENING);
         world.mood(m < 0 || m >= World.MOODS ? World.EVENING : m);
+        world.rain = Math.max(0f, Math.min(1f, kept.getFloat("rain", world.rain)));
+        render.thrown = kept.getBoolean("thrown", true);
         told = kept.getBoolean("told", false);
         world.tale.liked = kept.getBoolean("done", false);
         world.tale.home = keptHome = kept.getBoolean("home", false);
@@ -276,7 +278,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             }
             if (world.tale.rode != keptRode) {
                 keptRode = world.tale.rode;
-                kept.edit().putBoolean("rode", keptRode).putInt("mood", world.mood).apply();
+                kept.edit().putBoolean("rode", keptRode).putInt("mood", world.mood).putFloat("rain", world.rain).putBoolean("thrown", render.thrown).apply();
             }
             if (world.hunt.done != keptHunted) {
                 keptHunted = world.hunt.done;
@@ -293,7 +295,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             }
             if (world.house.slept != keptSlept) {
                 keptSlept = world.house.slept;
-                kept.edit().putBoolean("slept", keptSlept).putInt("mood", world.mood).apply();
+                kept.edit().putBoolean("slept", keptSlept).putInt("mood", world.mood).putFloat("rain", world.rain).putBoolean("thrown", render.thrown).apply();
             }
             if (world.hearts.total() != keptLikes && now - likesAt > 3000000000L) {
                 keptLikes = world.hearts.total();
@@ -378,6 +380,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             case Room.JOURNAL: write(); home.send(); break;
             case Room.WEATHER: world.mood(World.AFTER[world.mood]); break;
             case Room.SOUND: render.sound = !render.sound; break;
+            case Room.PUDDLES: render.thrown = !render.thrown; break;
             case Room.PICTURE: render.quality((render.quality + 1) % 3); break;
             default: nextTongue();
         }
@@ -386,6 +389,6 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     private void keep() {
         last = 0;
-        kept.edit().putInt("mood", world.mood).putInt("quality", render.quality).putBoolean("sound", render.sound).putBoolean("placed", render.placed).putString("tongue", tongue).putLong("likes", world.hearts.total()).putBoolean("done", world.tale.liked).apply();
+        kept.edit().putInt("mood", world.mood).putFloat("rain", world.rain).putBoolean("thrown", render.thrown).putInt("quality", render.quality).putBoolean("sound", render.sound).putBoolean("placed", render.placed).putString("tongue", tongue).putLong("likes", world.hearts.total()).putBoolean("done", world.tale.liked).apply();
     }
 }

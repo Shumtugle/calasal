@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.18";
+    static final String VERSION = "0.18.1";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -103,7 +103,13 @@ final class World {
         look(0f);
     }
 
+    /** How wet the streets are, 0 to 1: with the rain, and a good while after it. */
+    float rain;
+    private static final float[] DRIES = {420f, 150f, 0f, 600f, 240f};
+
     void mood(int m) {
+        // an hour passes at a leap: what the storm left has begun to dry, what was drying has dried
+        rain = m == STORM ? 1f : mood == STORM ? Math.max(rain, 0.95f) : rain * 0.35f;
         mood = m;
         // by the next hour the town has set up again what was run down
         lamps.mend(false);
@@ -587,6 +593,7 @@ final class World {
     // ---- the eye ----
 
     private void look(float dt) {
+        rain = mood == STORM ? Math.min(1f, rain + dt / 6f) : Math.max(0f, rain - dt / DRIES[mood]);
         lamp += ((!foot && mood == NIGHT ? 1f : 0f) - lamp) * Math.min(1f, dt * 4f);
         if (foot) {
             if (brum != null) {

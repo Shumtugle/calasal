@@ -13,6 +13,7 @@ import java.nio.file.Files;
  *   put x z yaw            sets the machine down (yaw in degrees, 0 to sea)
  *   run seconds sx sy      the finger held so far aside and down (0 0: gas, straight on)
  *   rest seconds           no finger
+ *   wet f     thrown 0/1  how wet the streets are; whether they show what stands by them
  *   mood n    quality n    the weather; the picture's quality
  *   again                  the drawing surface lost and made anew
  *   trial                  the phone's own trial, here
@@ -517,8 +518,8 @@ public final class Stand {
                 // cost NAME: how long a frame takes here, whole and with one thing after another left out (only against each other: there is no phone in this)
                 r.hold(1f, 0);
                 StringBuilder q = new StringBuilder(c[1]);
-                int[] out1 = {0, Trial.TOWN, Trial.ROCK, Trial.PLANTS, Trial.SEA, Trial.RIDER, Trial.MIRROR, 127};
-                String[] names = {"whole", "-town", "-land", "-plants", "-sea", "-rider", "-mirror", "bare"};
+                int[] out1 = {0, Trial.TOWN, Trial.ROCK, Trial.PLANTS, Trial.SEA, Trial.RIDER, Trial.MIRROR, Trial.PUDDLES, 255};
+                String[] names = {"whole", "-town", "-land", "-plants", "-sea", "-rider", "-mirror", "-puddles", "bare"};
                 for (int k = 0; k < out1.length; k++) {
                     r.without = out1[k];
                     r.frame(0f);
@@ -531,6 +532,8 @@ public final class Stand {
                 r.without = 0;
                 r.hold(0f, 0);
             } else if (c[0].equals("mood")) world.mood(Integer.parseInt(c[1]));
+            else if (c[0].equals("wet")) world.rain = f(c[1]);
+            else if (c[0].equals("thrown")) r.thrown = c[1].equals("1");
             else if (c[0].equals("quality")) r.quality(Integer.parseInt(c[1]));
             else if (c[0].equals("on")) {
                 // on seconds sx sy: the finger held on through what follows

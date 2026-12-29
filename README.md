@@ -49,6 +49,8 @@ alight behind it; the pickup stays, in the garage of that house.
 - The first story teaches: one thing at a time, a line, a hand that shows it, a light on the button or the sign meant; the
   next comes when this one has been done (`Coach.java`). While the game gets ready, a lighthouse goes round by night and shows its name
   letter by letter; when all is ready the beam comes about, and the game comes out of its light.
+- Rain wets the streets, and they dry by and by: stone goes dark, puddles stand where it is level and show the houses, the lamps and
+  Freedie, found in the picture before this one, so nothing is drawn twice. The slate can turn that off.
 - It is watched: hearts rise up the right side for a thing well done, and are counted at its foot.
 - The house has a plate by its door, a garage with places drawn for what is to come (`Garage.java`), and on the table a book that gets a page for every story done (`Book.java`).
 - Signs speak by colour: gold is that way, green is to be touched, dark red burns.

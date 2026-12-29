@@ -8,11 +8,11 @@ import static android.opengl.GLES30.*;
  */
 final class Trial {
     // what may be left out
-    static final int MIRROR = 1, PLANTS = 2, TOWN = 4, ROCK = 8, SEA = 16, GLOW = 32, RIDER = 64;
+    static final int MIRROR = 1, PLANTS = 2, TOWN = 4, ROCK = 8, SEA = 16, GLOW = 32, RIDER = 64, PUDDLES = 128;
     private static final Object[][] LINES = {
             {"full, 4 samples", 1f, 4, 0}, {"full, no smoothing", 1f, 0, 0}, {"0.5, 2 samples", 0.5f, 2, 0},
             {"- mirror", 1f, 2, MIRROR}, {"- plants", 1f, 2, PLANTS}, {"- town", 1f, 2, TOWN}, {"- rock, sand", 1f, 2, ROCK}, {"- sea", 1f, 2, SEA},
-            {"- glow", 1f, 2, GLOW}, {"- rider", 1f, 2, RIDER}, {"bare", 1f, 2, 127}};
+            {"- glow", 1f, 2, GLOW}, {"- rider", 1f, 2, RIDER}, {"- puddles", 1f, 2, PUDDLES}, {"bare", 1f, 2, 255}};
     private static final float[][] SPOTS = {{-14f, 74f, 3.40f}, {-74f, -60f, 2.75f}, {92f, -112f, 1.35f}};
     private static final String[] NAMES = {"avenue", "pier, to the town", "sea by the falls"};
     private static final int WARM = 5, RUNS = 14;

@@ -56,6 +56,12 @@ final class Spray {
         }
     }
 
+    /** What a stone foot throws up out of a wet street. */
+    void tread(float x, float y, float z, float ax, float az, float hard) {
+        for (int i = 0, n = Math.round(9f * hard); i < n; i++) add(x + 0.12f * r(), y + 0.04f, z + 0.12f * r(), ax * (0.3f + rnd.nextFloat()) + 1.1f * r(), hard * (0.8f + 1.5f * rnd.nextFloat()), az * (0.3f + rnd.nextFloat()) + 1.1f * r(),
+                0.24f + 0.22f * rnd.nextFloat(), 0.020f + 0.045f * rnd.nextFloat(), i % 4 == 0 ? 0 : 1);
+    }
+
     /** What a small paw throws up: a few drops, ahead and to its side. */
     void paw(float x, float y, float z, float ax, float az, float hard) {
         for (int i = 0; i < 5; i++) add(x + 0.05f * r(), y + 0.02f, z + 0.05f * r(), ax * (0.4f + rnd.nextFloat()) + 0.35f * r(), hard * (0.7f + 0.9f * rnd.nextFloat()), az * (0.4f + rnd.nextFloat()) + 0.35f * r(),

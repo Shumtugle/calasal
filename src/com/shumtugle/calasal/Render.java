@@ -72,6 +72,11 @@ final class Render {
     private final float[] ONE = new float[16];
     private float wasOpen, tanY, aspect, lastX, lastY, lastZ;
     private boolean first = true;
+    /** Whether the wet streets show what stands by them, or the sky alone: the slate's to say. */
+    boolean thrown = true;
+    // whether the picture before is one of the same place; where its eye was
+    private boolean follows;
+    private final float[] wasEye = new float[3];
     private int stage;
     private String fault;
     /** Frames a second, as counted. */
@@ -1652,6 +1657,14 @@ final class Render {
         p.set("uRoom", 1.0f * in, 0.70f * in, 0.42f * in).set("uIn", 0f, 0f);
         p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
         p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8).set("uLamps", 10);
+        if (p == pSolid) {
+            // the streets after rain: what is seen in them is looked for in the picture before this one
+            float dx = w.x - wasEye[0], dy = w.y + 1.1f - wasEye[1], dz = w.z - wasEye[2];
+            float seen = clip > 0f || !follows || !thrown || quality == 0 || pace.rest || w.room.open || (without & Trial.PUDDLES) != 0 ? 0f : quality;
+            p.set("uRain", (without & Trial.PUDDLES) == 0 ? w.rain : 0f, mood == World.STORM ? 1f : 0f, seen, w.foot ? (float) Math.sqrt(dx * dx + dy * dy + dz * dz) : 1e5f);
+            p.set("uBefore", 11).matrix("uWasVP", wasVP).set("uWasEye", wasEye[0], wasEye[1], wasEye[2]);
+        }
+        if (p == pLand) p.set("uRained", w.rain);
         p.set("uLampsAt", Place.LX, Place.LZ, Place.LC, (float) Place.LW);
         p.set("uGroundAt", Place.GX, Place.GZ, (float) Place.GW, (float) Place.GH).set("uTrailAt", trailX, trailZ, TRAIL_WIDE, 0f);
         return p;
@@ -1809,6 +1822,10 @@ final class Render {
         boolean cut = tanY != wasOpen && w.tale.filmed();
         wasOpen = tanY;
         if (first || cut || mx * mx + my * my + mz * mz > 1.7f * 1.7f) System.arraycopy(vp, 0, wasVP, 0, 16);
+        follows = !first && !cut && mx * mx + my * my + mz * mz <= 1.7f * 1.7f;
+        wasEye[0] = follows ? lastX : w.eyeX;
+        wasEye[1] = follows ? lastY : w.eyeY;
+        wasEye[2] = follows ? lastZ : w.eyeZ;
         lastX = w.eyeX;
         lastY = w.eyeY;
         lastZ = w.eyeZ;
@@ -2018,6 +2035,7 @@ final class Render {
         }
         pane();
         bind(8, GL_TEXTURE_2D, tPane);
+        bind(11, GL_TEXTURE_2D, tScene);
 
         // the picture: the near things first, the sky where nothing stands
         glBindFramebuffer(GL_FRAMEBUFFER, fDraw);
@@ -2049,7 +2067,10 @@ final class Render {
             pRain.set("uWay", -3.6f - (rides ? w.vx : 0f), -12.5f, 1.2f - (rides ? w.vz : 0f)).set("uTone", 0.60f, 0.64f, 0.68f);
             Hall h = Hall.close(w.eyeX, w.eyeZ);
             if (Home.lot != null && Math.abs(w.eyeX - Home.lot.mx) + Math.abs(w.eyeZ - Home.lot.mz) < 40f) pRain.set("uDry", Home.lot.mx, Home.lot.mz, M4.cos(Home.lot.yaw), M4.sin(Home.lot.yaw)).set("uDryBy", Home.WIDE * 0.5f, Home.DEEP * 0.5f, Home.lot.floor + Home.TOP);
-            else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
+            else if (Quarter.workshop != null && Math.abs(w.eyeX - Quarter.workshop.mx) + Math.abs(w.eyeZ - Quarter.workshop.mz) < 36f) {
+                Lot a = Quarter.workshop;
+                pRain.set("uDry", a.mx, a.mz, M4.cos(a.yaw), M4.sin(a.yaw)).set("uDryBy", a.wide * 0.5f, a.deep * 0.5f, a.floor + 9f);
+            } else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
             else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
             glBindVertexArray(vNone);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 || pace.rest ? 900 : 1800);
@@ -2524,6 +2545,7 @@ final class Render {
             case Room.WEATHER: return "slate.hour." + w.mood;
             case Room.SOUND: return sound ? "slate.sound.1" : "slate.sound.0";
             case Room.PICTURE: return "slate.picture." + quality;
+            case Room.PUDDLES: return thrown ? "slate.puddles.1" : "slate.puddles.0";
             default: return "slate.language";
         }
     }
