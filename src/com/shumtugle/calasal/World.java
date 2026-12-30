@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.22";
+    static final String VERSION = "0.22.1";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -380,7 +380,8 @@ final class World {
             leftPitch = leftRoll = 0f;
             foot = true;
             float qx = Math.max(Land.LAND_FOOT + 0.8f, Math.min(Land.LAND_OUT - 1f, x)), qz = Math.max(Land.LAND_END + 1f, Math.min(Land.LAND_GATE - 1f, z));
-            if (Math.abs(qx - x) < 4.5f && Math.abs(qz - z) < 4.5f) {
+            // wherever the sign says one may get off by the landing, one gets off onto it, never beside it
+            if (tale.moored() || Math.abs(qx - x) < 4.5f && Math.abs(qz - z) < 4.5f) {
                 x = qx;
                 z = qz;
                 y = Land.LAND_Y;
