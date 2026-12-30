@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.19.1";
+    static final String VERSION = "0.20";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -64,6 +64,7 @@ final class World {
     final Folder folder = new Folder(this);
     final Copter copter = new Copter(this);
     final Glass glass = new Glass(this);
+    final Rink rink = new Rink(this);
     final Lamps lamps = new Lamps(this);
 
     /** Whether there is a job on, whichever. */
@@ -127,6 +128,10 @@ final class World {
             tale.touch();
             return;
         }
+        if (rink.on) {
+            rink.press(px, py);
+            return;
+        }
         down = true;
         pressed = now;
         wandered = 0f;
@@ -155,7 +160,7 @@ final class World {
 
     /** Up off the ground; the machine does not. */
     void jump() {
-        if (!foot || !tale.free()) return;
+        if (!foot || !tale.free() || rink.on) return;
         if (wheeled()) { if (cars.truck.drives()) cars.truck.horn(); } else if (cars != null && cars.fare.on()) cars.fare.off(); else if (house.sits) house.rise(); else feet.jump();
     }
 
@@ -175,6 +180,10 @@ final class World {
     }
 
     void move(float px, float py) {
+        if (rink.on) {
+            rink.move(px, py);
+            return;
+        }
         if (!down) return;
         if (foot && tale.free()) {
             feet.turn((px - atX) / unit);
@@ -190,10 +199,14 @@ final class World {
         if (atY - downY > unit * 1.2f) downY = atY - unit * 1.2f;
     }
 
-    void release() { down = false; }
+    void release() {
+        down = false;
+        rink.lift();
+    }
 
     /** The finger lifted, by the hand itself. */
     void lift() {
+        rink.lift();
         // a tap, not a hold: the mallet
         if (down && now - pressed < 0.24f && wandered < unit * 0.10f) tap();
         if (down && foot) feet.lift();
@@ -260,6 +273,7 @@ final class World {
         }
         turnOf++;
         heat.update(dt);
+        rink.update(dt);
         spray.update(dt);
         look(dt);
         tale.update(dt);
@@ -607,6 +621,10 @@ final class World {
             float[] straight = new float[16];
             M4.place(straight, 0f, Rig.BAR_Y, Rig.BAR_Z, 0.3f, 0f, 0f);
             M4.mul(bar, place, straight);
+            if (rink.on) {
+                rink.film();
+                return;
+            }
             eye.shoot(dt, feet);
             eyeX = eye.x;
             eyeY = eye.y;

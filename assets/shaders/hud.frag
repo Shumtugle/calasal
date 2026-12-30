@@ -261,6 +261,21 @@ void main() {
             d = min(d, seg(q, vec2(0.0, -0.02), vec2(0.0, 0.44)) - 0.055);
             d = min(d, seg(q, vec2(0.0, 0.46), vec2(0.19, 0.25)) - 0.055);
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 22 && uWhat == 6) {
+            // a mallet come down behind a puck
+            float d = seg(p, vec2(0.12, 0.06), vec2(0.40, 0.52)) - 0.045;
+            vec2 q = vec2(dot(p - vec2(0.12, 0.06), vec2(0.520, 0.854)), dot(p - vec2(0.12, 0.06), vec2(-0.854, 0.520)));
+            d = min(d, max(abs(q.x) - 0.115, abs(q.y) - 0.27));
+            vec2 k = vec2(abs(p.x + 0.17), p.y + 0.44);
+            d = min(d, max(k.x - 0.24, abs(k.y) - 0.075));
+            a = smoothstep(e, 0.0, d - 0.01);
+        } else if (uValue == 23 && uWhat == 6) {
+            // a gate in the boards, an arrow out of it
+            float d = max(abs(abs(p.x) - 0.36) - 0.055, abs(p.y - 0.10) - 0.30);
+            d = min(d, max(abs(abs(p.x) - 0.36) - 0.13, abs(p.y - 0.10) - 0.10));
+            d = min(d, max(abs(p.x) - 0.055, abs(p.y - 0.06) - 0.26));
+            d = min(d, max(abs(p.x) * 0.95 - p.y - 0.46, p.y + 0.18) * 0.72);
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 6 && uWhat == 6) {
             // a sofa: its back, two arms, the seat, two feet
             vec2 q = vec2(abs(p.x), p.y);

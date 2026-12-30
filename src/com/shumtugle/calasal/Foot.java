@@ -446,7 +446,7 @@ final class Foot {
     }
 
     /** Whether the sky is over one. */
-    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z) && !Loft.in(w.x, w.y + 1f, w.z); }
+    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z) && !Loft.in(w.x, w.y + 1f, w.z) && !Arena.in(w.x, w.y + 1f, w.z); }
 
     /** Whether there is room for one ahead, so far to the right of straight on. */
     private boolean passes(float turn) {
@@ -687,6 +687,10 @@ final class Foot {
         if (state == SWIM) {
             Poses.swim(v, strokes, b.q, b.p);
             b.done(w.x, w.y, w.z, w.yaw, dt);
+            return;
+        }
+        if (state == SITS && w.rink.on) {
+            w.rink.pose(b, dt);
             return;
         }
         if (state == SITS) {

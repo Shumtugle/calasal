@@ -190,6 +190,51 @@ final class Poses {
     }
 
     /**
+     * On the ice: the back bent so far, the knees too, one leg pushing off aside and back (push,
+     * -1 to 1: which and how far), the weight into the turn; the left hand down before it with what
+     * it holds, thrown forward by a stroke; the right out aside for balance. The feet at the origin.
+     */
+    static void skate(Moves mv, float bent, float knees, float push, float turnIn, float stroke, float[] q, float[] p) {
+        int n = mv.bone.length;
+        if (turn == null || turn.length != n * 4) {
+            turn = new float[n * 4];
+            g = new float[n * 4];
+            pos = new float[n * 3];
+        }
+        for (int b = 0; b < n; b++) set(b, 0f, 0f, 0f, 1f);
+        axis(PELVIS, 1f, 0f, 0f, -bent * 0.35f);
+        then(PELVIS, 0f, 0f, 1f, -0.22f * turnIn);
+        axis(SPINE2, 1f, 0f, 0f, -bent * 0.45f);
+        axis(SPINE3, 1f, 0f, 0f, -bent * 0.35f);
+        then(SPINE3, 0f, 1f, 0f, -0.30f * stroke);
+        axis(NECK, 1f, 0f, 0f, bent * 0.45f);
+        axis(HEAD, 1f, 0f, 0f, bent * 0.35f);
+        for (int e = 0; e < 2; e++) {
+            int thigh = e == 0 ? THIGH_L : THIGH_R, calf = e == 0 ? CALF_L : CALF_R, foot = e == 0 ? FOOT_L : FOOT_R;
+            float side = e == 0 ? 1f : -1f, off = Math.max(0f, push * side), bend = knees * (1f - 0.65f * off), back = 0.55f * off;
+            axis(thigh, 1f, 0f, 0f, bent * 0.35f + bend - back);
+            then(thigh, 0f, 0f, 1f, -side * (0.15f + 0.42f * off));
+            axis(calf, 1f, 0f, 0f, -1.75f * bend - 0.15f * off);
+            axis(foot, 1f, 0f, 0f, 0.75f * bend + back * 0.6f);
+        }
+        chain(mv, 0f);
+        float sx = pos[ARM_L * 3], sy = pos[ARM_L * 3 + 1], sz = pos[ARM_L * 3 + 2];
+        reach(mv, ARM_L, FORE_L, HAND_L, -1f, sx + 0.02f + 0.10f * stroke, sy - 0.40f + 0.10f * stroke, sz - 0.42f - 0.08f * stroke);
+        sx = pos[ARM_R * 3];
+        sy = pos[ARM_R * 3 + 1];
+        sz = pos[ARM_R * 3 + 2];
+        reach(mv, ARM_R, FORE_R, HAND_R, 1f, sx + 0.34f + 0.08f * push, sy - 0.24f, sz + 0.02f - 0.22f * push);
+        // stood on the lower foot
+        float foot = Math.min(pos[FOOT_L * 3 + 1] - mv.restP[FOOT_L * 3 + 1], pos[FOOT_R * 3 + 1] - mv.restP[FOOT_R * 3 + 1]), px = (pos[FOOT_L * 3] + pos[FOOT_R * 3]) * 0.25f;
+        for (int b = 0; b < n; b++) {
+            mul(g, b, mv.restQ, b, q, b);
+            p[b * 3] = pos[b * 3] - px;
+            p[b * 3 + 1] = pos[b * 3 + 1] - foot;
+            p[b * 3 + 2] = pos[b * 3 + 2];
+        }
+    }
+
+    /**
      * An arm (side -1 left, 1 right) reaching to its hold, high (1, over the head) or low (0, at
      * the chest): the shoulder where the body put it, the hand at the hold or as near as the arm
      * reaches, the elbow bent out and down; the upper arm and forearm turned from rest to point so.

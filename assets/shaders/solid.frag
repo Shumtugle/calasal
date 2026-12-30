@@ -13,6 +13,9 @@ uniform float uBlaze;
 uniform float uHot, uClear;                      // the brum: how its seams glow
 out vec4 o;
 
+uniform sampler2D uScratch;              // how the ice is scratched
+uniform float uIced;                     // whether what stands on it is seen in it
+uniform vec4 uOnIce[2];                  // what stands on it: where, how broad, how high over it
 uniform sampler2D uMirror;               // the street as the mirror in it has it
 #if !defined(INSTANCED) && !defined(CUT)
 #define RAINED
@@ -302,6 +305,74 @@ void main() {
             c += base * uSunCol * sun * max(dot(n, uSun), 0.0);
             if (uNear < 0.5) c = airTo(c, vPos);
             o = vec4(c, off(far));
+            return;
+        } else if (flag == 13) {
+            // the ice: milk in glass, lines painted under it, scratches on it, the lamps and all that stands on it in it
+            vec3 g = normalize(vNormal);
+            vec2 q = vUv, deep = q - vec2(dot(v, t), dot(v, b)) / max(dot(v, g), 0.2) * 0.05;
+            vec2 px = vec2(1.0 / 352.0, 1.0 / 608.0), at = q * 48.0 * px + 0.5;
+            float s0 = texture(uScratch, at).r, sx = texture(uScratch, at + vec2(px.x, 0.0)).r, sz = texture(uScratch, at + vec2(0.0, px.y)).r;
+            float near = 1.0 - smoothstep(8.0, 26.0, far);
+            float milk = vnoise(vec3(deep * 0.55, 3.0)) * 0.6 + vnoise(vec3(deep * 1.9, 7.0)) * 0.4, fine = vnoise(vec3(deep * 14.0, 2.0));
+            base = mix(vec3(0.30, 0.50, 0.62), vec3(0.52, 0.70, 0.78), milk);
+            // hair cracks deep in it, a few bubbles held where they froze
+            vec2 z = deep * 0.42 + 0.30 * vec2(vnoise(vec3(deep * 2.6, 20.0)), vnoise(vec3(deep * 2.6, 24.0))) + 0.05 * vec2(vnoise(vec3(deep * 11.0, 20.0)), vnoise(vec3(deep * 11.0, 24.0)));
+            float cr = abs(vnoise(vec3(z, 11.0)) - 0.5);
+            base += vec3(0.13, 0.14, 0.14) * smoothstep(0.007, 0.001, cr) * smoothstep(0.50, 0.68, vnoise(vec3(deep * 0.7, 31.0))) * near;
+            ivec2 cell = ivec2(floor(deep * 3.0));
+            float bub = length(fract(deep * 3.0) - vec2(hash2(cell), hash2(cell + 17)) * 0.7 - 0.15);
+            base += 0.16 * smoothstep(0.045, 0.02, bub) * step(0.80, hash2(cell + 5)) * near;
+            // the lines
+            float e = 0.012 + 0.0012 * far, r0 = length(deep), mid1 = abs(deep.y);
+            float red = max(smoothstep(0.05 + e, 0.05 - e, mid1), smoothstep(0.03 + e, 0.03 - e, abs(r0 - 1.45)));
+            red = max(red, smoothstep(0.13 + e, 0.13 - e, r0));
+            float end = abs(deep.y) - 5.95;
+            red = max(red, smoothstep(0.028 + e, 0.028 - e, abs(end)));
+            float crease = length(vec2(deep.x, min(end, 0.0))) - 1.45, inIt = smoothstep(e, -e, crease) * step(end, 0.0);
+            base = mix(base, vec3(0.20, 0.46, 0.68), 0.40 * inIt);
+            red = max(red, smoothstep(0.022 + e, 0.022 - e, abs(crease)) * step(end, 0.0));
+            float blue = smoothstep(0.06 + e, 0.06 - e, abs(mid1 - 2.35));
+            base = mix(base, vec3(0.62, 0.075, 0.055), red * 0.80);
+            base = mix(base, vec3(0.045, 0.16, 0.46), blue * 0.78);
+            // shaved where feet and the puck have gone
+            base = mix(base, vec3(0.80, 0.88, 0.92), s0 * 0.72);
+            float dark = 1.0;
+            for (int i = 0; i < 2; i++) if (uOnIce[i].z > 0.01) {
+                vec2 a1 = q - uOnIce[i].xy;
+                dark *= 1.0 - (i == 0 ? 0.52 : 0.62) * exp(-dot(a1, a1) / (uOnIce[i].z * uOnIce[i].z));
+            }
+            float lit = uRoom.r * vTint.a * 1.75;
+            vec3 white = vec3(0.90, 0.96, 1.04);
+            c = base * (white * lit + skyAt(vec3(0.0, 1.0, 0.0), uSkyLod - 2.0) * vDay) * dark;
+            // what it throws back: never quite level
+            vec2 warp = vec2(vnoise(vec3(q * 2.3, 1.0)), vnoise(vec3(q * 2.3, 5.0))) - 0.5 + 0.5 * (vec2(vnoise(vec3(q * 7.0, 1.0)), vnoise(vec3(q * 7.0, 5.0))) - 0.5);
+            vec2 tilt = warp * 0.030 + vec2(s0 - sx, s0 - sz) * 0.16;
+            vec3 w1 = normalize(g + t * tilt.x + b * tilt.y), rd = reflect(-v, w1);
+            float nv = max(dot(w1, v), 0.02), f = 0.055 + 0.945 * pow(1.0 - nv, 5.0), up = max(dot(rd, g), 0.05);
+            vec2 dir = vec2(dot(rd, t), dot(rd, b)) / up, roof = q + dir * 11.0, hang = q + dir * 7.4;
+            float rib = smoothstep(0.75, 0.55, abs(fract((roof.y + 15.6 - 2.0) / 4.0 + 0.5) - 0.5) * 4.0 + 0.5);
+            vec3 over = uRoom * mix(0.30, 0.12, rib);
+            over = mix(over, skyAt(vec3(0.0, 0.5, -0.8), uSkyLod - 3.0), smoothstep(15.0, 17.0, abs(roof.y + 1.6)) * 0.7);
+            float glow = 0.0;
+            for (int i = 0; i < 8; i++) {
+                vec2 lamp = hang - vec2((i & 1) == 0 ? -4.8 : 4.8, -7.5 + 5.0 * float(i >> 1));
+                float d2 = dot(lamp, lamp);
+                glow += exp(-d2 * 3.2) * 3.4 + 0.10 * exp(-d2 * 0.25);
+            }
+            over += uRoom.r * vec3(1.0, 0.90, 0.74) * glow * 4.0 * (1.0 - 0.6 * s0);
+            if (uIced > 0.5) {
+                vec2 m = gl_FragCoord.xy / uPane.xy + tilt * vec2(0.35, 0.22);
+                vec4 seen = vec4(0.0);
+                for (int i = 0; i < 4; i++) seen += textureLod(uMirror, clamp(m + vec2(i < 2 ? -0.0016 : 0.0016, (i & 1) == 0 ? -0.0008 : 0.0008), 0.001, 0.999), 0.0);
+                seen *= 0.25;
+                // where nothing was drawn it is black
+                float is = smoothstep(0.0, 0.004, seen.r + seen.g + seen.b);
+                over = mix(over, seen.rgb, is);
+                f = mix(f, max(f, 0.17), is);
+            }
+            c = c * (1.0 - f) + over * f * (1.0 - 0.45 * s0);
+            c += white * lit * 0.05 * fine * fine * near;
+            o = vec4(airTo(c, vPos), off(far));
             return;
         } else if (flag == 7) {
             // cloth: some light comes through it

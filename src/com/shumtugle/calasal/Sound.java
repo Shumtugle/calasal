@@ -59,7 +59,18 @@ final class Sound {
         Hall h = w.room.open ? null : Hall.by(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
         in[0] = 0f;
         if (h != null) h.light(w.eyeX, w.eyeZ, in); else if (!w.room.open && Loft.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) in[0] = 1f - 0.4f * w.house.door;
+        else if (!w.room.open && Arena.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) Arena.light(w.eyeX, w.eyeY, w.eyeZ, in);
         else if (!w.room.open && Home.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) in[0] = 1f - 0.4f * w.host.door;
+        boolean ice = !w.room.open && Arena.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
+        synth.hall = ice ? 1f : 0f;
+        synth.knock = w.rink.knock;
+        synth.knocks = w.rink.knocks;
+        synth.bump = w.rink.bump;
+        synth.bumps = w.rink.bumps;
+        synth.falls = w.rink.drops;
+        synth.goals = w.rink.goals;
+        synth.glide = w.room.open ? 0f : w.rink.glide;
+        synth.slip = w.room.open ? 0f : w.rink.slip;
         synth.inside = w.room.open ? 1f : 0.55f * in[0];
         synth.loud = on ? 0.8f : 0f;
     }

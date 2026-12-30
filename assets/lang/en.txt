@@ -13,6 +13,7 @@ there=The storm has gone behind the cape. The top floor of this house is yours: 
 go=Touch to go on
 coach.run=Hold a finger on the screen: a run. Move it aside: a turn.
 coach.jump=Flick upwards: a jump. Once more in the air: higher.
+hint.ice=Slide a finger anywhere: Freedie glides after it
 hint.heat=Overheated. At a walk, or better into water. Touch this line: run on.
 language=English
 slate.walk=A walk

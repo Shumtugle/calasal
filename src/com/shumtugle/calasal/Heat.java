@@ -54,7 +54,7 @@ final class Heat {
         }
         boolean wet = w.feet.state == Foot.SWIM || w.water(w.x, w.z) - w.y > 0.35f;
         if (over && may) {
-            boolean still = w.speed < 0.6f, roofed = Hall.by(w.x, w.y + 1f, w.z) != null || Home.in(w.x, w.y + 1f, w.z) || Loft.in(w.x, w.y + 1f, w.z);
+            boolean still = w.speed < 0.6f, roofed = Hall.by(w.x, w.y + 1f, w.z) != null || Home.in(w.x, w.y + 1f, w.z) || Loft.in(w.x, w.y + 1f, w.z) || Arena.in(w.x, w.y + 1f, w.z);
             left -= dt / LONG * (!w.foot || wet ? 3.4f : roofed || still && w.mood == World.STORM ? 2.4f : still ? 1.9f : 1f);
             if (left <= 0f) end(true);
         }

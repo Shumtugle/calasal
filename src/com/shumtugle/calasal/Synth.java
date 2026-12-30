@@ -96,6 +96,54 @@ final class Synth {
         return 0.05f * e * a * (0.35f + 0.65f * Math.min(1f, rl * 1.6f));
     }
 
+    /** The ice hall: how much one is in it; strokes on the puck, the puck on the boards, pucks come down, goals, and how hard the last; feet and puck going over the ice. */
+    volatile float hall, knock, bump, glide, slip;
+    volatile int knocks, bumps, falls, goals;
+    private int knocked, bumped, dropped, netted;
+    private float hl, pt = 9f, kh, mt = 9f, mh, nt = 9f, gl, sl, g1, g2, g3, s1, s2, k1, k2, hum1, hum2;
+    private Echo echo;
+
+    /** All that sounds on the ice, dry, as it is close by. */
+    private float ice(float w, float w2) {
+        if (knocks != knocked) { knocked = knocks; pt = 0f; kh = knock; }
+        if (bumps != bumped) { bumped = bumps; mt = 0f; mh = bump; }
+        if (falls != dropped) { dropped = falls; mt = 0f; mh = 0.45f + 0.55f * bump; pt = 0f; kh = 0.35f * bump; }
+        if (goals != netted) { netted = goals; nt = 0f; }
+        float o = 0f;
+        if (pt < 0.4f) {
+            // wood on hard rubber: a clap, two short notes of an oaken head, higher the harder it is
+            pt += 1f / RATE;
+            float t = pt * 6.2831853f, up = 1f + 0.10f * kh;
+            k1 += (w - k1) * 0.45f;
+            o += kh * Math.min(1f, pt / 0.0006f) * (0.62f * M4.sin(t * 415f * up) * (float) Math.exp(-pt * 46f) + 0.42f * M4.sin(t * 1130f * up) * (float) Math.exp(-pt * 78f) + 0.20f * M4.sin(t * 2350f * up) * (float) Math.exp(-pt * 130f) + 0.55f * k1 * (float) Math.exp(-pt * 210f));
+        }
+        if (mt < 0.7f) {
+            // the boards: planks that boom, and a rattle in them after a hard one
+            mt += 1f / RATE;
+            float t = mt * 6.2831853f;
+            k2 += (w2 - k2) * 0.18f;
+            o += mh * Math.min(1f, mt / 0.0012f) * (0.75f * M4.sin(t * 92f) * (float) Math.exp(-mt * 15f) + 0.50f * M4.sin(t * 171f) * (float) Math.exp(-mt * 23f) + 0.24f * M4.sin(t * 388f) * (float) Math.exp(-mt * 40f) + 1.1f * k2 * (float) Math.exp(-mt * 60f)
+                    + 0.20f * mh * k2 * (0.5f + 0.5f * M4.sin(t * 27f)) * (float) Math.exp(-mt * 9f));
+        }
+        if (nt < 1.2f) {
+            // the net: cord that takes it, a pipe that rings
+            nt += 1f / RATE;
+            float t = nt * 6.2831853f;
+            o += Math.min(1f, nt / 0.002f) * (0.16f * M4.sin(t * 846f) * (float) Math.exp(-nt * 5f) + 0.10f * M4.sin(t * 1523f) * (float) Math.exp(-nt * 7f) + 0.05f * M4.sin(t * 2711f) * (float) Math.exp(-nt * 11f) + 0.35f * k2 * (float) Math.exp(-nt * 14f));
+        }
+        // stone feet shaving the ice: a hiss with a grain to it; the puck: a thin long breath
+        gl += (glide - gl) * 0.0008f;
+        sl += (slip - sl) * 0.0008f;
+        g1 += (w - g1) * (0.30f + 0.25f * gl);
+        g2 += (g1 - g2) * 0.09f;
+        g3 += (Math.abs(w2) - g3) * 0.004f;
+        o += (g1 - g2) * gl * gl * 0.30f * (0.4f + 1.1f * g3);
+        s1 += (w2 - s1) * 0.16f;
+        s2 += (s1 - s2) * 0.05f;
+        o += (s1 - s2) * sl * 0.10f;
+        return o;
+    }
+
     /** The chase's music: how much of it; how near a fire burns, 0 to 1. */
     volatile float chase, fire;
     private Iron iron;
@@ -320,8 +368,21 @@ final class Synth {
             in1 += (a1 - in1) * 0.045f;
             in2 += (a2 - in2) * 0.045f;
             near1 += (1f - inside - near1) * 0.0004f;
-            out[i * 2] = clip(a1 * near1 + in1 * 0.55f * (1f - near1));
-            out[i * 2 + 1] = clip(a2 * near1 + in2 * 0.55f * (1f - near1));
+            float o1 = a1 * near1 + in1 * 0.55f * (1f - near1), o2 = a2 * near1 + in2 * 0.55f * (1f - near1);
+            hl += (hall - hl) * 0.0002f;
+            if (hl > 0.003f) {
+                if (echo == null) echo = new Echo();
+                // the town outside all but gone; the hall's own quiet: a machine under the ice, far off
+                hum1 += 50f / RATE;
+                hum1 -= (int) hum1;
+                hum2 += (w - hum2) * 0.006f;
+                float dry = ice(w, w2) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * hl * l;
+                echo.feed(dry + 0.10f * (a1 + a2) * hl);
+                o1 = o1 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.left * 0.55f * hl;
+                o2 = o2 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.right * 0.55f * hl;
+            } else echo = null;
+            out[i * 2] = clip(o1);
+            out[i * 2 + 1] = clip(o2);
         }
     }
 

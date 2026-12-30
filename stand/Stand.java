@@ -132,6 +132,39 @@ public final class Stand {
                 world.house.put(c.length == 2 && c[1].equals("1"));
                 if (c.length > 2) { world.x = House.x(f(c[1]), f(c[2])); world.z = House.z(f(c[1]), f(c[2])); if (c.length > 3) world.yaw = Loft.lot.yaw + (float) Math.toRadians(f(c[3])); world.feet.place(); world.eye.cut(); }
                 world.update(0.02f);
+            } else if (c[0].equals("rink")) {
+                // rink: before its doors; rink eye U Y V TU TY TV: the eye in its frame; rink in V: within, so deep; rink on S: on the ice for so long; rink auto S: a robot plays; rink to A B S; rink drag X0 Y0 X1 Y1 S
+                Rink k = world.rink;
+                if (c.length == 1 || c[1].equals("in")) {
+                    world.held5 = null;
+                    float v = c.length == 1 ? -8f : f(c[2]);
+                    world.put(Arena.lot.wx(11f, v), Arena.lot.wz(11f, v), Arena.lot.yaw + 3.14159f);
+                    world.feet.place();
+                    world.eye.cut();
+                    for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                } else if (c[1].equals("eye")) {
+                    float ex = Arena.lot.wx(f(c[2]), f(c[4])), ez = Arena.lot.wz(f(c[2]), f(c[4])), qx = Arena.lot.wx(f(c[5]), f(c[7])) - ex, qz = Arena.lot.wz(f(c[5]), f(c[7])) - ez;
+                    world.held5 = new float[]{ex, Arena.lot.floor + f(c[3]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[6]) - f(c[3]), Math.sqrt(qx * qx + qz * qz))};
+                    world.look5();
+                } else if (c[1].equals("on")) {
+                    world.held5 = null;
+                    world.put(Rink.x(Rink.GATE_X, -Rink.L + 0.05f), Rink.z(Rink.GATE_X, -Rink.L + 0.05f), Arena.lot.yaw + 3.14159f);
+                    world.feet.place();
+                    world.eye.cut();
+                    for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f);
+                } else if (c[1].equals("to")) {
+                    for (int i = 0; i < f(c[4]) * 60; i++) { k.to(f(c[2]), f(c[3])); world.update(1f / 60f); }
+                } else if (c[1].equals("drag")) {
+                    int n = Math.round(f(c[6]) * 60);
+                    world.press(f(c[2]) * w, f(c[3]) * h);
+                    for (int i = 1; i <= n; i++) { world.move((f(c[2]) + (f(c[4]) - f(c[2])) * i / n) * w, (f(c[3]) + (f(c[5]) - f(c[3])) * i / n) * h); world.update(1f / 60f); }
+                    world.lift();
+                } else for (int i = 0; i < f(c[2]) * 60; i++) {
+                    boolean behind = k.mz < k.pz - 0.06f;
+                    k.to(behind ? k.px + 0.15f * k.px : k.px + (k.mx > k.px ? 0.16f : -0.16f), behind ? k.pz + 0.05f : k.pz - 0.25f);
+                    world.update(1f / 60f);
+                }
+                if (k.on) System.out.println("  brum " + k.mx + " " + k.mz + " puck " + k.px + " " + k.pz + " high " + k.high + " goals " + k.goals + " knocks " + k.knocks);
             } else if (c[0].equals("den")) {
                 // den U Y V TU TY TV: the eye in the house, looking at a place there
                 float du = f(c[4]) - f(c[1]), dv = f(c[6]) - f(c[3]);

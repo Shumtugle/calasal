@@ -44,6 +44,7 @@ final class Quarter {
         for (int i = lots.size() - 1; i > 1; i--) if (crossed(lots.get(i))) lots.remove(i);
         middle();
         penthouse();
+        rink();
         sides();
         trees();
         ground();
@@ -490,6 +491,22 @@ final class Quarter {
         homeYaw = a.yaw;
         Garage.none();
         Garage.place(a, 15.0f);
+    }
+
+    /** The ice hall, a little way up the boulevard from the town hall: where it stands, whatever was there is not. */
+    private void rink() {
+        Lot a = apart(Ways.BOULEVARD, 80.5f, 1f, Arena.WIDE, Arena.DEEP, 4f);
+        for (int i = lots.size() - 1; i > 1; i--) {
+            Lot l = lots.get(i);
+            if (l.kind > Lot.YARD || Math.abs(l.x - a.x) + Math.abs(l.z - a.z) > 90f) continue;
+            boolean in = false;
+            for (int k = 0; k <= 8 && !in; k++) for (int j = 0; j <= 8 && !in; j++) {
+                float x = l.wx(l.wide * k / 8f, l.deep * j / 8f), z = l.wz(l.wide * k / 8f, l.deep * j / 8f), dx = x - a.x, dz = z - a.z, u = dx * M4.cos(a.yaw) + dz * M4.sin(a.yaw), v = dz * M4.cos(a.yaw) - dx * M4.sin(a.yaw);
+                in = u > -0.5f && u < a.wide + 0.5f && v > -3.5f && v < a.deep + 0.8f;
+            }
+            if (in) lots.remove(i);
+        }
+        Arena.lot = a;
     }
 
     /**
@@ -1161,7 +1178,7 @@ final class Quarter {
                 boolean lit = false;
                 for (int i = 0; i < l.size(); i++) if (Math.hypot(l.get(i)[0] - x, l.get(i)[2] - z) < 2.6f) lit = true;
                 // the town hall and the concert hall are to be seen
-                if (Math.abs(s - hall.along) < 9f && e == hall.hand || Math.abs(s - concert.along) < 10f && e == concert.hand) continue;
+                if (Math.abs(s - hall.along) < 9f && e == hall.hand || Math.abs(s - concert.along) < 10f && e == concert.hand || Math.abs(s - Arena.lot.along) < 8f && e == Arena.lot.hand) continue;
                 if (!lit) tree(x, z, 1.35f + 0.25f * r.nextFloat());
             }
             // trees along the avenue, between the lamps

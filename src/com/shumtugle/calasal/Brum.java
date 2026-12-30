@@ -542,7 +542,7 @@ final class Brum extends Figure {
         o[0] = -1f; o[5] = 1f; o[10] = -1f; o[12] = -0.80f; o[13] = 1.44f; o[14] = 0.02f; o[15] = 1f;
         m.at = o;
         m.of(Mesh.WOOD, 0xB98A54, 0.7f, Mesh.DULL);
-        m.pipe(new float[]{-0.17f, 0f, 0f, 0.0f, -0.17f, 0f, 0f, 0.030f, -0.10f, 0f, 0f, 0.031f, 0.02f, 0f, 0f, 0.026f, 0.2f, 0f, 0f, 0.027f, 0.40f, 0f, 0f, 0.030f}, 14);
+        m.pipe(new float[]{-0.172f, 0f, 0f, 0.0f, -0.17f, 0f, 0f, 0.030f, -0.10f, 0f, 0f, 0.031f, 0.02f, 0f, 0f, 0.026f, 0.2f, 0f, 0f, 0.027f, 0.40f, 0f, 0f, 0.030f}, 14);
         for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2)
             plank(b > 0 ? 0xCFA068 : 0xC29156, 0.43f + a * 0.056f, b * 0.052f, 0.004f * a, 0.055f, 0.051f, 0.215f);
         for (int e = -1; e <= 1; e += 2) {

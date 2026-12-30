@@ -11,7 +11,7 @@ final class Place {
     static final int GW = 768, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f, STREETS = 60f;
-    Mesh tree, treeFar, treeLast, cypress, cypressFar, cypressLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, ball, room, cage, gate, buoy, bush, bushFar, tuft;
+    Mesh rinkside, ice, puck, rinkGate, tree, treeFar, treeLast, cypress, cypressFar, cypressLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, ball, room, cage, gate, buoy, bush, bushFar, tuft;
     /** The rider's hands on the bar, the left, the right. */
     final Mesh[] hands = new Mesh[2];
     Mesh upper;
@@ -176,6 +176,10 @@ final class Place {
                 rim = Carriage.rim();
                 cabin = Carriage.cabin();
                 key = Garage.key();
+                rinkside = Arena.boards();
+                ice = Arena.ice();
+                puck = Arena.puck();
+                rinkGate = Arena.leaf();
                 boards = Folder.boards();
                 ground();
                 water();

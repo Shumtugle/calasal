@@ -750,6 +750,13 @@ final class Render {
                 vRim = put(place.rim, null);
                 vCabin = put(place.cabin, null);
                 vKey = put(place.key, null);
+                vRinkside = put(place.rinkside, null);
+                vIce = put(place.ice, null);
+                vPuck = put(place.puck, null);
+                vLeafOfGate = put(place.rinkGate, null);
+                w.rink.row0 = 0;
+                w.rink.row1 = Rink.LONG - 1;
+                tScratch = texture(GL_TEXTURE_2D, GL_R8, Rink.WIDE, Rink.LONG, 0, 1, true, false);
                 return true;
             }
             case 13: {
@@ -1131,6 +1138,88 @@ final class Render {
         draw(vBody, place.body.count);
         p.set("uIn", 0f, 0f);
     }
+
+    private int vRinkside, vIce, vPuck, vLeafOfGate, tScratch;
+    private boolean iced;
+    private final float[] icePut = new float[16], puckPut = new float[16], onIce = new float[8];
+
+    /** The boards round the ice, its goals, its gate, the puck; the ice too, unless it is that which they are seen in. */
+    private void rink(Program p, boolean ice) {
+        if (Arena.lot == null || !Arena.near(w.eyeX, w.eyeZ, 62f)) return;
+        boolean shade = p == pDepth;
+        if (!shade && ice && !seen(Rink.x(0f, 0f), Rink.top() + 0.5f, Rink.z(0f, 0f), 7.6f)) return;
+        Rink r = w.rink;
+        float day = 0.25f;
+        p.set("uIn", 1f, day);
+        M4.place(icePut, Rink.x(0f, 0f), Rink.top(), Rink.z(0f, 0f), Arena.lot.yaw, 0f, 0f);
+        p.matrix("uPut", icePut);
+        draw(vRinkside, place.rinkside.count);
+        // the gate's leaf turns out, away from the ice
+        M4.place(onePut, (Rink.GATE_X - Rink.GATE_HALF) * Rink.S, 0f, -Rink.L * Rink.S - Arena.THICK * 0.5f, -1.9f * r.gate * r.gate * (3f - 2f * r.gate), 0f, 0f);
+        M4.mul(turned, icePut, onePut);
+        p.matrix("uPut", turned);
+        draw(vLeafOfGate, place.rinkGate.count);
+        if (r.on) {
+            M4.place(puckPut, r.px * Rink.S, r.high, r.pz * Rink.S, r.turn, 0.25f * Math.min(1f, r.high) * M4.sin(r.t * 7f), 0f);
+            M4.mul(turned, icePut, puckPut);
+            p.matrix("uPut", turned);
+            draw(vPuck, place.puck.count);
+        }
+        if (ice && !shade) {
+            // what stands on it, for its shadows: the brum's feet, the mallet's head, the puck
+            float s = M4.sin(r.yaw - Arena.lot.yaw), c = M4.cos(r.yaw - Arena.lot.yaw);
+            onIce[0] = r.mx * Rink.S - 0.42f * s;
+            onIce[1] = r.mz * Rink.S + 0.42f * c;
+            onIce[2] = r.on ? 0.62f : 0f;
+            onIce[4] = r.px * Rink.S;
+            onIce[5] = r.pz * Rink.S;
+            onIce[6] = r.on ? 0.36f / (1f + r.high) : 0f;
+            onIce[7] = r.high;
+            p.matrix("uPut", icePut).fours("uOnIce", onIce);
+            draw(vIce, place.ice.count);
+        }
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f);
+    }
+
+    /** What stands on the ice, upside down in it, when the eye is in the hall; and the ice's new scratches. */
+    private void iced() {
+        iced = false;
+        if (Arena.lot == null || !Arena.near(w.eyeX, w.eyeZ, 62f)) return;
+        Rink r = w.rink;
+        if (r.row1 >= r.row0) {
+            bind(15, GL_TEXTURE_2D, tScratch);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            r.ice.position(r.row0 * Rink.WIDE);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, r.row0, Rink.WIDE, r.row1 - r.row0 + 1, GL_RED, GL_UNSIGNED_BYTE, r.ice.slice());
+            r.ice.position(0);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            r.row0 = Rink.LONG;
+            r.row1 = -1;
+        }
+        if (quality == 0 || paned || !Arena.in(w.eyeX, w.eyeY, w.eyeZ)) return;
+        iced = true;
+        // turned over about the ice's top
+        float top = Rink.top();
+        System.arraycopy(ONE, 0, flip, 0, 16);
+        flip[5] = -1f;
+        flip[13] = 2f * top;
+        M4.mul(iceVP, vp, flip);
+        bind(8, GL_TEXTURE_2D, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, fPane);
+        glViewport(0, 0, pw, ph);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glDisable(GL_CULL_FACE);
+        look(iceVP);
+        clipped = true;
+        Program p = scene(pSolid, iceVP, 0f).set("uNear", 1f);
+        rider(p);
+        clipped = false;
+        rink(scene(pSolid, iceVP, 0f).set("uNear", 0f), false);
+        look(vp);
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, new int[]{GL_DEPTH_ATTACHMENT}, 0);
+    }
+
+    private final float[] iceVP = new float[16];
 
     /** The ball, wherever the waves have it. */
     private void ball(Program p) {
@@ -1615,7 +1704,7 @@ final class Render {
     private void inside(Program p, float x, float y, float z) {
         Hall h = Hall.by(x, y, z);
         in[0] = in[1] = 0f;
-        if (h != null) h.light(x, z, in); else if (Loft.in(x, y, z)) Loft.light(x, y, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
+        if (h != null) h.light(x, z, in); else if (Loft.in(x, y, z)) Loft.light(x, y, z, in); else if (Arena.in(x, y, z)) Arena.light(x, y, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
         p.set("uIn", in[0], in[1]);
     }
 
@@ -1693,6 +1782,7 @@ final class Render {
         p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
         p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8).set("uLamps", 10);
         if (p == pSolid) {
+            p.set("uScratch", 12).set("uIced", iced ? 1f : 0f);
             // the streets after rain: what is seen in them is looked for in the picture before this one
             float dx = w.x - wasEye[0], dy = w.y + 1.1f - wasEye[1], dz = w.z - wasEye[2];
             float seen = clip > 0f || !follows || !thrown || quality == 0 || pace.rest || w.room.open || (without & Trial.PUDDLES) != 0 ? 0f : quality;
@@ -1782,6 +1872,7 @@ final class Render {
             racers(pSolid);
             copter(pSolid);
             cage(pSolid);
+            rink(pSolid, true);
             lamps(pSolid);
             glass(pSolid);
             town(pSolid);
@@ -1839,6 +1930,10 @@ final class Render {
         aspect = (panel[2] - panel[0]) / (float) (panel[3] - panel[1]);
         float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
         tanY = (w.room.open ? Math.max(0.92f, Math.min(1.10f, 0.47f / aspect)) : (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open) * (w.tale.cam != null ? w.tale.lens : 1f) * zoom;
+        if (w.rink.on && !w.room.open) {
+            w.rink.lens(sw, sh, tanY);
+            tanY *= w.rink.lens();
+        }
         float cy = M4.cos(w.eyeYaw), sy = M4.sin(w.eyeYaw), pitch = w.eyePitch + (sw > sh || w.room.open ? 0f : 0.10f * (w.tale.cam != null ? Math.min(1f, w.tale.lens) : 1f)), cp = M4.cos(pitch), sp = M4.sin(pitch);
         float[] put = new float[16];
         M4.place(put, 0f, 0f, 0f, w.eyeYaw, pitch, w.eyeRoll);
@@ -2107,7 +2202,9 @@ final class Render {
             glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, new int[]{GL_DEPTH_ATTACHMENT}, 0);
         }
         pane();
+        iced();
         bind(8, GL_TEXTURE_2D, tPane);
+        bind(12, GL_TEXTURE_2D, tScratch);
         bind(11, GL_TEXTURE_2D, tScene);
 
         // the picture: the near things first, the sky where nothing stands
@@ -2144,7 +2241,8 @@ final class Render {
             else if (Quarter.workshop != null && Math.abs(w.eyeX - Quarter.workshop.mx) + Math.abs(w.eyeZ - Quarter.workshop.mz) < 36f) {
                 Lot a = Quarter.workshop;
                 pRain.set("uDry", a.mx, a.mz, M4.cos(a.yaw), M4.sin(a.yaw)).set("uDryBy", a.wide * 0.5f, a.deep * 0.5f, a.floor + 9f);
-            } else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
+            } else if (Arena.near(w.eyeX, w.eyeZ, 44f)) pRain.set("uDry", Arena.lot.mx, Arena.lot.mz, M4.cos(Arena.lot.yaw), M4.sin(Arena.lot.yaw)).set("uDryBy", Arena.WIDE * 0.5f, Arena.DEEP * 0.5f, Arena.lot.floor + 9f);
+            else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
             else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
             glBindVertexArray(vNone);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, quality == 0 || pace.rest ? 900 : 1800);
@@ -2446,7 +2544,7 @@ final class Render {
             y = -0.24f;
         }
         x = Math.max(-ex, Math.min(ex, x));
-        y = Math.max(-0.45f, Math.min(ey, y));
+        y = Math.max(f.what == Offer.GATE ? -0.86f : -0.45f, Math.min(ey, y));
         // a ring that breathes, so that it is seen to be a thing to touch
         float r = s * (1.10f + 0.05f * calm * M4.sin(w.time * 3.4f));
         pHud.use().set("uWhat", 6).set("uValue", f.what).set("uTone", f.what == Offer.MALLET ? 2 : calm > 0.5f ? 1 : 0).set("uPx", r).set("uRect", x, y, 2f * r / sw, 2f * r / sh);
@@ -2476,7 +2574,8 @@ final class Render {
 
     /** The sign over where to go, how far it is under it; out of the picture, an arrow at its edge. */
     private void sign(float u) {
-        int what = w.tale.goal(goal);
+        // on the ice one is nowhere to go
+        int what = w.rink.on ? -1 : w.tale.goal(goal);
         if (what < 0) return;
         float dx = goal[0] - w.eyeX, dy = goal[1] - w.eyeY, dz = goal[2] - w.eyeZ;
         float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
@@ -2787,7 +2886,7 @@ final class Render {
             hinted = 0f;
             return;
         }
-        String now = w.heat.over && !q.filmed() ? "hint.heat" : q.hint();
+        String now = w.heat.over && !q.filmed() ? "hint.heat" : w.rink.on ? w.rink.hint() : q.hint();
         if (now == null || !now.equals(hint)) {
             hinted -= 0.09f * swift;
             if (hinted <= 0f) { hinted = 0f; hint = now; }

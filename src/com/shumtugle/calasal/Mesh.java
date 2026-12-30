@@ -12,7 +12,7 @@ final class Mesh {
     // what things are made of: the layers of the painted textures, in the order they are painted
     static final int SAND = 0, ROCK = 1, PAVING = 2, PLASTER = 3, ASPHALT = 4, GRASS = 5, WOOD = 6, TILES = 7, BARK = 8, GRANITE = 9;
     // how a face takes the light
-    static final int DULL = 0, GLASS = 1, LAMP = 2, DIAL = 3, PAINT = 4, LEAF = 5, METAL = 6, CLOTH = 7, ROOM = 10, BULB = 11, RIVER = 12;
+    static final int DULL = 0, GLASS = 1, LAMP = 2, DIAL = 3, PAINT = 4, LEAF = 5, METAL = 6, CLOTH = 7, ROOM = 10, BULB = 11, RIVER = 12, ICE = 13;
 
     interface Surf {
         /** The point at (u, v), both 0 to 1, into p. */

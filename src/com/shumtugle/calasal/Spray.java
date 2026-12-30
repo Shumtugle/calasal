@@ -82,6 +82,11 @@ final class Spray {
         add(x + 0.08f * r(), y, z + 0.08f * r(), ax + 0.3f * r(), 0.5f + 0.8f * rnd.nextFloat(), az + 0.3f * r(), 0.35f + 0.25f * rnd.nextFloat(), s * (0.6f + rnd.nextFloat()), 2);
     }
 
+    /** Chips of ice off a hard blow: white, small, soon down. */
+    void chips(float x, float y, float z, float ax, float az, float much) {
+        for (int i = 0; i < 26 * much; i++) add(x + 0.08f * r(), y, z + 0.08f * r(), ax * rnd.nextFloat() + (0.4f + 1.1f * much) * r(), (0.6f + 1.9f * rnd.nextFloat()) * (0.5f + 0.7f * much), az * rnd.nextFloat() + (0.4f + 1.1f * much) * r(), 0.30f + 0.35f * rnd.nextFloat(), 0.018f + 0.030f * rnd.nextFloat(), i % 7 == 0 ? 0 : 1);
+    }
+
     /** A puff of steam off the brum, from somewhere about its shoulders and back. */
     void steam(float much) {
         float a = 6.283f * rnd.nextFloat();

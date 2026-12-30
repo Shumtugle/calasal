@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21, PUCK = 22, GATE = 23;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
@@ -80,6 +80,12 @@ final class Offer {
             Runaway a = w.hunt.target();
             if (a != null) { nearer(MALLET, a.x, a.y + 3.1f, a.z, 0f); return; }
         }
+        if (w.rink.on) {
+            // off the ice, at any time
+            w.rink.sign(o);
+            if (w.rink.t > 1f) nearer(GATE, o[0], o[1], o[2], 0f);
+            return;
+        }
         if (w.house.sits && w.tale.free()) {
             // the window, from the sofa: the hours go by
             if (w.house.slept && w.house.still > 1.2f && !w.busy()) nearer(HOUR, House.x(Loft.PANE[0], Loft.PANE[1]), Loft.lot.floor + 3.0f, House.z(Loft.PANE[0], Loft.PANE[1]), 1f);
@@ -99,6 +105,7 @@ final class Offer {
             boolean later = w.busy() && !w.folder.on() && w.lift.y < 1f && w.y < w.lift.hall.lot.floor + 3f;
             nearer(LIFT, o[0], o[1], o[2], (float) Math.sqrt(dx * dx + dz * dz) * (later ? 2f : 0.5f) + (later ? 2f : 0f));
         }
+        if (w.rink.offered(o)) nearer(PUCK, o[0], o[1], o[2], 0.1f);
         if (w.glass.phase == Glass.LOAD) {
             int k = w.glass.next();
             if (w.glass.carries()) {
@@ -145,7 +152,9 @@ final class Offer {
 
     /** Its sign was touched. */
     void take() {
-        if (what == LADDER) w.feet.lead(ladder);
+        if (what == GATE) w.rink.leave();
+        else if (what == PUCK) w.rink.go();
+        else if (what == LADDER) w.feet.lead(ladder);
         else if (what == LIFT) w.feet.lead(w.lift.way());
         else if (what == PICKUP) w.cars.fare.hail(car);
         else if (what == MALLET) w.hunt.toss();
