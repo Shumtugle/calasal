@@ -71,6 +71,17 @@ final class Quarter {
 
     private static float wz(Lot a, float x, float z) { return a.wz(x, z); }
 
+    /** Whether a house other than this one stands at a place, by more than so much. */
+    boolean taken(Lot but, float x, float z, float by) {
+        for (int i = 0; i < lots.size(); i++) {
+            Lot a = lots.get(i);
+            if (a == but || a.kind >= Lot.FAR || Math.abs(x - a.x) + Math.abs(z - a.z) > 60f) continue;
+            float c = M4.cos(a.yaw), s = M4.sin(a.yaw), dx = x - a.x, dz = z - a.z, u = dx * c + dz * s, v = dz * c - dx * s;
+            if (u > by && u < a.wide - by && v > by && v < a.deep - by) return true;
+        }
+        return false;
+    }
+
     /** Whether two of them, one let out by so much, touch. */
     private static boolean meet(Lot a, Lot b, float by) {
         for (int k = 0; k < 2; k++) {

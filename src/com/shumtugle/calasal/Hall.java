@@ -21,6 +21,8 @@ final class Hall {
     /** Its middle; whether it goes through, has a stair, a lift; on which side of it, -1 or 1. */
     float cx, way;
     boolean through, stair, lift;
+    /** Shut at the back by a neighbour. */
+    private boolean tight;
     /** Where the stair's opening begins; the well's ends; the cage's middle; how high the roof is it comes out on. */
     float a0, w0, w1, kx, kz, level;
     /** How far under its floor the ground is behind the house. */
@@ -40,6 +42,8 @@ final class Hall {
         h.bay = bay;
         h.cx = middle(a, bay);
         if (h.cx - HALF < 0.4f || h.cx + HALF > a.wide - 0.4f) return null;
+        // where a street bends, two houses on the inside of it stand a little in one another: no passage where the other's wall would be in it
+        for (float z = -0.6f; z <= a.deep + 1.4f; z += 0.4f) for (int s = -2; s <= 2; s++) if (q.taken(a, a.wx(h.cx + s * HALF * 0.5f, z), a.wz(h.cx + s * HALF * 0.5f, z), z > a.deep ? 0f : 0.05f)) { if (z > a.deep + 0.2f) h.tight = true; else return null; }
         // the ground may not come up through its floor
         for (float z = 0f; z <= a.deep; z += 0.5f) for (int s = -1; s <= 1; s++) if (Ways.hill(a.wx(h.cx + s * HALF, z), a.wz(h.cx + s * HALF, z)) > a.floor + 0.10f) return null;
         float g = 9f;
@@ -49,7 +53,7 @@ final class Hall {
             float z = a.deep + 0.6f + h.steps() * 0.3f;
             for (int s = -1; s <= 1; s++) h.down = Math.max(h.down, a.floor - Ways.hill(a.wx(h.cx + s, z), a.wz(h.cx + s, z)));
         }
-        h.through = g > -0.16f && h.down < 1.5f;
+        h.through = g > -0.16f && h.down < 1.5f && !h.tight;
         float out = h.steps() * 0.3f + 1.6f;
         for (float z = 0.5f; z < out && h.through; z += 0.4f) for (int s = -1; s <= 1; s++) {
             float x = a.wx(h.cx + s * 1.1f, a.deep + z), w = a.wz(h.cx + s * 1.1f, a.deep + z);
