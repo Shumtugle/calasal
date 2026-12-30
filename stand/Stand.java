@@ -157,7 +157,15 @@ public final class Stand {
             } else if (c[0].equals("rink")) {
                 // rink: before its doors; rink eye U Y V TU TY TV: the eye in its frame; rink in V: within, so deep; rink on S: on the ice for so long; rink auto S: a robot plays; rink to A B S; rink drag X0 Y0 X1 Y1 S
                 Rink k = world.rink;
-                if (c.length > 1 && c[1].equals("two")) {
+                if (c.length > 1 && c[1].equals("call")) {
+                    // rink call S: the five are caught, the town calls to the ice; so far into it
+                    world.tale.home = world.tale.rode = world.hunt.done = true;
+                    world.tale.pup.away = true;
+                    world.tale.step = Prologue.OVER;
+                    world.foot = true;
+                    if (!k.called) k.call();
+                    for (int i = 0; i < f(c[2]) * 60; i++) { world.update(1f / 60f); if (world.comic.take || i % 20 == 0) r.frame(1f / 60f); }
+                } else if (c.length > 1 && c[1].equals("two")) {
                     // rink two [MINE THEIRS]: the black one is there; so many pucks in the goals
                     world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = true;
                     world.tale.pup.away = true;
@@ -208,6 +216,10 @@ public final class Stand {
                 float ex = g.wx(f(c[1]), f(c[3])), ez = g.wz(f(c[1]), f(c[3])), qx = g.wx(f(c[4]), f(c[6])) - ex, qz = g.wz(f(c[4]), f(c[6])) - ez;
                 world.held5 = new float[]{ex, g.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(qx * qx + qz * qz))};
                 world.look5();
+            } else if (c[0].equals("again") && c.length > 1) {
+                // again !: the sign over the goal touched
+                world.tale.again();
+                for (int i = 0; i < 20; i++) world.update(1f / 60f);
             } else if (c[0].equals("dream")) {
                 // dream K: at home by night, the K-th dream begun and all of the lane put down; dream to S: on, so far into it
                 if (c[1].equals("to")) while (world.dream.on && world.dream.t < f(c[2])) world.update(1f / 60f);

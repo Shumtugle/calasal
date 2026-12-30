@@ -58,7 +58,7 @@ final class Prologue {
         w.stand(-17f, -10.5f, -1.42f);
         carried = ballKept = mounted = home = rode = false;
         w.hunt.skip();
-        w.hunt.done = w.rink.been = false;
+        w.hunt.done = w.rink.been = w.rink.invited = false;
         w.folder.skip();
         w.folder.done = w.folder.found = false;
         w.glass.skip();
@@ -86,7 +86,7 @@ final class Prologue {
     }
 
     /** Whether the one who plays has the brum in hand now. */
-    boolean free() { return !reading && !w.book.open && !w.dream.on && !w.hunt.held() && !w.folder.held() && !w.glass.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
+    boolean free() { return !reading && !w.book.open && !w.dream.on && !w.rink.called && !w.hunt.held() && !w.folder.held() && !w.glass.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
 
     /** The name has been seen already, while things got ready: on to the film. */
     void titled() { if (step == TITLE) to(CHASE); }
@@ -151,6 +151,7 @@ final class Prologue {
     /** A touch when it is not the brum's to hear: on with it. */
     void touch() {
         if (w.dream.on) { w.dream.touch(); return; }
+        if (w.rink.called) { w.comic.touch(); return; }
         if (w.book.open) { w.book.touch(1); return; }
         if (reading) {
             reading = false;
@@ -182,6 +183,7 @@ final class Prologue {
     /** The button beside the others: past what is left of it; or, when it is over, all of it again. */
     void button() {
         w.book.shut();
+        if (w.rink.called) { w.rink.skip(); return; }
         if (w.hunt.on()) { w.hunt.skip(); return; }
         if (w.folder.on()) { w.folder.skip(); return; }
         if (w.glass.on()) { w.glass.skip(); return; }
@@ -216,7 +218,7 @@ final class Prologue {
     String card() { return reading ? about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
 
     /** What the slate has at its head. */
-    String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
+    String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : icy() ? "rink.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
 
     /** Whether the puppy is still to be brought to the vets': on the job, or after, on a walk. */
     private boolean leads() { return step == WAY || step == OVER && !home && w.folk != null; }
@@ -249,8 +251,11 @@ final class Prologue {
         ledX = x;
     }
 
+    /** The ice is what one is out for. */
+    private boolean icy() { return !w.rink.been && w.hunt.done && step == OVER && rode && !w.busy() && !w.folder.done; }
+
     /** What the job is now, by its text's name. */
-    String about() { return w.hunt.on() ? "hunt" : w.folder.on() ? "folder" : w.glass.on() ? "glass" : rode && !w.house.slept ? "there" : step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
+    String about() { return w.hunt.on() ? "hunt" : w.folder.on() ? "folder" : w.glass.on() ? "glass" : icy() ? "rink" : rode && !w.house.slept ? "there" : step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
 
     /** The sign over the goal touched: what the job is, once more. */
     /** On the machine, right by the landing. */
@@ -259,7 +264,12 @@ final class Prologue {
     void again() {
         // over the machine, close by: up on it; over the landing: off
         if (free() && (step == GO && w.foot && w.mayRide() || step == BACK && !w.foot && moored())) { w.onFoot(!w.foot); return; }
-        if (w.rink.asks()) return;
+        if (w.rink.asks()) {
+            reading = true;
+            written = 1f;
+            w.release();
+            return;
+        }
         if (step != GO && step != BACK && !leads() && !waits() && !homebound() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND && !w.folder.on() && !w.glass.on() || reading) return;
         reading = true;
         written = 1f;

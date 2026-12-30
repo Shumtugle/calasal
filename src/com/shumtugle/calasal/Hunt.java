@@ -177,6 +177,7 @@ final class Hunt {
         done = true;
         end();
         for (int i = 0; all != null && i < MANY; i++) all[i].state = Runaway.AWAY;
+        w.rink.call();
     }
 
     void touch() {
@@ -190,7 +191,7 @@ final class Hunt {
         if (phase == DONE && t < 2.6f) { t = 2.6f; return; }
         if (w.tale.written < 1f) { w.tale.written = 1f; return; }
         if (phase == CALL) errand();
-        else end();
+        else { end(); w.rink.call(); }
     }
 
     private void turn(int p) {

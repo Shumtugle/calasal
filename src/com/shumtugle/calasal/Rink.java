@@ -80,6 +80,120 @@ final class Rink {
     /** Which way in the town a way on the table is. */
     static float way(float a, float b) { return Arena.lot.yaw + (float) Math.atan2(a, -b); }
 
+    // ---- the town calls ----
+
+    /** The call to the ice goes on: a page. */
+    boolean called;
+    /** It was called to once: it is not called to twice. */
+    boolean invited;
+    private float idle;
+    private int shown;
+    private float into;
+    /** How hot those on the bench are yet; under 0, nobody sits there. */
+    private float warm = -1f;
+    private static final int BLACK = 3;
+    private static final float[] LONG_ONES = {3.6f, 3.0f, 3.2f, 2.8f};
+    private static final float[][] SOUNDS = {{0.76f, 0.24f, -0.08f, 0.7f, 1.15f, 0f, 0.98f, 0.62f, 0.24f}, {0.50f, 0.88f, 0.08f, 0.6f, 0.80f, 1f, 0.95f, 0.72f, 0.16f},
+            {0.52f, 0.86f, -0.10f, 0.6f, 0.95f, 0f, 0.62f, 0.86f, 0.98f}, {0.76f, 0.30f, 0.07f, 0.7f, 1.15f, 0f, 0.90f, 0.28f, 0.20f}};
+    private final float[] film = new float[5];
+
+    /** The five are caught and glow yet: here is ice. On a page, and its last picture is where one is then. */
+    void call() {
+        if (been || called || Arena.lot == null || w.hunt.all == null || !w.foot) return;
+        called = invited = true;
+        shown = -1;
+        into = asked = 0f;
+        nearest = 1e9f;
+        w.release();
+        w.tale.homing = false;
+        if (w.cars != null && w.cars.fare.on()) w.cars.fare.off();
+        w.comic.begin("ice", LONG_ONES, SOUNDS);
+        w.folder.rustles++;
+        w.log.say("called to the ice");
+    }
+
+    /** Set down in the hall, on foot. */
+    private void stand(float u, float v) {
+        w.put(Arena.lot.wx(u, v), Arena.lot.wz(u, v), Arena.lot.yaw + 3.14159f);
+        w.y = Arena.lot.floor + 0.02f;
+        w.feet.place();
+    }
+
+    private void bench() {
+        warm = 1f;
+        for (int i = 0; i < Hunt.MANY; i++) w.hunt.all[i].rests(Arena.lot.wx(BENCH_U, 11.0f + 1.55f * i), Arena.lot.floor + BENCH_Y, Arena.lot.wz(BENCH_U, 11.0f + 1.55f * i), Arena.lot.yaw + 1.5708f + 0.25f * M4.sin(i * 2.1f));
+    }
+
+    static final float BENCH_U = 4.05f, BENCH_Y = 0.30f;
+
+    private void calls(float dt) {
+        boolean next = w.comic.update(dt);
+        if (!w.comic.open) {
+            called = false;
+            w.tale.cam = null;
+            w.eye.cut();
+            w.tale.dark = 0f;
+            return;
+        }
+        if (w.comic.live < 0) { w.tale.cam = null; return; }
+        if (next || shown != w.comic.live) {
+            shown = w.comic.live;
+            into = 0f;
+            w.tale.dark = 0.5f;
+            if (shown == 0) { stand(17.5f, 2.4f); bench(); }
+            if (shown == 1) w.tale.bells++;
+            if (shown == 2) { w.hunt.all[BLACK].state = Runaway.AWAY; rival.sets(0.30f, 0.35f); }
+            if (shown == 3) { stand(13.0f, 5.2f); rival.sets(0f, 0.55f); }
+        }
+        float was = into, k = ease((into += dt) / 4f);
+        if (shown == 0) look(6.75f, 1.75f, 9.0f + 0.5f * k, 3.9f, 0.95f, 14.2f, 0.78f);
+        else if (shown == 1) look(14.2f - 0.8f * k, 1.6f, -10.5f + 0.8f * k, 11f, 4.9f, 0f, 0.92f);
+        else if (shown == 2) { look(7.7f, 1.95f, 9.2f, Arena.ICE_U + rival.x * S, 1.25f, Arena.ICE_V + rival.z * S, 0.72f); glide = 0.8f; }
+        else {
+            look(12.2f - 0.5f * k, 2.0f, 7.0f + 0.5f * k, 11f, 1.35f, 19.8f, 0.72f);
+            for (int i = 0; i < 2; i++) if (was < 0.75f + 0.28f * i && into >= 0.75f + 0.28f * i) { rival.stroke = 0f; knock = 0.4f; knocks++; }
+        }
+    }
+
+    /** Enough of the page: there one is. */
+    void skip() {
+        if (!called) return;
+        w.comic.shut();
+        stand(13.0f, 5.2f);
+        if (warm < 0f) bench();
+        w.hunt.all[BLACK].state = Runaway.AWAY;
+        rival.sets(0f, 0.55f);
+        called = false;
+        w.tale.cam = null;
+        w.eye.cut();
+    }
+
+    /** In the hall's own frame: from a spot to a place. */
+    private void look(float u, float y, float v, float tu, float ty, float tv, float lens) {
+        Lot a = Arena.lot;
+        float x = a.wx(u, v), z = a.wz(u, v), dx = a.wx(tu, tv) - x, dz = a.wz(tu, tv) - z;
+        film[0] = x;
+        film[1] = a.floor + y;
+        film[2] = z;
+        film[3] = (float) Math.atan2(dx, -dz);
+        film[4] = (float) Math.atan2(ty - y, Math.sqrt(dx * dx + dz * dz)) - 0.10f * lens;
+        w.tale.cam = film;
+        w.tale.lens = lens;
+    }
+
+    /** Those on the bench look on and cool, for three minutes or so, sooner with every goal; whoever goes away does not find them again. */
+    private void benched(float dt) {
+        if (warm < 0f) return;
+        boolean gone = w.busy() || !Arena.near(w.x, w.z, 70f);
+        if (!called) warm = Math.max(0f, warm - dt / 180f);
+        for (int i = 0; i < Hunt.MANY; i++) {
+            Runaway a = w.hunt.all[i];
+            if (a.state != Runaway.SITS) continue;
+            if (gone) a.state = Runaway.AWAY; else a.stays(0.85f * warm);
+        }
+        if (gone) warm = -1f;
+    }
+
     // ---- on and off ----
 
     /** Been on it once; how long it has gone on asking in vain, how near one has come meanwhile. */
@@ -88,10 +202,15 @@ final class Rink {
     private static final float ASKS = 75f;
 
     /** After the five are caught the ice is the next thing to see. It asks by a sign for a while, longer to one who is on the way, and then lets one be. */
-    boolean asks() { return !been && !on && Arena.lot != null && asked < ASKS && w.hunt.done && w.tale.step == Prologue.OVER && w.tale.rode && w.tale.free() && !w.busy() && !w.wheeled(); }
+    boolean asks() { return !been && !on && !called && Arena.lot != null && asked < ASKS && w.hunt.done && w.tale.step == Prologue.OVER && w.tale.rode && w.tale.free() && !w.busy() && !w.wheeled(); }
 
     private void ask(float dt) {
         if (!asks() || w.house.sits) return;
+        if (!invited) {
+            // the five were caught before anybody spoke of ice
+            if (w.feet.state == Foot.GROUND && !Arena.in(w.x, w.y, w.z) && (idle += dt) > 2.5f) call();
+            return;
+        }
         float dx = Arena.lot.mx - w.x, dz = Arena.lot.mz - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
         if (d < nearest - 4f) { nearest = d; asked = Math.max(0f, asked - 12f); }
         asked += dt;
@@ -267,6 +386,7 @@ final class Rink {
 
     void update(float dt) {
         if (Arena.lot == null) return;
+        benched(dt);
         if (Arena.near(w.x, w.z, 60f)) gate += Math.max(-2.2f * dt, Math.min(2.2f * dt, (on ? leaves > 0f || t < 0.35f ? 0.55f : 0f : 1f) - gate));
         boolean two = rival.here() && Arena.near(w.x, w.z, 60f);
         if (!on) {
@@ -278,6 +398,7 @@ final class Rink {
                 feet(ox, oz, rival.x, rival.z, rival.yaw, dt);
                 rival.stand(dt);
             }
+            if (called) { calls(dt); return; }
             ask(dt);
             if (stoodOn()) begin();
             return;
@@ -463,6 +584,7 @@ final class Rink {
         goals++;
         if (pz > 0f) mine++; else theirs++;
         toward = pz > 0f ? 1f : -1f;
+        if (warm > 0f) warm = Math.max(0f, warm - 0.12f);
         boolean two = rival.here(), over = Math.max(mine, theirs) >= GAME;
         taps = !two ? 0 : over ? 3 : pz > 0f ? 2 : 1;
         w.hearts.add(over && two && !played ? 25000 : 0, over ? 40 : 8);

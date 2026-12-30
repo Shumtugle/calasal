@@ -2734,6 +2734,10 @@ final class Render {
         signed = true;
         signX = px;
         signY = py;
+        // and what it stands for, in a word: at first, and whenever one stops
+        spelt = what != wasWhat ? 9f : Math.max(Math.abs(w.speed) < 0.6f ? 2f : 0f, spelt - swift / 60f);
+        wasWhat = what;
+        nameY = py + s * (far > 6f ? 2.15f : 1.5f);
         if (far > 6f) count(Math.min(999, Math.round(far + w.tale.further)), px, py + s * 1.55f, u * 0.26f);
     }
 
@@ -2754,6 +2758,21 @@ final class Render {
             pHud.use().set("uWhat", 14).set("uValue", 2).set("uPx", s).set("uRect", x, y + 0.012f * M4.sin(w.time * 2.6f + i), 2f * s / sw, 2f * s / sh);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
+    }
+
+    private float spelt, nameY;
+    private int wasWhat = -9;
+
+    /** The name of what the sign leads to, under it. */
+    private void name(float u) {
+        if (!signed || spelt <= 0f) return;
+        String n = wasWhat == 0 ? w.tale.step == Prologue.GO ? "sign.puppy" : "sign.vets" : "sign." + wasWhat;
+        if (Lang.say(n).length() == 0) return;
+        int[] p = page(n, u * 0.62f, Math.round(u * 9f), Letters.BOLD, true);
+        float half = letters(n, p) * 0.5f + u * 0.35f, x = Math.max(half + u * 0.2f, Math.min(sw - half - u * 0.2f, signX)), a = Math.min(1f, spelt);
+        pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.55f * a).set("uRound", u * 0.4f);
+        lay(1, x, nameY + p[2] * 0.5f, half * 2f, p[2] + u * 0.25f);
+        ink(p, x, nameY + p[2] * 0.5f, 1f, 99f, 0.98f, 0.93f, 0.80f, a);
     }
 
     private void balls(float u) {
@@ -2965,6 +2984,7 @@ final class Render {
             return;
         }
         String card = q.card();
+        if (card == null && !w.book.open && !w.comic.open && !w.room.open) name(u);
         int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
         cardTop = 1e9f;
         if (q.said != null && !w.book.open && !w.comic.open) aloud(u);

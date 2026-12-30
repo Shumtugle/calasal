@@ -327,6 +327,27 @@ final class Runaway {
     String told() { return String.format("%.1f %.1f from %d to %d", goX, goZ, from, to); }
 
     /** The figure as it is now. */
+    /** On a bench, to cool down there. */
+    void rests(float x, float y, float z, float yaw) {
+        state = SITS;
+        bare = true;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.yaw = yaw;
+        speed = lit = 0f;
+        hot = 0.9f;
+        t = RESTS;
+    }
+
+    private static final float RESTS = 4f;
+
+    /** It stays there, so hot yet. */
+    void stays(float still) {
+        t = RESTS;
+        hot = Math.max(hot, still);
+    }
+
     /** Only to be looked at: stood there, alight. */
     void glows(float x, float y, float z, float yaw, int n) {
         state = STANDS;

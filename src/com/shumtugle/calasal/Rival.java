@@ -34,7 +34,14 @@ final class Rival {
     }
 
     /** Whether it is on the ice: not before it was caught and has cooled down, and not while there is work. */
-    boolean here() { return w.hunt.done && !w.busy(); }
+    boolean here() { return w.hunt.done && !w.busy() && !(r.called && w.comic.live < 2); }
+
+    void sets(float a, float b) {
+        x = tx = a;
+        z = tz = b;
+        vx = vz = 0f;
+        round = 0.5f;
+    }
 
     /** A game is over: a lost one it takes to heart a little. */
     void after(boolean lost) { mood = Math.max(0.35f, Math.min(1f, mood + (lost ? -0.10f : 0.15f))); }
@@ -61,7 +68,7 @@ final class Rival {
         ease = Math.max(0.08f, Math.min(1f, mood + 0.20f * (r.theirs - r.mine)));
         if (!r.on) {
             float gx = Rink.x(Rink.GATE_X, -L) - w.x, gz = Rink.z(Rink.GATE_X, -L) - w.z;
-            if (w.foot && Arena.in(w.x, w.y, w.z) && gx * gx + gz * gz < 7f * 7f) { tx = 0f; tz = HOME; haste = 0.55f; }
+            if (w.foot && Arena.in(w.x, w.y, w.z) && !(r.called && w.comic.live == 2) && gx * gx + gz * gz < 7f * 7f) { tx = 0f; tz = HOME; haste = 0.55f; }
             else {
                 // round and round, a little differently each time
                 round += dt * 0.55f;
