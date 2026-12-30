@@ -19,10 +19,12 @@ final class Ways {
     static final int UPPER = 10, GATES = 11, HIGH = 12;
     /** The fourth piece's: the street by the town hall to the river; over it on foot and up through the garden to the terrace; the lane in the middle of the upper town. */
     static final int HALLS = 13, GARDEN = 14, COURT = 15;
+    /** The road round the cape, to the east (see Cape). */
+    static final int CAPE = 16;
     /** The three that go over the river. */
     static final int[] OVER = {BRIDGE, HIGH, GARDEN};
     /** Half the roadway of each; from its middle to the houses' fronts. */
-    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f, 2.9f, 2.7f, 6f, 2.9f, -9f, 5f, 4f, 2.9f, 2.9f, -9f, -9f}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f, 5.4f, 4.6f, 9.2f, 5.4f, 12f, 8f, 6.9f, 5.4f, 5.6f, 2.5f, 2.3f};
+    static final float[] HALF = {3.8f, 2.9f, 2.9f, -9f, -9f, 2.9f, 2.7f, 6f, 2.9f, -9f, 5f, 4f, 2.9f, 2.9f, -9f, -9f, Cape.HALF}, WIDE = {7.3f, 5.4f, 5.4f, 2.0f, 4.6f, 5.4f, 4.6f, 9.2f, 5.4f, 12f, 8f, 6.9f, 5.4f, 5.6f, 2.5f, 2.3f, 6.6f};
     /** Half the river's channel; how deep it is; how wide the bridge is, half; how much the river falls at a weir. */
     static final float CHANNEL = 8f, DEEP = 1.0f, DECK = 5.05f, WEIR = 2.2f;
     private static final float[][] MARKS = {
@@ -42,11 +44,12 @@ final class Ways {
             {-180f, 300f, -208f, 308f, -238f, 322f, -270f, 334f, -302f, 340f, -334f, 336f, -360f, 318f, -376f, 290f, -385f, 260f, -391f, 236f},
             {-60f, 208f, -78f, 211f, -100f, 219f, -124f, 227f, -152f, 232f, -184f, 235f, -208f, 235.5f, -224f, 235f},
             {-222f, 235f, -239f, 234f, -254f, 232f, -272f, 224f, -292f, 221f, -310f, 211f, -330f, 209f, -353f, 194.5f},
-            {92f, 328f, 95f, 348f, 88f, 370f, 91f, 394f, 84f, 416f, 87f, 439f}};
+            {92f, 328f, 95f, 348f, 88f, 370f, 91f, 394f, 84f, 416f, 87f, 439f},
+            {-296f, 0f, -318f, 0f, -344f, -9f, -373f, -37f, -397f, -80f, -421f, -128f, -453f, -176f, -497f, -213f, -548f, -229f, -597f, -213f, -627f, -174f, -630f, -126f, -611f, -80f, -594f, -32f, -592f, 16f, -610f, 60f, -648f, 96f, -700f, 118f}};
     /** Round the fourth piece: x, z; its corners lie on the streets of the others, so that nothing is left between. */
     private static final float[] MIDDLE = {-62f, 196f, -62f, 262f, -70f, 316f, -104f, 324f, -148f, 304f, -180f, 300f, -238f, 322f, -302f, 340f, -360f, 318f, -376f, 290f, -391f, 236f, -390f, 222f, -367f, 208f, -338f, 174f, -288f, 163f, -232f, 152f, -176f, 158f, -120f, 162f, -100f, 176f};
     /** What is done of the second piece: so far round its lines; and only laid, for the eye, so much farther. */
-    private static final float ROUND_BRIDGE = 33f, ROUND_HOME = 28f, ROUND_UPPER = 40f, ROUND_HIGH = 26f, LAID = 9f, SEAM = 22f;
+    private static final float ROUND_BRIDGE = 33f, ROUND_HOME = 28f, ROUND_DOWN = 17f, ROUND_UPPER = 40f, ROUND_HIGH = 26f, LAID = 9f, SEAM = 22f;
     /** Each line, close-set: x, z, the way along it, how far along; five numbers a point, a meter and a half or so apart. */
     static final float[][] LINE = new float[MARKS.length][];
     private static final int RUN = 8;
@@ -99,7 +102,7 @@ final class Ways {
     private Ways() { }
 
     /** A smooth line through the marks. */
-    private static float[] through(float[] p) {
+    static float[] through(float[] p) {
         int n = p.length / 2, k = 0;
         float[] o = new float[n * 40 * 5];
         for (int i = 0; i + 1 < n; i++) {
@@ -235,6 +238,11 @@ final class Ways {
 
     /** The hill the town goes up: level by the shore. */
     static float hill(float x, float z) {
+        return Land.cape(x, z) ? Cape.y(x, z) : slope(x, z);
+    }
+
+    /** The same, as if there were no cape. */
+    static float slope(float x, float z) {
         if (z < 18f) return Land.WALK;
         z = level(x, z);
         float d = z - 38f;
@@ -312,6 +320,7 @@ final class Ways {
 
     /** How far inside of what is done a place is; under 0, outside. Down by the shore it has walls of its own. */
     static float open(float x, float z) {
+        if (Land.cape(x, z)) return Cape.open(x, z);
         if (z < 47f) return 9f;
         // along the third street the two pieces lie over each other: no narrow place between them, on its roofs either
         float a = Math.min(Math.min(x - EAST + SEAM * Noise.step(128f, 142f, z), WEST - x), NORTH - z);
@@ -340,10 +349,10 @@ final class Ways {
 
     /** The same of the second piece alone. */
     static float east(float x, float z) {
-        if (x > EAST + 45f || x < -450f || z < 90f || z > 280f) return -99f;
-        float a = ROUND_BRIDGE - off(BRIDGE, x, z), b = ROUND_HOME - off(HOME, x, z);
-        if (a < -20f && b < -20f) return Math.max(a, b);
-        return Math.max(ROUND_BRIDGE - from(BRIDGE, x, z, null), ROUND_HOME - from(HOME, x, z, null));
+        if (x > EAST + 45f || x < -450f || z < 46f || z > 280f) return -99f;
+        float a = ROUND_BRIDGE - off(BRIDGE, x, z), b = ROUND_HOME - off(HOME, x, z), c = ROUND_DOWN - off(DOWN, x, z);
+        if (a < -20f && b < -20f && c < -20f) return Math.max(a, Math.max(b, c));
+        return Math.max(ROUND_DOWN - from(DOWN, x, z, null), Math.max(ROUND_BRIDGE - from(BRIDGE, x, z, null), ROUND_HOME - from(HOME, x, z, null)));
     }
 
     /** The same of the third piece. */
@@ -359,7 +368,7 @@ final class Ways {
 
     /** Whether the fine ground is laid there: the pieces, a strip along the streets that go on, the river's banks. */
     static boolean laid(float x, float z) {
-        if (z > 530f || x < -442f || x > 212f) return false;
+        if (z > 530f || x < -442f || x > 212f || Land.cape(x, z)) return false;
         if (upper(x, z) > -LAID || middle(x, z) > -LAID || z > 470f && from(BOULEVARD, x, z, null) < 18f) return true;
         if (z > 344f) return false;
         if (x > -196f && x < 100f && z < 214f || z < 52f) return true;

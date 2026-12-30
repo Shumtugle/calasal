@@ -290,7 +290,7 @@ final class Truck {
     private void street() {
         heading = Float.NaN;
         float best = 1.2f;
-        if (Math.abs(car.z) < Land.ROAD && car.z < 6f) { heading = Math.abs((float) Math.IEEEremainder(car.yaw - 1.5708f, 2 * Math.PI)) < 1.5708f ? 1.5708f : -1.5708f; return; }
+        if (Math.abs(car.z) < Land.ROAD && car.z < 6f && car.x > Land.CAPE) { heading = Math.abs((float) Math.IEEEremainder(car.yaw - 1.5708f, 2 * Math.PI)) < 1.5708f ? 1.5708f : -1.5708f; return; }
         for (int k = 0; k < Ways.LINE.length; k++) {
             if (Ways.HALF[k] <= 0f) continue;
             float d = Ways.from(k, car.x, car.z, s) - Ways.HALF[k];
@@ -445,8 +445,8 @@ final class Truck {
 
     /** No farther than the town is done; not over the promenade's wall, nor into the river. */
     private static void edges(float[] q) {
-        if (q[1] < Land.PARAPET + 1.5f) q[1] = Land.PARAPET + 1.5f;
-        q[0] = Math.max(q[1] > 47f ? -440f : Land.EAST - 30f, Math.min(Land.WEST - 1f, q[0]));
+        if (q[0] > Land.CAPE && q[1] < Land.PARAPET + 1.5f) q[1] = Land.PARAPET + 1.5f;
+        q[0] = Math.max(q[1] > 47f && q[0] > Cape.INNER ? -440f : Cape.FAR + 20f, Math.min(Land.WEST - 1f, q[0]));
         float in = Ways.open(q[0], q[1]) - 0.8f;
         if (in >= 0f) return;
         float e = 0.4f, gx = Ways.open(q[0] + e, q[1]) - Ways.open(q[0] - e, q[1]), gz = Ways.open(q[0], q[1] + e) - Ways.open(q[0], q[1] - e), l = (float) Math.sqrt(gx * gx + gz * gz) + 1e-5f;

@@ -16,7 +16,7 @@ final class Land {
     // the headland: its middle, its mean radius, its top
     static final float HEAD_X = 236f, HEAD_Z = -62f, HEAD_R = 92f, HEAD_TOP = 36f;
     // two stacks of rock out at sea: x, z, radius, height
-    static final float[][] STACKS = {{96f, -206f, 11f, 21f}, {62f, -238f, 6.5f, 11f}, {-190f, -215f, 8f, 12f}};
+    static final float[][] STACKS = {{96f, -206f, 11f, 21f}, {62f, -238f, 6.5f, 11f}, {-190f, -215f, 8f, 12f}, {-598f, -322f, 10f, 20f}, {-629f, -311f, 5f, 9f}, {-468f, -303f, 7f, 12f}};
     // the pier: where it stands along the shore, its half, its deck, its end
     static final float PIER_X = -74f, PIER_HALF = 2.2f, PIER_Y = 3.4f, PIER_END = -128f;
     // the landing on the pier's side: wide steps straight down from a gap in its rail, then a low deck, and the machine afloat by it
@@ -27,7 +27,13 @@ final class Land {
     // the lighthouse's foot
     static final float LIGHT_X = 178f, LIGHT_Z = -92f;
 
+    /** Where the shore stops being straight and the cape begins (see Cape). */
+    static final float CAPE = -311f;
+
     private Land() { }
+
+    /** Whether a place is on the cape. */
+    static boolean cape(float x, float z) { return x < CAPE && x > Cape.FAR && z > Cape.SOUTH && z < (x > Cape.INNER ? Cape.COAST : Cape.NORTH - 0.1f); }
 
     /** How far out the headland's foot is from its middle, that way round. */
     static float headR(double a) {
@@ -61,7 +67,10 @@ final class Land {
     }
 
     /** The bare ground: sand, the sea's bed, the headland's top; not the street, which is built. */
-    static float ground(float x, float z) {
+    static float ground(float x, float z) { return cape(x, z) ? Cape.y(x, z) : beach(x, z); }
+
+    /** The same along the town's own shore, straight on however far. */
+    static float beach(float x, float z) {
         float e = edge(x);
         float out = e - z;                                  // meters out to sea from the water's edge
         float h;
@@ -87,6 +96,7 @@ final class Land {
 
     /** The top of what one drives on: the ground, the slipway, the street. */
     static float drive(float x, float z) {
+        if (cape(x, z)) return Cape.y(x, z);
         if (z > PARAPET && (x < STREET_END || z > 200f)) {
             if (Math.abs(x) < SLIP && z < SLIP_TOP) return slip(z);
             return z > 4f ? Ways.top(x, z) : z > -ROAD ? STREET : WALK;

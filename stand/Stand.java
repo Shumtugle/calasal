@@ -122,7 +122,7 @@ public final class Stand {
                 for (int i = 0; i < 240; i++) world.update(1f / 60f);
                 world.cars.fare.round = (float) Math.toRadians(f(c[3]));
                 for (int i = 0; i < 90; i++) world.update(1f / 60f);
-                System.out.println("in it: " + world.cars.fare.on() + " at " + one.s + " of " + one.ring.n + " shut " + world.cars.shut(one));
+                System.out.println("in it: " + world.cars.fare.on() + " at " + one.s + " of " + one.ring.n);
             } else if (c[0].equals("home")) {
                 // home 0: just within the door of the house; home 1: on its sofa; home U V: there, turned to the hearth
                 world.tale.home = world.tale.rode = world.house.slept = true;

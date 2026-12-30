@@ -20,7 +20,7 @@ final class Solid {
 
     // the grid: what is by each cell, a list of numbers with their count in front
     private static final float CELL = 16f, MARGIN = 2.6f;
-    private static final int SIDE = 64;
+    private static final int SIDE = 108;
     private static final int[][] BLOCKS_BY = new int[SIDE * SIDE][], POSTS_BY = new int[SIDE * SIDE][], ROOFS_BY = new int[SIDE * SIDE][];
     private static final int[] NONE = {0};
     // the frame things are put down in now

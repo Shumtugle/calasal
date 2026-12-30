@@ -786,18 +786,19 @@ final class Town {
     /** Where the place ends: a wall across the street at either end; behind, only houses. */
     private void ends() {
         float n = Land.YARD, f = n + 7.2f, w = Land.EAST - 1f, e = Land.STREET_END - 0.2f, up = 90f;
-        // to the east the road goes on, for cars (see Cars): a wall on either side of it
-        wallAcross(w, Land.PARAPET, -Land.ROAD - 0.6f);
-        wallAcross(w, Land.ROAD + 0.6f, Land.FRONT);
-        Solid.veil(w - 1f, -Land.ROAD - 0.8f, w + 0.5f, Land.ROAD + 0.8f, Land.WALK - 2f, up);
-        wallAcross(w, Land.FRONT + DEEP, n);
+        // to the east the road goes on, round the cape; the hills behind it begin at a wall
+        for (float x = -290f; x < w + 4f; x += 8f) wallAlong(x, Math.min(x + 8f, w + 4f), 46.4f);
         wallAcross(e, Land.PARAPET, n);
         // past where the streets are done no one goes: what stands there is only to be looked at
         // (up the hill, see Ways.open)
-        Solid.veil(w - 60f, f, Ways.EAST, f + 2f, Land.WALK - 2f, up);
+        Solid.veil(w, f, Ways.EAST, f + 2f, Land.WALK - 2f, up);
         Solid.veil(Ways.WEST, f, e + 90f, f + 2f, Land.WALK - 2f, up);
-        Solid.veil(w - 60f, Land.PARAPET, w - 0.7f, f + 1f, Land.WALK - 2f, up);
         Solid.veil(e + 0.3f, Land.PARAPET, e + 90f, f + 1f, Land.WALK - 2f, up);
+    }
+
+    private void wallAlong(float x0, float x1, float z) {
+        m.of(Mesh.ROCK, 0xD9C6A2, 0.9f, Mesh.DULL);
+        Quarter.wall(m, x0, z, x1, z, Land.STREET - 1f, Land.WALK + 1.25f, Land.STREET - 1f, Land.WALK + 1.25f, 0.44f, true);
     }
 
     private void wallAcross(float x, float z0, float z1) {
@@ -1017,7 +1018,7 @@ final class Town {
     }
 
     private void street() {
-        float w = Land.TOWN_EAST - 260f, e = Land.STREET_END, R = Land.ROAD;
+        float w = Land.CAPE, e = Land.STREET_END, R = Land.ROAD;
         m.of(Mesh.ASPHALT, 0xB8ADA6, 0.88f, Mesh.DULL);
         // how far aside of its middle goes with the colour: the wheels' ways are worn by it
         for (float x = w; x < e - 0.01f; x += 32f) for (int k = 0; k < 2; k++) {
@@ -1058,7 +1059,7 @@ final class Town {
     }
 
     private void promenade() {
-        float w = Land.TOWN_EAST - 260f, e = Land.STREET_END, p = Land.PARAPET, s = Land.SLIP;
+        float w = Land.CAPE, e = Land.STREET_END, p = Land.PARAPET, s = Land.SLIP;
         m.of(Mesh.PAVING, 0xE6D8BC, 0.75f, Mesh.DULL);
         flat(w, p, -s, -Land.ROAD, Land.WALK, 40f);
         flat(s, p, e, -Land.ROAD, Land.WALK, 40f);

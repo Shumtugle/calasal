@@ -7,17 +7,17 @@ import java.nio.FloatBuffer;
 /** Everything that stands still, put together once, away from the drawing. */
 final class Place {
     // the picture of the ground: its corner, its size in meters and in dots
-    static final float GX = -400f, GZ = -400f;
-    static final int GW = 768, GH = 512;
+    static final float GX = -850f, GZ = -400f;
+    static final int GW = 1218, GH = 512;
     // how wide the pieces are that the scenery is cut into
     static final float CELL = 30f, STREETS = 60f;
-    Mesh rinkside, ice, puck, rinkGate, tree, treeFar, treeLast, cypress, cypressFar, cypressLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, ball, room, cage, gate, buoy, bush, bushFar, tuft;
+    Mesh rinkside, ice, puck, rinkGate, tree, treeFar, treeLast, cypress, cypressFar, cypressLast, pine, pineFar, pineLast, stream, town, townNear, townFar, rocks, rocksFar, land, walls, over, cast, fall, body, bar, ball, room, cage, gate, buoy, bush, bushFar, tuft;
     /** The rider's hands on the bar, the left, the right. */
     final Mesh[] hands = new Mesh[2];
     Mesh upper;
-    final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3];
+    final Mesh[] palm = new Mesh[3], palmFar = new Mesh[3], palmLast = new Mesh[3];
     final float[][] palms = new float[3][];
-    float[] bushes, tufts, trees, cypresses;
+    float[] bushes, tufts, trees, cypresses, pines;
     /** The two street lamps nearest to each piece of the town, four numbers each: where its light is, how much there is of it. */
     float[] lamps;
     static final float LX = -440f, LZ = 0f, LC = 4f;
@@ -39,7 +39,7 @@ final class Place {
     final Mesh read = Host.open();
     /** The plate by it: with the one name, and with the other over it. */
     /** A street lamp: whole and burning, its post, its glass dark and burning; a glass off its post, a crate of them; one's own steering wheel, a key. */
-    Mesh lampWhole, lampPost, lampDark, lampLit, lampPane, crate, rim, key, cabin;
+    Mesh lampWhole, lampFar, lampPost, lampDark, lampLit, lampPane, crate, rim, key, cabin;
     /** All the lamps, as many of one; which of them each light on the map is. */
     float[] posts;
     int[] whose;
@@ -171,6 +171,7 @@ final class Place {
                 lampLit = Lamps.glass(true);
                 lampDark = Lamps.glass(false);
                 lampWhole = Mesh.join(new Mesh[]{lampPost, lampLit});
+                lampFar = Lamps.far();
                 lampPane = Lamps.pane();
                 crate = Glass.box();
                 rim = Carriage.rim();
@@ -187,6 +188,7 @@ final class Place {
             }
         };
         Mesh[] t = Town.build();
+        Cape.lay(t[0]);
         town = t[0].cut(STREETS);
         townNear = t[1].cut(CELL);
         townFar = t[2].cut(CELL);
@@ -215,6 +217,7 @@ final class Place {
         for (int k = 0; k < 3; k++) {
             palm[k] = Plants.palm(k * 7 + 3, 7.4f + k * 0.9f, false);
             palmFar[k] = Plants.palm(k * 7 + 3, 7.4f + k * 0.9f, true);
+            palmLast[k] = Plants.palmLast(k * 7 + 3, 7.4f + k * 0.9f);
             palms[k] = Plants.palms(k);
         }
         tree = Plants.tree(4, 0);
@@ -232,6 +235,14 @@ final class Place {
         for (int i = 0; i < Quarter.CYPRESSES.size(); i++) {
             float[] a = Quarter.CYPRESSES.get(i);
             System.arraycopy(new float[]{a[0], a[1], a[2], i * 1.9f, a[3], 0.1f * Noise.hash(i, 5, 2), i * 2.3f, 0f}, 0, cypresses, i * 8, 8);
+        }
+        pine = Plants.pine(6, 0);
+        pineFar = Plants.pine(6, 1);
+        pineLast = Plants.pine(6, 2);
+        pines = new float[Cape.PINES.size() * 8];
+        for (int i = 0; i < Cape.PINES.size(); i++) {
+            float[] a = Cape.PINES.get(i);
+            System.arraycopy(new float[]{a[0], a[1], a[2], i * 2.1f, a[3], 0.1f * Noise.hash(i, 5, 3), i * 1.3f, 0f}, 0, pines, i * 8, 8);
         }
         lamps();
         posts = new float[Lamps.ALL.size() * 8];
@@ -281,7 +292,8 @@ final class Place {
 
     private Mesh land() {
         Mesh m = new Mesh();
-        sheet(m, -500f, 160f, 528, -78f, -17.4f, 62, false);
+        sheet(m, Land.CAPE - 2f, 160f, 378, -78f, -17.4f, 62, false);
+        Cape.land(m);
         sheet(m, 128f, 346f, 109, -172f, 64f, 118, true);
         // the ground past the street's end, round the headland's back
         sheet(m, 126f, 420f, 98, -18f, 49f, 22, false);
@@ -304,7 +316,7 @@ final class Place {
             int a = base + j * (n + 1) + i, d = a + n + 1;
             // where a finer net is laid
             float x = -1500f + 3000f * (i + 0.5f) / n, t = (j + 0.5f) / h;
-            if (x > MX0 && x < MX1 && 47.5f + 1500f * t * t < MZ1) continue;
+            if (x > MX0 && x < MX1 && 47.5f + 1500f * t * t < MZ1 || Land.cape(x, 47.5f + 1500f * t * t)) continue;
             m.tri(a, d, d + 1);
             m.tri(a, d + 1, a + 1);
         }
@@ -314,7 +326,7 @@ final class Place {
         h = 12;
         base = m.verts;
         for (int j = 0; j <= h; j++) for (int i = 0; i <= n; i++) {
-            float x = -1500f + 1005f * i / n, z = -100f + 147.5f * j / h, y = shore(x, z);
+            float x = -1500f + (Cape.FAR + 1500f) * i / n, z = -100f + 147.5f * j / h, y = shore(x, z);
             m.corner(x, y, z, shore(x - 4f, z) - shore(x + 4f, z), 8f, shore(x, z - 4f) - shore(x, z + 4f), x, z);
         }
         for (int j = 0; j < h; j++) for (int i = 0; i < n; i++) {
@@ -324,7 +336,14 @@ final class Place {
         }
     }
 
-    private static float shore(float x, float z) { return Noise.mix(Land.ground(x, Math.min(z, Land.PARAPET)), country(x, 47.5f), Noise.step(-30f, 47.5f, z)); }
+    /** What the coarse net makes of the land between its knots. */
+    static float coarse(float x, float z) {
+        int row = Math.min(43, (int) (44f * (float) Math.sqrt(Math.max(0f, z - 47.5f) / 1500f) + 0.001f));
+        float a = -1500f + 25f * (float) Math.floor((x + 1500.001f) / 25f), k = (x - a) / 25f, z0 = 47.5f + 1500f * row * row / 1936f, z1 = 47.5f + 1500f * (row + 1) * (row + 1) / 1936f, f = (z - z0) / (z1 - z0);
+        return Noise.mix(Noise.mix(country(a, z0), country(a + 25f, z0), k), Noise.mix(country(a, z1), country(a + 25f, z1), k), f);
+    }
+
+    static float shore(float x, float z) { return Noise.mix(Land.beach(x, Math.min(z, Land.PARAPET)), country(x, 47.5f), Noise.step(-30f, 47.5f, z)); }
 
     // where the hills near the town are laid closer: from the coarse net's own lines to its own lines
     private static final float MX0 = -475f, MX1 = 250f, MZ0 = 47.5f, MZ1 = 47.5f + 1500f * 26f * 26f / 44f / 44f;
@@ -369,7 +388,10 @@ final class Place {
         float r = Noise.ridge(x / 330f, 4.4f, z / 330f, 4), f = Noise.fbm(x / 90f, 7.1f, z / 90f, 4), out = Math.max(Noise.step(215f, 330f, z), side * Noise.step(47f, 150f, z));
         // by the town's own streets it is as they are
         float wild = x > -520f && x < 300f && z < 600f ? Noise.step(50f, 112f, Ways.beside(x, z)) : 1f;
-        float h = Ways.hill(x, Math.min(z, 620f)) + oldTown(x, z) * wild + wild * ((200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r));
+        // round the bay behind the cape they stand back
+        float calm = x < -430f && z < 420f ? Noise.mix(1f, Noise.step(60f, 300f, (float) Math.hypot(x + 675f, (z - 105f) * 0.85f)), Noise.step(-430f, -500f, x)) : 1f;
+        wild *= 0.1f + 0.9f * calm;
+        float h = Land.WALK + (0.12f + 0.88f * calm) * (Ways.slope(x, Math.min(z, 620f)) - Land.WALK) + oldTown(x, z) * wild + wild * ((200f * up * (0.35f + r) + 14f * f) * out + 30f * side * Noise.step(47f, 150f, z) * (0.6f + r));
         // down to the bare ground behind the headland
         return Noise.mix(h, Land.WALK - 0.4f, Noise.step(100f, 140f, x) * (1f - Noise.step(48f, 100f, z)));
     }

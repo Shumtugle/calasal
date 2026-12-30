@@ -268,9 +268,9 @@ final class Foot {
         float stood = state == GROUND ? Math.max(w.y, Solid.floor(px, pz, w.y + STEP)) : w.y;
         Solid.keepOut(at, 0.6f, stood + STEP, w.y + TALL);
         // no farther than the machine may go; and what rises too high to step up onto is a wall
-        at[0] = Math.max(at[1] > 47f ? -440f : Land.EAST - 34f, Math.min(Land.WEST, at[0]));
+        at[0] = Math.max(at[1] > 47f && at[0] > Cape.INNER ? -440f : Cape.FAR + 20f, Math.min(Land.WEST, at[0]));
         edge(at);
-        at[1] = Math.max(World.LINE_Z, at[1]);
+        at[1] = Math.max(at[0] < Land.CAPE ? Cape.SOUTH + 4f : World.LINE_Z, at[1]);
         float g = Solid.floor(at[0], at[1], stood + STEP);
         if (Land.drive(at[0], at[1]) > w.y + STEP + 0.5f) {
             at[0] = px;

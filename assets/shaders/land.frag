@@ -117,8 +117,21 @@ void main() {
             e = mix(e, vec2(tr - 0.5, t2 - 0.5) * 1.1 * wood, back);
             ao *= 1.0 - back * wood * 0.4 * (1.0 - tr);
         }
+        // round the cape: grass burnt by the sun, green in the hollows, scrub in dark cushions, the sand showing through
+        float mead = 1.0 - vTint.g;
+        if (mead > 0.01) {
+            float d1 = vnoise(vec3(q * 0.07, 11.0)), d2 = vnoise(vec3(q * 0.55, 12.0)), d3 = vnoise(vec3(q * 1.7, 13.0));
+            vec4 gb = texture(uStuff, vec3(q2 * 1.6, 5.0));
+            vec3 blade = lin(mix(ga.rgb, gb.rgb, 0.45)), dry = blade * mix(vec3(1.85, 1.62, 1.30), vec3(1.05, 1.12, 0.75), smoothstep(0.35, 0.75, d1 * 0.7 + d2 * 0.3));
+            dry = mix(dry, blade * vec3(0.55, 0.66, 0.36), smoothstep(0.62, 0.80, d2 * 0.75 + d1 * 0.35) * 0.8);
+            float cover = mead * smoothstep(0.16, 0.42, d3 * 0.35 + d2 * 0.35 + mead * 0.45);
+            base = mix(base, dry, cover);
+            e = mix(e, gr.xy * 2.0 - 1.0, cover);
+        }
         float stone = (1.0 - in1) * smoothstep(0.93, 0.80, g.y);
+        stone = mix(stone, smoothstep(0.86, 0.72, g.y + 0.10 * (mac - 0.5)), mead);
         vec4 sa = texture(uStuff, vec3(vPos.xz / 3.0, 1.0)), sr = texture(uRelief, vec3(vPos.xz / 3.0, 1.0));
+        if (mead > 0.01) sa = mix(sa, texture(uStuff, vec3(q2 * 1.1, 1.0)), 0.55);
         base = mix(base, lin(sa.rgb) * vec3(0.55, 0.47, 0.38) * mix(1.0, 0.5, wet), stone);
         e = mix(e, (sr.xy * 2.0 - 1.0) * 1.3, stone);
         n = normalize(n + vec3(e.x, 0.0, e.y));

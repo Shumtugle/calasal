@@ -60,9 +60,9 @@ final class Cars {
     /** All of them; after them the one on duty, and one's own. */
     static final int MANY = 33;
     final Car[] all = new Car[MANY + 2];
-    /** The barriers cars alone go through: x, y, z, the way across the road, half its breadth; how far each is up. */
-    static final float[][] BARS = new float[2][];
-    final float[] up = new float[2];
+    /** The barriers: x, y, z, the way across the road, half its breadth; how far each is up. */
+    static final float[][] BARS = new float[1][];
+    final float[] up = new float[1];
     final Duty duty;
     final Truck truck;
     /** Freedie taken along by one of them. */
@@ -71,8 +71,6 @@ final class Cars {
     float loud, pan;
     int horns;
     World w;
-    /** Where along each ring the barriers stand. */
-    private final float[] gate = new float[4];
     private final float[] o = new float[4];
 
     Cars() {
@@ -93,18 +91,8 @@ final class Cars {
         duty = new Duty(this, all[MANY]);
         all[MANY + 1] = new Car();
         truck = new Truck(this, all[MANY + 1]);
-        float[] p = new float[4];
-        BARS[0] = new float[]{Land.EAST - 1f, Land.STREET, 0f, 1.5708f, Land.ROAD};
-        Ways.at(Ways.DOWN, 38.8f, p);
-        BARS[1] = new float[]{p[0], Ways.hill(p[0], p[1]) - Land.WALK + Land.STREET, p[1], (float) Math.atan2(p[2], -p[3]), Ways.HALF[Ways.DOWN]};
-        for (int k = 0; k < 4; k++) {
-            Ring g = rings[k / 2];
-            float best = 1e9f;
-            for (int i = 0; i < g.n; i++) {
-                float dx = g.x[i] - BARS[k % 2][0], dz = g.z[i] - BARS[k % 2][2], d = dx * dx + dz * dz;
-                if (d < best) { best = d; gate[k] = i; }
-            }
-        }
+        // at the far end of the road round the cape: what is beyond is not done yet
+        BARS[0] = new float[]{Cape.END_X - Cape.ROUND * 0.93f - 1f, 5.2f, Cape.END_Z + Cape.ROUND * 0.36f, 1.5708f + 0.36f, 3.6f};
     }
 
     // ---- the ways round ----
@@ -339,11 +327,6 @@ final class Cars {
             }
             if (blocked && c.v < 0.4f) c.wait += dt; else if (!blocked) c.wait = Math.max(0f, c.wait - dt * 2f);
             c.horned += dt;
-            // no barrier is raised for one with a rider on the roof
-            if (c == under && c.of < 2) for (int k = 0; k < 2; k++) {
-                float d = ((gate[c.of * 2 + k] - c.s) % r.n + r.n) % r.n;
-                if (d < 60f) stop = Math.min(stop, Math.max(0f, d - Carriage.DIMS[c.kind][0] - 2.5f));
-            }
             if (c.wait > 2.2f && c.horned > 4.5f && far < 3600f) { c.horned = 0f; horns++; }
             // waited long enough: round it, on the other side, if no one comes there
             if (c.wait > 5f && c.wantAside == 0f) {
@@ -384,7 +367,7 @@ final class Cars {
         }
         riding = under;
         fare.update(dt);
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < BARS.length; k++) {
             boolean one = false;
             for (int i = 0; i < MANY && !one; i++) one = all[i] != under && Math.abs(all[i].x - BARS[k][0]) + Math.abs(all[i].z - BARS[k][2]) < 17f;
             up[k] += Math.max(-0.7f * dt, Math.min(1.1f * dt, (one ? 1f : 0f) - up[k]));
@@ -401,15 +384,6 @@ final class Cars {
                 pan = (dx * M4.cos(w.eyeYaw) + dz * M4.sin(w.eyeYaw)) / d;
             }
         }
-    }
-
-    /** Whether it is on the stretch behind the barriers, where only cars go. */
-    boolean shut(Car c) {
-        if (c.duty || c.of > 1) return false;
-        int k = c.of * 2;
-        float a = gate[k], b = gate[k + 1], n = c.ring.n, long1 = ((b - a) % n + n) % n, at = ((c.s - a) % n + n) % n;
-        // the shorter of the two ways between them is the shut one
-        return (long1 < n * 0.5f) == (at < long1);
     }
 
     /** The one whose roof is stood on; null, none. */

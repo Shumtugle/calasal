@@ -41,8 +41,8 @@ final class Render {
     private int vFall, vBody, vBar, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land, stream;
     private Houses houses;
-    private Kind bush, bushFar, tuft, tree, treeFar, treeLast, cypress, cypressFar, cypressLast;
-    private final Kind[] palm = new Kind[3], palmFar = new Kind[3];
+    private Kind bush, bushFar, tuft, tree, treeFar, treeLast, cypress, cypressFar, cypressLast, pine, pineFar, pineLast;
+    private final Kind[] palm = new Kind[3], palmFar = new Kind[3], palmLast = new Kind[3];
     private FloatBuffer fMany;
     // the sides of what is seen, facing in: four numbers each
     private final float[] sides = new float[24];
@@ -828,18 +828,23 @@ final class Render {
                 cypress = new Kind(place.cypress, place.cypresses);
                 cypressFar = new Kind(place.cypressFar, place.cypresses);
                 cypressLast = new Kind(place.cypressLast, place.cypresses);
+                pine = new Kind(place.pine, place.pines);
+                pineFar = new Kind(place.pineFar, place.pines);
+                pineLast = new Kind(place.pineLast, place.pines);
                 return true;
             }
             case 19: {
                 for (int k = 0; k < 3; k++) {
                     palm[k] = new Kind(place.palm[k], place.palms[k]);
                     palmFar[k] = new Kind(place.palmFar[k], place.palms[k]);
+                    palmLast[k] = new Kind(place.palmLast[k], place.palms[k]);
                 }
                 return true;
             }
             case 20: {
                 fMany = floats(Math.max(place.posts.length, Math.max(place.bushes.length, place.tufts.length)));
                 lamp = new Kind(place.lampWhole, place.posts);
+                lampFar = new Kind(place.lampFar, place.posts);
                 vBuoy = put(place.buoy, null);
                 glBindVertexArray(vBuoy);
                 bBuoy = many(w.buoys, 5);
@@ -1013,12 +1018,12 @@ final class Render {
         standing();
     }
 
-    // which piece of the town the standing shadows are cast for: by the sea, or past the river
-    private boolean eastward;
+    // which piece of the town the standing shadows are cast for: by the sea, past the river, or on the cape
+    private int part;
 
     /** The shadows of all that stands still, for the piece one is in. */
     private void standing() {
-        if (eastward) light(shadowMat, new float[]{-450f, 4f, 60f}, new float[]{-100f, 72f, 300f}); else light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 212f});
+        if (part == 2) light(shadowMat, new float[]{-800f, -2f, -300f}, new float[]{-270f, 44f, 190f}); else if (part == 1) light(shadowMat, new float[]{-450f, 4f, 60f}, new float[]{-100f, 72f, 300f}); else light(shadowMat, new float[]{-250f, -3f, -255f}, new float[]{345f, 62f, 212f});
         glBindFramebuffer(GL_FRAMEBUFFER, fShadow);
         glViewport(0, 0, SHADOW, SHADOW);
         glEnable(GL_DEPTH_TEST);
@@ -1039,6 +1044,7 @@ final class Render {
         lamp.all();
         tree.all();
         cypressFar.all();
+        pineFar.all();
         glDisable(GL_POLYGON_OFFSET_FILL);
         first = true;
     }
@@ -1352,7 +1358,7 @@ final class Render {
                 draw(vWheel[c.kind * 2 + side], place.wheel[c.kind * 2 + side].count);
             }
         }
-        if (!shade) for (int k = 0; k < 2; k++) {
+        if (!shade) for (int k = 0; k < Cars.BARS.length; k++) {
             float[] b = Cars.BARS[k];
             float dx = b[0] - w.eyeX, dz = b[2] - w.eyeZ;
             if (dx * dx + dz * dz > 200f * 200f) continue;
@@ -1457,7 +1463,7 @@ final class Render {
     private final int[] vCopter = new int[4];
     private int vPaper, vFolder;
     private int vLampPost, vLampDark, vLampLit, vPane, vCrate, vRim, vKey, vCabin;
-    private Kind lamp;
+    private Kind lamp, lampFar;
     private final float[] lampSent = new float[2];
     private final float[] flown = new float[16], turned = new float[16], both = new float[16];
 
@@ -1777,7 +1783,7 @@ final class Render {
     /** From up among the roofs much more is in view, and the small things of the fronts are not made out: less of them is drawn. */
     private boolean high() { return w.eyeY > Land.drive(w.eyeX, w.eyeZ) + 15f; }
 
-    private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, TREE_NEAR = 26f, TREE_LAST = 90f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
+    private static final float TOWN_NEAR = 64f, ROCKS_NEAR = 95f, PALM_NEAR = 34f, PALM_LAST = 95f, LAMP_FAR = 70f, BUSH_LAST = 230f, TREE_NEAR = 26f, TREE_LAST = 90f, BUSH_NEAR = 30f, TUFT_FAR = 58f, ALL = 1e9f;
 
     /** 0: the sea is drawn last; else, within what stands, before the ground: 2, with its mirror. */
     private int seaFirst;
@@ -1822,10 +1828,12 @@ final class Render {
         glDisable(GL_CULL_FACE);
         if ((without & Trial.PLANTS) == 0) {
             scene(pPlant, eyeVP, clip);
-            lamp.show(0f, ALL, 0.6f, 2.3f, false);
+            lamp.show(0f, LAMP_FAR, 0.6f, 2.3f, false);
+            lampFar.show(LAMP_FAR, ALL, 0.6f, 2.3f, false);
             for (int k = 0; k < 3; k++) {
                 if (!mirror) palm[k].show(0f, PALM_NEAR, 6f, 5f, false);
-                palmFar[k].show(mirror ? 0f : PALM_NEAR, ALL, 6f, 5f, false);
+                palmFar[k].show(mirror ? 0f : PALM_NEAR, PALM_LAST, 6f, 5f, false);
+                palmLast[k].show(PALM_LAST, ALL, 6f, 5f, false);
             }
             if (!mirror) {
                 tree.show(1.7f, TREE_NEAR, 1.9f, 2f, false);
@@ -1834,8 +1842,11 @@ final class Render {
                 cypress.show(1.2f, TREE_NEAR, 3.8f, 3.5f, false);
                 cypressFar.show(TREE_NEAR, TREE_LAST, 3.8f, 3.5f, false);
                 cypressLast.show(TREE_LAST, ALL, 3.8f, 3.5f, false);
+                pine.show(0f, TREE_NEAR, 4.6f, 3.8f, false);
+                pineFar.show(TREE_NEAR, TREE_LAST, 4.6f, 3.8f, false);
+                pineLast.show(TREE_LAST, ALL, 4.6f, 3.8f, false);
                 bush.show(0f, BUSH_NEAR, 1.3f, 0.5f, false);
-                bushFar.show(BUSH_NEAR, ALL, 1.3f, 0.5f, false);
+                bushFar.show(BUSH_NEAR, BUSH_LAST, 1.3f, 0.5f, false);
                 tuft.show(0f, TUFT_FAR, 0.9f, 0.3f, true);
             }
         }
@@ -2053,8 +2064,10 @@ final class Render {
         eye();
         if (patient) houses.finish(w.eyeX, w.eyeZ); else houses.tend(w.eyeX, w.eyeZ, 0f);
         // past the clinic the shadows are cast anew, for what is there
-        if (eastward ? w.eyeX > -150f : w.eyeX < -178f && w.eyeZ > 60f) {
-            eastward = !eastward;
+        boolean cape = part == 2 ? w.eyeX < -300f && !(w.eyeZ > 54f && w.eyeX > Cape.INNER) : Land.cape(w.eyeX + 10f, w.eyeZ);
+        int now = cape ? 2 : part == 1 && w.eyeX < -150f && w.eyeZ > 20f || w.eyeX < -178f && w.eyeZ > 60f ? 1 : 0;
+        if (now != part) {
+            part = now;
             standing();
         }
         if (houses.fresh(dt)) shadowsOfFresh();

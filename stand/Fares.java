@@ -48,7 +48,7 @@ public final class Fares {
             // before a pickup, somewhere on its way
             for (int k = 0; k < 400; k++) w.update(1 / 30f);
             Cars.Car c = null;
-            for (int i = 0, n = 0; i < Cars.MANY; i++) if (w.cars.all[i].kind == Carriage.PICKUP && !w.cars.shut(w.cars.all[i]) && n++ >= run % 3) { c = w.cars.all[i]; break; }
+            for (int i = 0, n = 0; i < Cars.MANY; i++) if (w.cars.all[i].kind == Carriage.PICKUP && n++ >= run % 3) { c = w.cars.all[i]; break; }
             if (c == null) continue;
             float s = M4.sin(c.yaw), q = M4.cos(c.yaw);
             w.put(c.x + s * 9f + q * 4.6f, c.z - q * 9f + s * 4.6f, c.yaw + run);

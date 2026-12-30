@@ -5,7 +5,7 @@ import java.util.ArrayList;
 /** The streets as places to run through: a place every few meters along each, and which lead to which. */
 final class Streets {
     private static final float EACH = 7f, MEET = 8.5f;
-    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME, Ways.BOULEVARD, Ways.UPPER, Ways.GATES, Ways.HIGH, Ways.HALLS, Ways.GARDEN, Ways.COURT};
+    private static final int[] LINES = {Ways.AVENUE, Ways.SECOND, Ways.THIRD, Ways.LANE, Ways.BACK, Ways.BRIDGE, Ways.HOME, Ways.DOWN, Ways.CAPE, Ways.BOULEVARD, Ways.UPPER, Ways.GATES, Ways.HIGH, Ways.HALLS, Ways.GARDEN, Ways.COURT};
     /** Of each place: x, y, z, the way along its street there (x, z), how far aside one keeps. */
     final float[][] at;
     final int[][] next;
@@ -16,7 +16,7 @@ final class Streets {
         float[] o = new float[4];
         // the road by the sea first, straight
         int last = -1;
-        for (float x = 96f; x > -196f; x -= EACH) last = put(l, joins, last, x, 0f, -1f, 0f, 3.4f);
+        for (float x = 96f; x > -300f; x -= EACH) last = put(l, joins, last, x, 0f, -1f, 0f, 3.4f);
         for (int k = 0; k < LINES.length; k++) {
             int line = LINES[k];
             float n = Ways.length(line), aside = Ways.HALF[line] > 0f ? Ways.HALF[line] - 1.15f : 0f;
@@ -39,6 +39,9 @@ final class Streets {
         java.util.Arrays.fill(many, 0);
         for (int[] j : joins) { next[j[0]][many[j[0]]++] = j[1]; next[j[1]][many[j[1]]++] = j[0]; }
     }
+
+    /** Whether it is out on the cape, where no one runs to. */
+    boolean wild(int i) { return at[i][0] < Land.CAPE && at[i][2] < 47f; }
 
     private float line;
 

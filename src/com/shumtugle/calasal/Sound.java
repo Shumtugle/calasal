@@ -30,7 +30,7 @@ final class Sound {
         synth.afloat = w.afloat;
         synth.splash = w.splash;
         synth.storm = w.mood == World.STORM ? 1f : 0f;
-        synth.shore = 1f / (1f + Math.abs(w.z - Land.edge(w.x)) / 45f);
+        synth.shore = 1f / (1f + (Land.cape(w.x, w.z) ? Math.abs(Cape.inland(w.x, w.z)) : Math.abs(w.z - Land.edge(w.x))) / 45f);
         synth.pan = w.tale.heardPan;
         synth.near = w.tale.heardLoud;
         synth.yaps = w.tale.yaps;

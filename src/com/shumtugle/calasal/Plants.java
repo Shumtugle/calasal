@@ -43,6 +43,38 @@ final class Plants {
         return m;
     }
 
+    /** The same from so far off that no leaflet is made out: a stem, and each frond two narrow blades bent over. */
+    static Mesh palmLast(int seed, float high) {
+        Random r = new Random(seed);
+        Mesh m = new Mesh();
+        float lean = 0.5f + r.nextFloat() * 0.9f, way = r.nextFloat() * 6.28f, lx = M4.cos(way) * lean, lz = M4.sin(way) * lean;
+        m.of(Mesh.BARK, 0xA38D72, 0.95f, Mesh.DULL);
+        float[] t = new float[12];
+        for (int i = 0; i < 3; i++) { float k = i * 0.5f; t[i * 4] = lx * k * k; t[i * 4 + 1] = high * k - 0.2f; t[i * 4 + 2] = lz * k * k; t[i * 4 + 3] = 0.25f - 0.09f * k; }
+        m.pipe(t, 4);
+        int fronds = 24, n = 4;
+        for (int f = 0; f < fronds; f++) {
+            float k = f / (float) fronds, a = f * 2.39996f, e = 1.2f - 1.9f * k, len = 3.0f, ca = M4.cos(a), sa = M4.sin(a), px = lx, py = high - 0.15f, pz = lz;
+            m.of(Mesh.GRASS, k > 0.9f ? 0x8A7444 : Town.mix(0x7C963A, 0x47702A, r.nextFloat()), 0.5f, Mesh.LEAF);
+            m.open = 0.5f + 0.45f * (1f - k);
+            int was = -1;
+            for (int i = 0; i <= n; i++) {
+                float g = i / (float) n, w = 0.30f * M4.sin(3.1416f * (0.12f + 0.86f * g)) + 0.02f, drop = 0.35f * w;
+                int c = m.corner(px + sa * w, py - drop, pz - ca * w, sa * 0.5f, 0.8f, -ca * 0.5f, a, g * g);
+                m.corner(px, py, pz, 0f, 1f, 0f, a, g * g);
+                m.corner(px - sa * w, py - drop, pz + ca * w, -sa * 0.5f, 0.8f, ca * 0.5f, a, g * g);
+                if (i > 0) for (int q = 0; q < 2; q++) { m.tri(was + q, c + q, c + q + 1); m.tri(was + q, c + q + 1, was + q + 1); }
+                was = c;
+                px += ca * M4.cos(e) * len / n;
+                py += M4.sin(e) * len / n;
+                pz += sa * M4.cos(e) * len / n;
+                e -= 0.42f + 0.35f * k;
+            }
+        }
+        m.open = 1f;
+        return m;
+    }
+
     private static void frond(Mesh m, Random r, float x, float y, float z, float a, float up, float len, int c, boolean old, float open, boolean coarse) {
         float ca = M4.cos(a), sa = M4.sin(a);
         int n = coarse ? 11 : 34;
@@ -165,10 +197,10 @@ final class Plants {
         m.open = 0.35f;
         m.lathe(0f, 0f, new float[]{0.10f, 0.45f, 0.46f, 1.1f, 0.62f, 2.4f, 0.55f, 4.0f, 0.34f, 5.6f, 0.05f, 6.9f}, plain > 1 ? 6 : 10);
         m.open = 1f;
-        int n = plain > 1 ? 40 : plain > 0 ? 150 : 620;
+        int n = plain > 1 ? 40 : plain > 0 ? 330 : 620;
         for (int i = 0; i < n; i++) {
             float t = r.nextFloat(), y = 0.5f + 6.3f * t, a = r.nextFloat() * 6.283f, q = (y < 2.4f ? 0.25f + 0.42f * (y - 0.5f) / 1.9f : 0.67f * (float) Math.sqrt(Math.max(0f, 1f - (y - 2.4f) / 4.6f))) * (0.9f + 0.2f * r.nextFloat());
-            float c = M4.cos(a), s = M4.sin(a), x = q * c, z = q * s, h = (plain > 1 ? 0.95f : plain > 0 ? 0.55f : 0.30f) * (0.7f + 0.6f * r.nextFloat()), w = h * 0.22f;
+            float c = M4.cos(a), s = M4.sin(a), x = q * c, z = q * s, h = (plain > 1 ? 0.95f : plain > 0 ? 0.40f : 0.30f) * (0.7f + 0.6f * r.nextFloat()), w = h * 0.22f;
             m.of(Mesh.GRASS, i % 3 == 0 ? 0x46602F : 0x385228, 0.6f, Mesh.LEAF).shade(0.8f + 0.4f * r.nextFloat());
             m.open = 0.45f + 0.5f * t;
             float up = 0.03f * y;
@@ -178,6 +210,24 @@ final class Plants {
             m.tri(k1, k3, k2);
         }
         m.open = 1f;
+        return m;
+    }
+
+    /** A pine of the shore: a bare stem leaning a little, at its top a few boughs, on them a flat dark cloud; plain 1, plainer 2 from afar. */
+    static Mesh pine(int seed, int plain) {
+        Random r = new Random(seed);
+        Mesh m = new Mesh();
+        int n = plain > 1 ? 4 : plain > 0 ? 5 : 9;
+        m.of(Mesh.BARK, 0x8A6A52, 0.95f, Mesh.DULL);
+        m.pipe(new float[]{0f, -0.5f, 0f, 0.24f, 0.05f, 0.9f, 0.02f, 0.19f, 0.28f, 2.8f, 0.06f, 0.16f, 0.62f, 4.8f, 0f, 0.13f, 0.78f, 6.2f, -0.05f, 0.08f}, n);
+        for (int k = 0; k < 6 && plain < 2; k++) {
+            float a = k * 1.047f + 0.3f, c = M4.cos(a), s = M4.sin(a), y = 4.4f + 0.12f * k, l = 1.5f + 0.5f * r.nextFloat();
+            m.pipe(new float[]{0.58f, y, 0f, 0.08f, 0.6f + c * l * 0.5f, y + 0.75f, s * l * 0.5f, 0.06f, 0.65f + c * l, y + 1.25f, s * l, 0.025f}, plain > 0 ? 4 : 6);
+        }
+        for (int k = 0; k < 9; k++) {
+            float a = k * 0.785f, d = k == 8 ? 0f : 1.55f + 0.35f * r.nextFloat(), y = k == 8 ? 6.75f : 6.1f + 0.35f * r.nextFloat(), w = k == 8 ? 1.75f : 1.3f;
+            leaves(m, r, 0.65f + d * M4.cos(a), y, d * M4.sin(a), w, 0.52f, w, plain > 1 ? 14 : plain > 0 ? 52 : 260, plain > 1 ? 1.45f : plain > 0 ? 0.80f : 0.34f, k % 2 == 0 ? 0x4A6A34 : 0x567A3C);
+        }
         return m;
     }
 
@@ -224,7 +274,7 @@ final class Plants {
     static float[] palms(int kind) {
         java.util.ArrayList<float[]> l = new java.util.ArrayList<float[]>();
         int k = 0;
-        for (float x = Land.TOWN_EAST - 40f; x < Land.STREET_END - 2f; x += 12f, k++) {
+        for (float x = Land.TOWN_EAST - 64f; x < Land.STREET_END - 2f; x += 12f, k++) {
             if (Math.abs(x) < 7f) continue;
             float z = Land.PARAPET + 5.6f;
             if (k % 3 != kind) continue;
@@ -270,6 +320,7 @@ final class Plants {
             if (Land.inHead(x, z) > -2f) continue;
             l.add(new float[]{x, Land.ground(x, z) - 0.05f, z, r.nextFloat() * 6.28f, 0.8f + 1.6f * r.nextFloat(), r.nextFloat() * 0.6f, r.nextFloat() * 6f, 0f});
         }
+        Cape.bushes(l, r);
         return flat(l);
     }
 
@@ -281,6 +332,7 @@ final class Plants {
             if (Math.abs(x) < 6.4f || Noise.fbm(x / 6f, 1f, z / 5f, 2) < 0.08f || Land.inHead(x, z) > -4f) continue;
             l.add(new float[]{x, Land.ground(x, z), z, r.nextFloat() * 6.28f, 0.7f + 0.8f * r.nextFloat(), r.nextFloat(), r.nextFloat() * 6f, 0f});
         }
+        Cape.tufts(l, r);
         return flat(l);
     }
 

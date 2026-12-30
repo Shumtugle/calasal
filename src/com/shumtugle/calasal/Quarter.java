@@ -566,18 +566,18 @@ final class Quarter {
     // ---- the river, the bridge, the walls ----
 
     /** A piece of wall from one place to another, from so high to so high at either end, so thick; solid, if it is to be. */
-    private void wall(Mesh m, float ax, float az, float bx, float bz, float a0, float a1, float b0, float b1, float thick, boolean solid) {
+    static void wall(Mesh m, float ax, float az, float bx, float bz, float a0, float a1, float b0, float b1, float thick, boolean solid) {
         float dx = bx - ax, dz = bz - az, l = (float) Math.sqrt(dx * dx + dz * dz);
         if (l < 0.05f) return;
         dx /= l;
         dz /= l;
         float h = thick * 0.5f, nx = -dz * h, nz = dx * h, e = 0.02f;
         ax -= dx * e; az -= dz * e; bx += dx * e; bz += dz * e;
-        m.quad(ax - nx, a0, az - nz, bx - nx, b0, bz - nz, bx - nx, b1, bz - nz, ax - nx, a1, az - nz);
-        m.quad(bx + nx, b0, bz + nz, ax + nx, a0, az + nz, ax + nx, a1, az + nz, bx + nx, b1, bz + nz);
-        m.quad(ax + nx, a1, az + nz, ax - nx, a1, az - nz, bx - nx, b1, bz - nz, bx + nx, b1, bz + nz);
-        m.quad(ax + nx, a0, az + nz, ax - nx, a0, az - nz, ax - nx, a1, az - nz, ax + nx, a1, az + nz);
-        m.quad(bx - nx, b0, bz - nz, bx + nx, b0, bz + nz, bx + nx, b1, bz + nz, bx - nx, b1, bz - nz);
+        m.quad(bx - nx, b0, bz - nz, ax - nx, a0, az - nz, ax - nx, a1, az - nz, bx - nx, b1, bz - nz);
+        m.quad(ax + nx, a0, az + nz, bx + nx, b0, bz + nz, bx + nx, b1, bz + nz, ax + nx, a1, az + nz);
+        m.quad(ax - nx, a1, az - nz, ax + nx, a1, az + nz, bx + nx, b1, bz + nz, bx - nx, b1, bz - nz);
+        m.quad(ax - nx, a0, az - nz, ax + nx, a0, az + nz, ax + nx, a1, az + nz, ax - nx, a1, az - nz);
+        m.quad(bx + nx, b0, bz + nz, bx - nx, b0, bz - nz, bx - nx, b1, bz - nz, bx + nx, b1, bz + nz);
         if (!solid) return;
         Solid.frame((float) Math.atan2(dz, dx), ax, 0f, az);
         Solid.block(0f, -h, l + 2 * e, h, Math.min(a0, b0) - 0.3f, Math.max(a1, b1));
@@ -814,7 +814,7 @@ final class Quarter {
     private void walls() {
         Mesh m = t.m;
         float g = 3f, in = 0.7f;
-        for (float z = 90f; z < 282f; z += g) for (float x = -446f; x < -186f; x += g) {
+        for (float z = 48f; z < 282f; z += g) for (float x = -446f; x < -186f; x += g) {
             float[] f = {Ways.east(x, z) - in, Ways.east(x + g, z) - in, Ways.east(x + g, z + g) - in, Ways.east(x, z + g) - in};
             int k = (f[0] > 0f ? 1 : 0) + (f[1] > 0f ? 1 : 0) + (f[2] > 0f ? 1 : 0) + (f[3] > 0f ? 1 : 0);
             if (k == 0 || k == 4) continue;
@@ -1168,7 +1168,7 @@ final class Quarter {
     private void lamps() {
         ArrayList<float[]> l = new ArrayList<float[]>();
         for (int k = 0; k < Ways.LINE.length; k++) {
-            if (k == Ways.LANE || k == Ways.RIVER) continue;
+            if (k == Ways.LANE || k == Ways.RIVER || k == Ways.CAPE) continue;
             float all = Ways.length(k), side = 1f;
             for (float s = k == Ways.AVENUE ? 40f : 8f; s < all - 2f; s += k == Ways.AVENUE ? 15f : k == Ways.BACK ? 26f : 17f, side = -side) {
                 Ways.at(k, s, p);

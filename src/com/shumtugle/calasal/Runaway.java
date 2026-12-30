@@ -147,6 +147,7 @@ final class Runaway {
         int[] n = streets.next[to];
         int pick = from;
         for (int i = 0; i < n.length; i++) {
+            if (streets.wild(n[i])) continue;
             float[] c = streets.at[n[i]];
             float ex = c[0] - a[0], ez = c[2] - a[2], l = Math.max(0.1f, (float) Math.sqrt(ex * ex + ez * ez));
             ex /= l;

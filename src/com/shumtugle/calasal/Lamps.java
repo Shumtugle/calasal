@@ -148,6 +148,17 @@ final class Lamps {
         return m.trim();
     }
 
+    /** Post, hood and glass from so far off that they are strokes and a spark. */
+    static Mesh far() {
+        Mesh m = new Mesh();
+        m.of(Mesh.PLASTER, 0x23302E, 0.45f, Mesh.METAL);
+        m.pipe(new float[]{0f, 0f, 0f, 0.13f, 0f, 1f, 0f, 0.07f, 0f, 3.75f, 0f, 0.06f}, 4);
+        m.lathe(0f, 0f, new float[]{0.26f, 4.28f, 0f, 4.6f}, 4);
+        m.of(Mesh.PLASTER, 0xFFE2B0, 0.3f, Mesh.LAMP);
+        m.lathe(0f, 0f, new float[]{0.09f, 3.75f, 0.19f, 4.28f}, 4);
+        return m.trim();
+    }
+
     static Mesh glass(boolean burns) {
         Mesh m = new Mesh();
         m.of(Mesh.PLASTER, burns ? 0xFFE2B0 : 0x8E8A7C, 0.3f, burns ? Mesh.LAMP : Mesh.PAINT);
