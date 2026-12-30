@@ -2,14 +2,13 @@ package com.shumtugle.calasal;
 
 /**
  * The third job. The storm has broken the glass in the lamps of the boulevard, and it is dark. At
- * the workshop stand a pickup and three crates; loaded, one drives, and one who once ran and could
- * not stop rides behind and puts a glass on each lamp in passing. Whoever drives too fast is past
- * before it is done. The street comes alight lamp by lamp; the pickup is kept.
+ * the workshop stand a pickup and three crates; loaded, one drives, as fast as one likes, and one who once ran and
+ * could not stop rides behind and throws a glass onto each lamp in passing. The street comes alight lamp by lamp; the pickup is kept.
  */
 final class Glass {
     static final int NONE = 0, CALL = 1, ERRAND = 2, TRIP = 3, LOAD = 4, DRIVE = 5, DONE = 6;
     static final int CRATES = 3;
-    private static final float WAIT = 28f, LOOK = 9.2f, SHOT = 4.8f, FAST = 11.5f, REACH = 10.5f, FLIES = 0.55f;
+    private static final float WAIT = 28f, LOOK = 9.2f, SHOT = 4.8f, REACH = 10.5f, FLIES = 0.55f;
     private final World w;
     int phase = NONE, page;
     float t;
@@ -190,12 +189,6 @@ final class Glass {
         return n;
     }
 
-    /** Whether one goes too fast to be served by the lamp ahead. */
-    boolean hurried() {
-        Lamps.One a = phase == DRIVE ? lamp() : null;
-        return a != null && truck().drives() && Math.abs(truck().v) > FAST && far(a.x, a.z) < 34f;
-    }
-
     int goal(float[] g) {
         if (phase == ERRAND) {
             if (waits()) {
@@ -366,7 +359,7 @@ final class Glass {
             }
             return;
         }
-        if (!truck().drives() || Math.abs(truck().v) > FAST || helperT < 1.6f || threw < 0.25f) return;
+        if (!truck().drives() || helperT < 1.6f || threw < 0.12f) return;
         Cars.Car c = truck().car;
         Lamps.One n = null;
         float best = REACH;

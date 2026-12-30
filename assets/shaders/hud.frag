@@ -5,6 +5,7 @@ uniform int uValue;
 uniform int uTone;                       // a sign's colour: 0 that way, 1 to be touched, 2 it burns
 uniform float uTurn;                     // an arrow's way
 uniform float uPx;                       // half its size, in pixels
+uniform float uTint;                     // how much there is of the steering wheel
 uniform float uFade;                     // how much of it there is, for the one who leads
 out vec4 o;
 float seg(vec2 p, vec2 a, vec2 b) {
@@ -85,6 +86,22 @@ void main() {
         float d = min(seg(q, vec2(0.62, 0.0), vec2(0.10, 0.44)), seg(q, vec2(0.62, 0.0), vec2(0.10, -0.44))) - 0.10;
         a = smoothstep(e, 0.0, d);
         o = vec4(mix(vec3(0.0), vec3(1.0, 0.86, 0.55), a), max(a, 0.35 * smoothstep(0.16, 0.0, d)));
+        return;
+    }
+    if (uWhat == 20) {
+        // a steering wheel of thin tubes of light: the rim, three spokes, the hub; a white mark where its top is
+        float c = cos(uTurn), s = sin(uTurn), rr = length(p);
+        vec2 q = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+        float ring = abs(rr - 0.80) - 0.055, sp = min(min(seg(q, vec2(0.0), vec2(-0.78, 0.02)), seg(q, vec2(0.0), vec2(0.78, 0.02))) - 0.038, seg(q, vec2(0.0), vec2(0.0, -0.78)) - 0.042);
+        float d = min(min(ring, sp), rr - 0.11), px = 1.6 / uPx;
+        vec3 free = mix(vec3(1.0, 0.36, 0.78), vec3(0.34, 0.92, 0.94), clamp(0.5 - 0.7 * dot(p, vec2(0.7071, -0.7071)), 0.0, 1.0));
+        vec3 col = uValue == 2 ? vec3(0.42, 1.0, 0.50) : uValue == 3 ? vec3(1.0, 0.42, 0.32) : free;
+        float edge = smoothstep(px, 0.0, abs(d) - 0.0065), glow = 0.42 * exp(-max(d, 0.0) / 0.030) * step(-0.012, d) + 0.30 * exp(-max(-d, 0.0) / 0.022) * step(d, 0.0), pane = smoothstep(px, 0.0, d);
+        vec2 m = abs(q - vec2(0.0, 0.80)) - vec2(0.032, 0.060);
+        float mark = smoothstep(px, 0.0, max(m.x, m.y));
+        float al = max(max(edge * 0.95, glow), pane * 0.16);
+        vec3 lit = mix(col, vec3(1.0), 0.30 * edge);
+        o = vec4(mix(lit, mix(col, vec3(1.0), 0.75), mark), max(al, mark) * uTint * 0.80);
         return;
     }
     float r = length(p);

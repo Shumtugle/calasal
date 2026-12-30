@@ -94,8 +94,11 @@ public final class Drives {
         float side = Math.max(-1f, Math.min(1f, d * 1.6f)) * (back ? -1f : 1f);
         if (t.v > most && !back) { if (w.down) w.release(); return; }
         if (!w.down) w.press(500f, 1500f);
-        w.move(500f + w.unit * side, 1500f + (back ? w.unit * 0.8f : 0f));
+        w.move(500f + t.hand() * bend(side), 1500f + t.hand() * (back ? 0.8f : -1f));
     }
+
+    /** How far aside the thumb goes for so much of the wheel. */
+    static float bend(float k) { return Math.abs(k) < 0.02f ? 0f : Math.signum(k) * (0.08f + 0.92f * (float) Math.pow(Math.min(1f, Math.abs(k)), 1 / 1.4)); }
 
     static void lamps() {
         int n = 0, fell = 0, up = 0;
@@ -119,7 +122,7 @@ public final class Drives {
             for (float t = 0f; t < 6f && a.state == Lamps.UP; t += 1 / 60f) {
                 Cars.Car c = w.cars.truck.car;
                 float d = (float) Math.IEEEremainder(Math.atan2(a.x - c.x, -(a.z - c.z)) - c.yaw, 2 * Math.PI);
-                w.move(500f + w.unit * Math.max(-1f, Math.min(1f, d * 3f)), 1500f);
+                w.move(500f + w.cars.truck.hand() * bend(Math.max(-1f, Math.min(1f, d * 3f))), 1500f - w.cars.truck.hand());
                 step();
             }
             w.release();
@@ -172,7 +175,7 @@ public final class Drives {
             for (float t = 0f; t < 60f; ) {
                 if (w.down) w.release();
                 w.press(500f, 1500f);
-                w.move(500f + w.unit * (r.nextFloat() * 2f - 1f) * (r.nextInt(3) == 0 ? 1.4f : 0.4f), 1500f + (r.nextInt(6) == 0 ? w.unit : 0f));
+                w.move(500f + w.unit * (r.nextFloat() * 2f - 1f) * (r.nextInt(3) == 0 ? 1.4f : 0.4f), 1500f + (r.nextInt(6) == 0 ? w.unit : -w.unit));
                 float l = 0.4f + 2f * r.nextFloat();
                 for (float q = 0f; q < l; q += 1 / 60f) {
                     step();

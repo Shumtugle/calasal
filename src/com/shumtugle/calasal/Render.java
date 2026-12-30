@@ -1084,28 +1084,8 @@ final class Render {
 
     private void rider(Program p) {
         inside(p, w.x, w.y, w.z);
-        if (within() && p != pDepth) {
-            // of oneself, the hands on the rim, and round with it
-            Cars.Car c = w.cars.truck.car;
-            p.set("uIn", LIT[mood], 0f).set("uNear", 1f);
-            for (int k = 0; k < 2; k++) {
-                float a = (k == 0 ? 2.60f : 0.54f) - c.steer * 2.6f, r = Carriage.RIM;
-                M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, Cars.slope(c) + c.pitch, c.roll + c.lean);
-                M4.place(onePut, Carriage.SEAT_X, 1.58f, -0.60f, 0f, -Carriage.LEANT, 0f);
-                M4.mul(turned, carPut, onePut);
-                M4.place(onePut, r * M4.cos(a), r * M4.sin(a), 0f, 0f, 0f, (k == 0 ? -0.10f : 0.10f) - c.steer * 1.1f);
-                M4.mul(turned, turned, onePut);
-                M4.place(onePut, 0f, 0f, 0f, 0f, 1.15f, 0f);
-                M4.mul(turned, turned, onePut);
-                M4.place(onePut, k == 0 ? 0.345f : -0.345f, -0.078f, -0.114f, 0f, 0f, 0f);
-                M4.mul(turned, turned, onePut);
-                p.matrix("uPut", turned);
-                draw(vHand[k], place.hands[k].count);
-            }
-            p.set("uIn", 0f, 0f).set("uNear", 0f);
-            p.matrix("uPut", ONE);
-            return;
-        }
+        // at the wheel one sees the street, and nothing of oneself
+        if (within() && p != pDepth) return;
         if (w.foot && vBrum != null) {
             // plainer in its shadow, in the mirror, and from far off
             float ex = w.x - w.eyeX, ey = w.y - w.eyeY, ez = w.z - w.eyeZ;
@@ -1334,11 +1314,9 @@ final class Render {
             float slope = Cars.slope(c);
             M4.place(carPut, c.x, c.y + c.dip, c.z, c.yaw, slope + c.pitch, c.roll + c.lean);
             p.matrix("uPut", carPut);
-            if (!shade && c.look == Cars.OWN && within()) {
-                p.set("uIn", LIT[mood], 0f);
-                draw(vCabin, place.cabin.count);
-            }
-            else draw((near ? vCar : vCarFar)[c.look], (near ? place.car : place.carFar)[c.look].count);
+            // of one's own nothing, from within: the street is all there is to see; but its shadow goes before it
+            if (!shade && c.look == Cars.OWN && within()) continue;
+            draw((near ? vCar : vCarFar)[c.look], (near ? place.car : place.carFar)[c.look].count);
             if (c.duty && vDriver != null) {
                 boolean fine = d < 60f * 60f && !shade;
                 if (fine) {
@@ -2416,6 +2394,7 @@ final class Render {
             count(percent(), u * 1.6f, u * 2.35f, u * 0.24f);
             offered = false;
             if (w.tale.cam == null) {
+                steering(u);
                 offer(u);
                 sign(u);
             }
@@ -2572,6 +2551,27 @@ final class Render {
     /** Whether the sign over the goal does something, touched. */
     private boolean touched(int what) { return what == 1 && w.foot && w.mayRide() || what == 2 && !w.foot && w.tale.moored(); }
 
+    /** The steering wheel, right under the thumb: as large as a real one, of light, turned as the pickup's is; green with the gas on, coral with the brake; let go, a faint one where the thumb would come down. How fast one goes, up on the left. */
+    private void steering(float u) {
+        if (!w.wheeled() || !w.cars.truck.drives()) return;
+        Truck t = w.cars.truck;
+        boolean held = w.down && w.tale.free();
+        float half = Math.min(sw, sh) * (aspect < 1f ? 0.48f : 0.36f), in = half * 0.85f, x = held ? t.midX() : sw * 0.285f, y = held ? t.midY() : sh - Math.min(sw, sh) * (aspect < 1f ? 0.42f : 0.34f);
+        x = Math.max(in, Math.min(sw - in, x));
+        y = Math.max(sh * 0.3f, Math.min(sh - in, y));
+        wheelSeen += ((held ? 1f : 0f) - wheelSeen) * 0.2f;
+        wheelX = held && wheelSeen < 0.3f || wheelX == 0f ? x : wheelX + (x - wheelX) * 0.35f;
+        wheelY = held && wheelSeen < 0.3f || wheelY == 0f ? y : wheelY + (y - wheelY) * 0.35f;
+        pHud.use().set("uWhat", 20).set("uValue", !held ? 0 : t.pull > 0f ? 2 : t.pull < 0f ? 3 : 1).set("uPx", half).set("uTurn", t.steer * 2.2f).set("uTint", 0.45f + 0.55f * wheelSeen);
+        pHud.set("uRect", wheelX / sw * 2f - 1f, 1f - wheelY / sh * 2f, 2f * half / sw, 2f * half / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        pHud.set("uTint", 0f);
+        // not under the line that tells how
+        if (w.tale.hint() == null) count(Math.round(Math.abs(t.v) * 3.6f), u * 1.75f, u * 4.1f, u * 0.62f);
+    }
+
+    private float wheelX, wheelY, wheelSeen;
+
     /** The sign over where to go, how far it is under it; out of the picture, an arrow at its edge. */
     private void sign(float u) {
         // on the ice one is nowhere to go
@@ -2585,7 +2585,7 @@ final class Render {
         if (out) x = (ahead < 0.1f ? (a < 0f ? -1f : 1f) : Math.signum(x)) * ex;
         y = Math.max(-0.25f, Math.min(ey, out ? 0.05f : y));
         float s = u * 0.72f, px = (x * 0.5f + 0.5f) * sw, py = (0.5f - y * 0.5f) * sh;
-        pHud.use().set("uWhat", 6).set("uValue", what).set("uTone", w.glass.hurried() ? 2 : touched(what) ? 1 : 0).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
+        pHud.use().set("uWhat", 6).set("uValue", what).set("uTone", touched(what) ? 1 : 0).set("uPx", s).set("uRect", x, y, 2f * s / sw, 2f * s / sh);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         if (out) {
             float side = x < 0f ? -1f : 1f;

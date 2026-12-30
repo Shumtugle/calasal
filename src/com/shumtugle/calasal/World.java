@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.20.2";
+    static final String VERSION = "0.21";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -121,7 +121,14 @@ final class World {
 
     // ---- the finger, in screen pixels ----
 
-    void screen(int w, int h) { unit = Math.min(w, h) * 0.34f; }
+    void screen(int w, int h) {
+        unit = Math.min(w, h) * 0.34f;
+        wide = w;
+        tall = h;
+    }
+
+    /** The screen, in its own dots. */
+    float wide = 1096f, tall = 2560f;
 
     void press(float px, float py) {
         if (!tale.free()) {
@@ -192,6 +199,8 @@ final class World {
         }
         atX = px;
         atY = py;
+        // a steering wheel stays where the thumb came down
+        if (wheeled()) return;
         // the middle follows a finger gone far aside, so the way back is short
         if (atX - downX > unit) downX = atX - unit;
         if (atX - downX < -unit) downX = atX + unit;

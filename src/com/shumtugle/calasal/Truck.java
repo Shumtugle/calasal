@@ -1,14 +1,25 @@
 package com.shumtugle.calasal;
 
 /**
- * A pickup of one's own, with one at the wheel. A finger on the glass is the gas, drawn aside it
- * steers, pulled down it brakes and then backs: as on the water. Let alone, it keeps along the
- * street. It will not run anyone down: before whoever is in the way it stops by itself. A lamp by
- * the kerb it may knock over.
+ * A pickup of one's own, with one at the wheel. Where the thumb comes down, there the steering
+ * wheel is: drawn aside it turns it, gently near the middle, full over at the edge; drawn up it is
+ * the gas, the higher the faster; down the brake, and held so standing, it backs. Let go, it rolls
+ * on and slows, the wheel comes back straight, and the pickup settles along the street. It goes
+ * where its nose points, hard over it slows by itself to make the corner. It will not run anyone
+ * down: before whoever is in the way it stops. A lamp by the kerb it may knock over.
  */
 final class Truck {
     private static final int NONE = 0, UP = 1, DRIVES = 2, DOWN = 3;
-    private static final float HOP = 0.55f, BASE = 2f * 1.74f, TOP = 15.5f, BACK = 4f, PULL = 4.4f, BRAKE = 9.5f, ROLL = 2.6f, ROUND = 0.96f;
+    private static final float HOP = 0.55f, TOP = 22f, ROUND = 0.96f;
+    // how hard it pulls, brakes, brakes with the thumb right down; how it slows let go; how fast it backs, and after how long
+    private static final float PULL = 9f, BRAKE = 22f, HARD = 30f, LET_GO = 4f, BACK = 8f, BACK_AFTER = 0.2f, EASE = 15f;
+    // the wheel follows the thumb so fast; the tightest turn; how fast it may turn round slow, and at a speed it never has; what the wheel full over takes off its top
+    private static final float WHEEL = 9f, TIGHTEST = 4.5f, ROUND_SLOW = 2.4f, ROUND_FAST = 0.9f, FAR_TOP = 36f, SLOWS = 0.55f;
+    // the thumb: nothing within so far aside, so steep a curve; nothing within so far up or down; barely touched, so much of the top
+    private static final float DEAD = 0.08f, CURVE = 1.4f, PULL_DEAD = 0.2f, CRAWL = 0.2f;
+    /** So near the street's own way, with the wheel let be, it settles along it, so fast. */
+    private static final float SETTLE = 0.2f, SETTLES = 3.5f;
+    private static final float BASE = 2f * 1.74f;
     private static final float[] ALONG = {1.76f, 0f, -1.76f};
     private final Cars cars;
     final Cars.Car car;
@@ -25,6 +36,28 @@ final class Truck {
     private int state;
     private float t, vy, turn, fromX, fromY, fromZ, toX, toY, toZ, waits, heading = Float.NaN;
     private boolean called;
+    private float still;
+    /** How long there has been gas on it in all: whether one knows how, by now. */
+    float driven;
+    /** The thumb as it was last read: aside, and up (or down, less than 0). */
+    float aside, pull;
+
+    /** How far the thumb goes from the middle to full over, in the screen's own dots. */
+    float hand() { return cars.w.unit * 0.537f; }
+
+    /** Where the middle of the wheel is while the thumb is down: where it came down, but with room to go every way. */
+    float midX() { float m = hand() * 1.12f; return Math.max(m, Math.min(cars.w.wide - m, cars.w.downX)); }
+
+    float midY() { float m = hand() * 1.12f; return Math.max(m, Math.min(cars.w.tall - m, cars.w.downY)); }
+
+    private void thumb() {
+        World w = cars.w;
+        aside = pull = 0f;
+        if (state != DRIVES || !w.down || !w.tale.free()) return;
+        float a = Math.max(-1f, Math.min(1f, (w.atX - midX()) / hand())), b = Math.max(-1f, Math.min(1f, (midY() - w.atY) / hand()));
+        if (Math.abs(a) > DEAD) aside = Math.signum(a) * (float) Math.pow((Math.abs(a) - DEAD) / (1f - DEAD), CURVE);
+        if (Math.abs(b) > PULL_DEAD) pull = Math.signum(b) * (Math.abs(b) - PULL_DEAD) / (1f - PULL_DEAD);
+    }
     private final float[] put = new float[16], p = new float[3], body = new float[5], o = new float[4], s = new float[1];
 
     Truck(Cars cars, Cars.Car car) {
@@ -177,12 +210,9 @@ final class Truck {
                 if (dx * dx + dz * dz < 4.2f * 4.2f && !w.down) { from(); state = UP; w.feet.sits(); v = 0f; }
             }
         }
-        float want = 0f, go = 0f;
-        if (state == DRIVES && w.down && w.tale.free()) {
-            float a = (w.atX - w.downX) / w.unit, pull = (w.atY - w.downY) / w.unit;
-            want = Math.signum(a) * Math.min(1f, (float) Math.pow(Math.abs(a), 1.2));
-            go = pull < 0.3f ? 1f : -Math.min(1f, (pull - 0.3f) / 0.4f);
-        }
+        thumb();
+        float want = aside, go = pull;
+        if (go > 0f) driven += dt;
         if (state == DRIVES || Math.abs(v) > 0.01f) {
             int n = dt > 0.02f ? 3 : 2;
             for (int i = 0; i < n; i++) step(dt / n, want, go);
@@ -213,7 +243,7 @@ final class Truck {
         w.z = p[2];
         w.yaw = car.yaw;
         held(dt, go);
-        lead += (steer * 0.30f * (v < -0.3f ? 0f : 1f) + turn * 0.10f - lead) * Math.min(1f, dt * 5f);
+        lead += (steer * 0.14f * (v < -0.3f ? 0f : 1f) + turn * 0.04f - lead) * Math.min(1f, dt * 5f);
         nod += (0.012f * (gas * 3f) - nod) * Math.min(1f, dt * 4f);
         if (v > 5f) w.hearts.drift(0.22f);
     }
@@ -288,55 +318,84 @@ final class Truck {
 
     private float to(float x, float z, float y) {
         float dx = x - car.x, dz = z - car.z;
-        if (dx * dx + dz * dz > 24f * 24f || Math.abs(y - car.y) > 2f) return 99f;
+        if (dx * dx + dz * dz > 34f * 34f || Math.abs(y - car.y) > 2f) return 99f;
         float c = M4.cos(car.yaw), q = M4.sin(car.yaw), u = dx * c + dz * q, a = dx * q - dz * c, way = v < -0.1f ? -1f : 1f;
         // where the wheels are turned to it goes round
-        u -= way * 0.5f * a * a * (float) Math.tan(steer * lock()) / BASE;
+        u -= way * 0.5f * a * a * turn / Math.max(3f, Math.abs(v)) * Math.signum(v == 0f ? 1f : v);
         return a * way > 1f && Math.abs(u) < 1.45f ? a * way - 3.1f : 99f;
     }
 
-    private float lock() { return 0.60f / (1f + v * v / 60f); }
-
     private void step(float dt, float want, float go) {
-        World w = cars.w;
-        if (state == DRIVES) {
-            street();
-            if (heading == heading && v > 3f) {
-                float a = (float) Math.IEEEremainder(heading - car.yaw, 2 * Math.PI);
-                if (Math.abs(a) < 0.55f) want += (1f - Math.min(1f, 2.2f * Math.abs(want))) * Math.max(-0.6f, Math.min(0.6f, a * 1.9f));
-            }
-        }
-        steer += (want - steer) * Math.min(1f, dt * 6.5f);
+        steer += (want - steer) * Math.min(1f, dt * WHEEL);
         gas += (go - gas) * Math.min(1f, dt * 7f);
-        float a;
-        if (gas > 0.05f) a = v < 0f ? BRAKE * gas : PULL * gas * (1f - Math.max(0f, v) / TOP);
-        else if (gas < -0.05f) a = v > 0.2f ? BRAKE * gas : v > -BACK ? 3f * gas : 0f;
-        else a = 0f;
-        a -= Math.signum(v) * (Math.abs(gas) > 0.05f && gas * v >= 0f ? 0f : state == DRIVES ? ROLL : 6f) * Math.min(1f, Math.abs(v) * 2f);
-        a -= 9.81f * M4.sin(car.was) * 0.25f * (Math.abs(v) > 0.3f ? 1f : 0f);
-        v += a * dt;
-        if (go == 0f && Math.abs(v) < 0.12f) v = 0f;
+        float was = v, brake = Math.max(0f, -go);
+        if (brake > 0.05f) {
+            if (v > 0.3f) {
+                v = Math.max(0f, v - (brake > 0.6f ? HARD : BRAKE) * brake * dt);
+                still = 0f;
+            } else {
+                // held, standing: it backs, as fast as the thumb is held down hard
+                still += dt;
+                if (still > BACK_AFTER) v = Math.max(-BACK * Math.max(0.35f, brake), v - PULL * 0.5f * dt);
+            }
+        } else {
+            still = 0f;
+            if (go > 0f && v < 0f) v = Math.min(0f, v + HARD * dt);
+            else if (go > 0f) {
+                float top = Math.min(TOP * (CRAWL + (1f - CRAWL) * go), wise());
+                if (v < top) v = Math.min(top, v + PULL * (1.15f - 0.55f * v / TOP) * dt);
+                else v = Math.max(top, v - (v - top > 1.5f ? EASE : LET_GO * 1.5f) * dt);
+            } else if (v > 0f) v = Math.max(0f, v - (state == DRIVES ? LET_GO : 6f) * dt);
+            else v = Math.min(0f, v + 6f * dt);
+        }
         // before anyone it stands
         float room = before();
         if (room < 60f) {
-            float most = (float) Math.sqrt(Math.max(0f, 2f * 6f * (room - 0.6f)));
-            if (Math.abs(v) > most) v = Math.signum(v) * Math.max(most, Math.abs(v) - 14f * dt);
+            float most = (float) Math.sqrt(Math.max(0f, 2f * 11f * (room - 0.6f)));
+            if (Math.abs(v) > most) v = Math.signum(v) * Math.max(most, Math.abs(v) - 24f * dt);
             waits = Math.abs(v) < 0.2f && go > 0f ? waits + dt : 0f;
             if (waits > 0.8f) { waits = -4f; horn(); }
         }
-        float rate = v * (float) Math.tan(steer * lock()) / BASE, most = 6.5f / Math.max(1f, Math.abs(v));
-        rate = Math.max(-most, Math.min(most, rate));
-        turn += (rate - turn) * Math.min(1f, dt * 10f);
+        float a = (v - was) / Math.max(dt, 1e-4f), fast = Math.abs(v);
+        // as tight as the tightest turn when slow, less and less the faster; only as it goes, backing the other way round
+        float rate = steer * Math.min(fast / TIGHTEST, ROUND_SLOW + (ROUND_FAST - ROUND_SLOW) * Math.min(1f, fast / FAR_TOP)) * Math.signum(v);
+        turn += (rate - turn) * Math.min(1f, dt * 18f);
         car.yaw += turn * dt;
-        car.steer = steer * lock();
+        // the wheel let be, or held in its middle: along the street; anything more is the driver's
+        float let = 1f - Math.min(1f, Math.abs(steer) / 0.05f);
+        if (state == DRIVES && let > 0f && v > 3f) {
+            street();
+            float d = heading == heading ? (float) Math.IEEEremainder(heading - car.yaw, 2 * Math.PI) : 9f;
+            if (Math.abs(d) < SETTLE) car.yaw += d * Math.min(1f, dt * SETTLES * let);
+        }
+        car.steer = steer * 0.55f;
         car.spin += v * dt / Carriage.DIMS[Carriage.PICKUP][5];
         float px = car.x, pz = car.z;
         car.x += M4.sin(car.yaw) * v * dt;
         car.z -= M4.cos(car.yaw) * v * dt;
         collide(dt, px, pz);
         // it leans out of a bend, dips braking
-        car.roll += (-0.010f * turn * v - car.roll) * Math.min(1f, dt * 5f);
-        car.pitch += (0.007f * a - car.pitch) * Math.min(1f, dt * 5f);
+        car.roll += (Math.max(-0.07f, Math.min(0.07f, -0.006f * turn * v)) - car.roll) * Math.min(1f, dt * 5f);
+        car.pitch += (Math.max(-0.07f, Math.min(0.05f, 0.0045f * a)) - car.pitch) * Math.min(1f, dt * 5f);
+    }
+
+    /** As fast as one with sense would go: less into a hard turn; less with a wall ahead. */
+    private float wise() {
+        float t = TOP * (1f - SLOWS * Math.abs(steer)), fx = M4.sin(car.yaw), fz = -M4.cos(car.yaw);
+        // behind a car: at its pace, a length off, until one goes round it
+        for (Cars.Car o : cars.all) if (o != car) t = Math.min(t, behind(o, fx, fz));
+        t = Math.min(t, behind(cars.duty.car, fx, fz));
+        for (float d = 4f; d <= 16f; d += 3f) if (Solid.inside(car.x + fx * d, car.z + fz * d, car.y + 0.9f, car.y + 1.9f)) return Math.max(1.5f, Math.min(t, (float) Math.sqrt(2f * BRAKE * Math.max(0f, d - 3.5f))));
+        return t;
+    }
+
+    private float behind(Cars.Car o, float fx, float fz) {
+        float dx = o.x - car.x, dz = o.z - car.z, a = dx * fx + dz * fz;
+        if (a < 3f || a > 42f || Math.abs(o.y - car.y) > 2.5f) return 99f;
+        float u = dz * fx - dx * fz - 0.5f * a * a * turn / Math.max(4f, Math.abs(v));
+        if (Math.abs(u) > 1.75f) return 99f;
+        float runs = o.v * (M4.sin(o.yaw) * fx - M4.cos(o.yaw) * fz);
+        return Math.max(1f, Math.max(-3f, runs) + (float) Math.sqrt(2f * 8f * Math.max(0f, a - 6.4f)));
     }
 
     /** Kept out of what is solid by three rounds along it; what it loses by that, and how it is turned. */
@@ -350,7 +409,7 @@ final class Truck {
                 if (l != null && Math.abs(v) > 2.6f) {
                     w.lamps.strike(l, fx * Math.signum(v) + 0.35f * (l.x - car.x) * 0.3f, fz * Math.signum(v) + 0.35f * (l.z - car.z) * 0.3f, Math.abs(v));
                     bump(Math.abs(v) * 0.6f);
-                    v *= 0.62f;
+                    v *= 0.90f;
                 }
             }
             body[0] = x;
@@ -380,7 +439,7 @@ final class Truck {
     private void bump(float hard) {
         struck = Math.max(struck, hard);
         thuds++;
-        shake = Math.min(1f, shake + 0.12f * hard);
+        shake = Math.min(1f, shake + 0.08f * hard);
         car.dipV -= Math.min(1.2f, 0.16f * hard);
     }
 
@@ -434,12 +493,12 @@ final class Truck {
         M4.place(put, car.x, car.y + car.dip, car.z, car.yaw, car.was + car.pitch, car.roll + car.lean);
         float fast = Math.min(1f, Math.abs(v) / TOP), k = w.time;
         float jx = 0.0022f * fast * (M4.sin(k * 37f) + 0.6f * M4.sin(k * 61f + 1f)) + 0.03f * shake * M4.sin(k * 49f), jy = 0.0030f * fast * (M4.sin(k * 43f + 2f) + 0.7f * M4.sin(k * 71f)) + 0.04f * shake * M4.sin(k * 41f + 1f);
-        M4.point(p, put, Carriage.SEAT_X + 0.02f + jx, 2.01f + jy, 0.10f);
+        M4.point(p, put, Carriage.SEAT_X + 0.02f + jx, 2.10f + jy, -0.30f);
         f[0] = p[0];
         f[1] = p[1];
         f[2] = p[2];
         f[3] = car.yaw + lead + jx;
-        f[4] = (car.was + car.pitch) * 0.75f - 0.13f + nod + jy;
+        f[4] = (car.was + car.pitch) * 0.75f - 0.12f + nod + jy;
         f[5] = (car.roll + car.lean) * 0.7f;
     }
 }

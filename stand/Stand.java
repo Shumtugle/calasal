@@ -132,6 +132,28 @@ public final class Stand {
                 world.house.put(c.length == 2 && c[1].equals("1"));
                 if (c.length > 2) { world.x = House.x(f(c[1]), f(c[2])); world.z = House.z(f(c[1]), f(c[2])); if (c.length > 3) world.yaw = Loft.lot.yaw + (float) Math.toRadians(f(c[3])); world.feet.place(); world.eye.cut(); }
                 world.update(0.02f);
+            } else if (c[0].equals("cruise")) {
+                // cruise LINE AT WAY: at the wheel of one's own, on a street, so far along it, up it (1) or down (-1); cruise go ASIDE UP SECONDS: the thumb held so (parts of its reach)
+                Truck k = world.cars.truck;
+                if (c[1].equals("go")) {
+                    if (!world.down) world.press(w * 0.42f, h * 0.74f);
+                    world.move(world.downX + f(c[2]) * k.hand(), world.downY - f(c[3]) * k.hand());
+                    for (int i = 0; i < f(c[4]) * 60; i++) world.update(1f / 60f);
+                } else if (c[1].equals("let")) {
+                    world.release();
+                    for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f);
+                } else {
+                    world.held5 = null;
+                    world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = world.glass.done = world.rink.been = true;
+                    float[] q = new float[4];
+                    int l = Integer.parseInt(c[1]);
+                    float way = f(c[3]);
+                    Ways.at(l, f(c[2]), q);
+                    k.put(q[0] - way * 2.7f * q[3], q[1] + way * 2.7f * q[2], (float) Math.atan2(way * q[2], -way * q[3]));
+                    k.cabin = true;
+                    k.enter();
+                }
+                System.out.printf("  at %.0f %.0f, %.0f km/h, thuds %d%n", k.car.x, k.car.z, k.v * 3.6f, k.thuds);
             } else if (c[0].equals("rink")) {
                 // rink: before its doors; rink eye U Y V TU TY TV: the eye in its frame; rink in V: within, so deep; rink on S: on the ice for so long; rink auto S: a robot plays; rink to A B S; rink drag X0 Y0 X1 Y1 S
                 Rink k = world.rink;

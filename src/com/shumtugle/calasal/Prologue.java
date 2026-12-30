@@ -257,6 +257,7 @@ final class Prologue {
     private String line() {
         if (free() && coach.line() != null) return coach.line();
         if (step != OVER) return null;
+        if (w.wheeled()) return w.cars.truck.drives() && w.cars.truck.driven < 2.5f ? "hint.wheel" : null;
         // asked to be let off where nobody can be
         if (w.cars != null && w.cars.fare.on() && w.cars.fare.wants) return "hint.soon";
         if (homebound()) return null;
