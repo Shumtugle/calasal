@@ -19,14 +19,19 @@ final class Brum extends Figure {
     private final float thin;
     /** Whose it is: Freedie's bricks and dress, or another's: in a belt and a scarf. Green there is one, the oldest; violet are most; some yellow, some black. */
     static final int FREEDIE = 0, GREEN = 1, SLATE = 2, OCHRE = 3, PLUM = 4, MAUVE = 5, ROSE = 6;
-    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x3B3A40, 0x2A2A30, 0xA83A2C}, {0xCE9A3A, 0xA67A2C, 0x2F5D73}, {0x6F4E8C, 0x553A6E, 0xD0A24A}, {0x54508E, 0x3F3B6E, 0xC8573A}, {0x8D70A8, 0x6E5488, 0x3E6E66}};
+    private static final int[][] CLAY = {{BRICK, BRICK_DARK, 0}, {0x4F8A5E, 0x3E6E4C, 0xD8902C}, {0x2F2F37, 0x222229, 0xA83A2C}, {0xCE9A3A, 0xA67A2C, 0x2F5D73}, {0x6F4E8C, 0x553A6E, 0xD0A24A}, {0x54508E, 0x3F3B6E, 0xC8573A}, {0x8D70A8, 0x6E5488, 0x3E6E66}};
     private final int look, brick, dark;
+    private final boolean armed;
 
     /** How finely it is cut: 1, for near by. */
     Brum(Moves moves, float thin) { this(moves, thin, SIZE, FREEDIE); }
 
-    Brum(Moves moves, float thin, float size, int look) {
+    Brum(Moves moves, float thin, float size, int look) { this(moves, thin, size, look, look == FREEDIE); }
+
+    /** With a mallet in its fist, or without. */
+    Brum(Moves moves, float thin, float size, int look, boolean armed) {
         super(moves, size);
+        this.armed = armed;
         this.thin = thin;
         this.look = look;
         brick = CLAY[look][0];
@@ -71,7 +76,7 @@ final class Brum extends Figure {
      * top's width to the foot's; each brick bent round the block as it goes, chipped its own way.
      */
     private void masonry(final float hx, final float hy, final float hz, int courses, final float top, int color, float brick) {
-        m.of(Mesh.GRANITE, MORTAR, 0.95f, Mesh.DULL);
+        m.of(Mesh.GRANITE, look == SLATE ? 0x565860 : MORTAR, 0.95f, Mesh.DULL);
         m.stone(0f, 0f, 0f, hx * Math.min(1f, top) - 0.010f, hy + 0.006f, hz * Math.min(1f, top) - 0.010f, 5f, 0.03f, seed++, 12);
         final float k = 0.42f, h = 2 * hy / courses;
         // the way round, measured, so that the bricks come out alike
@@ -92,7 +97,7 @@ final class Brum extends Figure {
             final int s = seed++;
             final float w = top + (1f - top) * (1f - (c + 0.5f) / courses);
             float d = 0.74f + 0.44f * chance(), burnt = chance();
-            int col = burnt > 0.88f ? mix(color, 0x4A2A24, 0.55f) : burnt < 0.16f ? mix(color, 0xD98A5C, 0.38f) : color;
+            int col = burnt > 0.88f ? mix(color, look == SLATE ? 0x15151A : 0x4A2A24, 0.55f) : burnt < 0.16f ? look == SLATE ? mix(color, 0x7A8492, 0.30f) : mix(color, 0xD98A5C, 0.38f) : color;
             m.of(Mesh.GRANITE, col, 0.88f, Mesh.DULL).shade(d);
             m.skin(new Mesh.Surf() {
                 final float[] o = new float[4];
@@ -534,7 +539,7 @@ final class Brum extends Figure {
     private void mallet() {
         fist = moves.bone("hand_l");
         hip = moves.bone("pelvis");
-        if (look != FREEDIE) return;
+        if (!armed) return;
         // on no bone of the hand: it can be hung at the hip as well (see set)
         bone("root");
         float[] o = new float[16];
@@ -544,7 +549,7 @@ final class Brum extends Figure {
         m.of(Mesh.WOOD, 0xB98A54, 0.7f, Mesh.DULL);
         m.pipe(new float[]{-0.172f, 0f, 0f, 0.0f, -0.17f, 0f, 0f, 0.030f, -0.10f, 0f, 0f, 0.031f, 0.02f, 0f, 0f, 0.026f, 0.2f, 0f, 0f, 0.027f, 0.40f, 0f, 0f, 0.030f}, 14);
         for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2)
-            plank(b > 0 ? 0xCFA068 : 0xC29156, 0.43f + a * 0.056f, b * 0.052f, 0.004f * a, 0.055f, 0.051f, 0.215f);
+            plank(look != FREEDIE ? b > 0 ? 0xB8402E : 0xA83A2C : b > 0 ? 0xCFA068 : 0xC29156, 0.43f + a * 0.056f, b * 0.052f, 0.004f * a, 0.055f, 0.051f, 0.215f);
         for (int e = -1; e <= 1; e += 2) {
             float[] h = new float[16], t = new float[16];
             M4.place(t, 0.43f, 0f, e * 0.128f, 0f, (float) Math.PI / 2, 0f);

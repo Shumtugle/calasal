@@ -157,7 +157,13 @@ public final class Stand {
             } else if (c[0].equals("rink")) {
                 // rink: before its doors; rink eye U Y V TU TY TV: the eye in its frame; rink in V: within, so deep; rink on S: on the ice for so long; rink auto S: a robot plays; rink to A B S; rink drag X0 Y0 X1 Y1 S
                 Rink k = world.rink;
-                if (c.length == 1 || c[1].equals("in")) {
+                if (c.length > 1 && c[1].equals("two")) {
+                    // rink two [MINE THEIRS]: the black one is there; so many pucks in the goals
+                    world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = true;
+                    world.tale.pup.away = true;
+                    world.tale.step = Prologue.OVER;
+                    if (c.length > 3) { k.mine = Integer.parseInt(c[2]); k.theirs = Integer.parseInt(c[3]); }
+                } else if (c.length == 1 || c[1].equals("in")) {
                     world.held5 = null;
                     float v = c.length == 1 ? -8f : f(c[2]);
                     world.put(Arena.lot.wx(11f, v), Arena.lot.wz(11f, v), Arena.lot.yaw + 3.14159f);
@@ -174,6 +180,9 @@ public final class Stand {
                     world.feet.place();
                     world.eye.cut();
                     for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f);
+                } else if (c[1].equals("puck")) {
+                    // rink puck A B VA VB: the puck there, that fast
+                    k.px = f(c[2]); k.pz = f(c[3]); k.vx = f(c[4]); k.vz = f(c[5]);
                 } else if (c[1].equals("to")) {
                     for (int i = 0; i < f(c[4]) * 60; i++) { k.to(f(c[2]), f(c[3])); world.update(1f / 60f); }
                 } else if (c[1].equals("drag")) {

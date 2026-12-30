@@ -36,6 +36,8 @@ final class Place {
     final Mesh[] panes = new Mesh[2];
     /** The green one at home; its book. */
     Brum host;
+    /** The black one that plays on the ice. */
+    Brum rival;
     final Mesh read = Host.open();
     /** The plate by it: with the one name, and with the other over it. */
     /** A street lamp: whole and burning, its post, its glass dark and burning; a glass off its post, a crate of them; one's own steering wheel, a key. */
@@ -131,6 +133,7 @@ final class Place {
                     for (int i = 0; i < 2; i++) folk[i] = new Folk(moves, i);
                     driver = new Brum(moves, 0.5f, 1f, Brum.PLUM);
                     host = new Brum(moves, 0.5f, Brum.SIZE, Brum.GREEN);
+                    rival = new Brum(moves, 0.42f, Brum.SIZE, Brum.SLATE, true);
                     for (int i = 0; i < Cars.KINDS.length; i++) if (Cars.KINDS[i].length > 2) {
                         Mesh[] two = {null, Brum.far(Cars.KINDS[i][2])};
                         if (i != Cars.LOOKS) {

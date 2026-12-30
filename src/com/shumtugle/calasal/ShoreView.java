@@ -77,6 +77,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.folder.found = keptFound = kept.getBoolean("found", false);
         world.glass.done = keptGlass = kept.getBoolean("glass", false);
         world.rink.been = keptIce = kept.getBoolean("ice", false);
+        world.rink.played = keptPlayed = kept.getBoolean("played", false);
         world.hearts.start(kept.getLong("likes", 0));
         if (!told) world.tale.begin();
         // tried last time and never come to an end: better not
@@ -106,7 +107,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
 
     private boolean settled;
-    private boolean keptHome, keptRode, keptSlept, keptIce, keptHunted, keptFolded, keptFound, keptGlass;
+    private boolean keptHome, keptRode, keptSlept, keptIce, keptPlayed, keptHunted, keptFolded, keptFound, keptGlass;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -297,6 +298,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             if (world.rink.been != keptIce) {
                 keptIce = world.rink.been;
                 kept.edit().putBoolean("ice", keptIce).apply();
+            }
+            if (world.rink.played != keptPlayed) {
+                keptPlayed = world.rink.played;
+                kept.edit().putBoolean("played", keptPlayed).apply();
             }
             if (world.house.slept != keptSlept) {
                 keptSlept = world.house.slept;

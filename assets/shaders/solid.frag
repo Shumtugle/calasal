@@ -15,7 +15,7 @@ out vec4 o;
 
 uniform sampler2D uScratch;              // how the ice is scratched
 uniform float uIced;                     // whether what stands on it is seen in it
-uniform vec4 uOnIce[2];                  // what stands on it: where, how broad, how high over it
+uniform vec4 uOnIce[3];                  // what stands on it: where, how broad, how high over it
 uniform sampler2D uMirror;               // the street as the mirror in it has it
 #if !defined(INSTANCED) && !defined(CUT)
 #define RAINED
@@ -337,9 +337,9 @@ void main() {
             // shaved where feet and the puck have gone
             base = mix(base, vec3(0.80, 0.88, 0.92), s0 * 0.72);
             float dark = 1.0;
-            for (int i = 0; i < 2; i++) if (uOnIce[i].z > 0.01) {
+            for (int i = 0; i < 3; i++) if (uOnIce[i].z > 0.01) {
                 vec2 a1 = q - uOnIce[i].xy;
-                dark *= 1.0 - (i == 0 ? 0.52 : 0.62) * exp(-dot(a1, a1) / (uOnIce[i].z * uOnIce[i].z));
+                dark *= 1.0 - (i == 1 ? 0.62 : 0.52) * exp(-dot(a1, a1) / (uOnIce[i].z * uOnIce[i].z));
             }
             float lit = uRoom.r * vTint.a * 1.75;
             vec3 white = vec3(0.90, 0.96, 1.04);

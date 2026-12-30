@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.23.1";
+    static final String VERSION = "0.24";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -627,6 +627,7 @@ final class World {
                 feet.pose(brum, dt);
                 hunt.mallet(brum.put[0]);
             }
+            if (shore != null && shore.rival != null && rink.rival.here() && Arena.near(x, z, 60f)) rink.rival.pose(shore.rival, dt);
             M4.place(place, leftX, leftY, leftZ, leftYaw, leftPitch, leftRoll);
             float[] straight = new float[16];
             M4.place(straight, 0f, Rig.BAR_Y, Rig.BAR_Z, 0.3f, 0f, 0f);

@@ -3,7 +3,9 @@ package com.shumtugle.calasal;
 /**
  * On the ice: Freedie, a mallet, a puck as broad as a plate. Seen from over the ice, a little
  * aslant, the near goal at the bottom. The finger leads the brum from anywhere on the picture: at
- * the first touch it stays where it is, and then does as the finger does. Nobody counts anything.
+ * the first touch it stays where it is, and then does as the finger does. With the black one there,
+ * each keeps to a half. There is no board to count on: a puck that is in stays in its goal, and when
+ * five lie in one of the two, all go down through the floor and it begins anew.
  * One comes on by the gate in the boards and goes off by it, in the middle of whatever it is.
  *
  * The table of it: x across, as the hall's front has it, z along, away from the doors, the
@@ -25,7 +27,17 @@ final class Rink {
     /** The scratches of the ice: so many to a meter, so many across and along. */
     static final int FINE = 48, WIDE = 352, LONG = 608;
 
+    /** So many in a goal, and that is a game; how long until the pucks go down, until the next one comes. */
+    static final int GAME = 5;
+    private static final float SINKS = 1.7f, ANEW = 3.4f;
+
     private final World w;
+    final Rival rival;
+    /** The pucks that lie in the far goal and in the near one; whether a game was ever played to its end. */
+    int mine, theirs;
+    boolean played;
+    // who taps the ice with the mallet for a goal well made, from when on: bits, 1 Freedie, 2 the other
+    private int taps;
     /** On the ice; for how long. */
     boolean on;
     float t;
@@ -48,7 +60,10 @@ final class Rink {
     int knocks, bumps, drops, goals;
     float knock, bump, glide, slip;
 
-    Rink(World w) { this.w = w; }
+    Rink(World w) {
+        this.w = w;
+        rival = new Rival(w, this);
+    }
 
     // ---- where things are in the town ----
 
@@ -63,7 +78,7 @@ final class Rink {
     private static float inZ(float x, float z) { return (Arena.inZ(x, z) - Arena.ICE_V) / S; }
 
     /** Which way in the town a way on the table is. */
-    private static float way(float a, float b) { return Arena.lot.yaw + (float) Math.atan2(a, -b); }
+    static float way(float a, float b) { return Arena.lot.yaw + (float) Math.atan2(a, -b); }
 
     // ---- on and off ----
 
@@ -172,6 +187,7 @@ final class Rink {
     /** The next puck, let fall from the ribs onto the middle of the ice. */
     private void serve(float wait) {
         px = pz = vx = vz = 0f;
+        rival.fresh();
         // not on the brum's own head
         if (mx * mx + mz * mz < 0.03f) pz = mz > 0f ? -0.35f * L : 0.35f * L;
         high = FALL_FROM;
@@ -182,6 +198,8 @@ final class Rink {
     }
 
     private float fallsIn;
+    // to whom the next puck slides: whoever had the last one put in
+    private float toward = -1f;
 
     // ---- the finger ----
 
@@ -225,11 +243,17 @@ final class Rink {
         fingerZ = at[1];
         // a finger gone on past where the brum could follow does not have to come all the way back
         clamp(fingerX + grabX, fingerZ + grabZ, at);
+        half(at);
         grabX += (at[0] - fingerX - grabX) * 0.5f;
         grabZ += (at[1] - fingerZ - grabZ) * 0.5f;
     }
 
     void lift() { held = false; }
+
+    /** Not over the middle, with another one there. */
+    private void half(float[] o) {
+        if (rival.here()) o[1] = Math.min(o[1], Math.max(-MR, mz - 0.03f));
+    }
 
     /** As a finger would that has it there: for the stand and its robots. */
     void to(float a, float b) {
@@ -244,8 +268,16 @@ final class Rink {
     void update(float dt) {
         if (Arena.lot == null) return;
         if (Arena.near(w.x, w.z, 60f)) gate += Math.max(-2.2f * dt, Math.min(2.2f * dt, (on ? leaves > 0f || t < 0.35f ? 0.55f : 0f : 1f) - gate));
+        boolean two = rival.here() && Arena.near(w.x, w.z, 60f);
         if (!on) {
             glide = slip = 0f;
+            if (two && dt > 0f) {
+                rival.mind(dt);
+                float ox = rival.x, oz = rival.z;
+                step(rival.x + rival.vx * dt, rival.z + rival.vz * dt);
+                feet(ox, oz, rival.x, rival.z, rival.yaw, dt);
+                rival.stand(dt);
+            }
             ask(dt);
             if (stoodOn()) begin();
             return;
@@ -255,21 +287,25 @@ final class Rink {
         now += dt;
         stroke += dt;
         if (dt <= 0f) return;
-        if (goal >= 0f && (goal += dt) > NEXT) { goal = -1f; serve(0f); }
+        if (goal >= 0f) goes(dt);
         if (!live && goal < 0f) fall(dt);
         // where the brum means to be
         float gx = held ? fingerX + grabX : mx, gz = held ? fingerZ + grabZ : mz, dx = gx - mx, dz = gz - mz, far = (float) Math.sqrt(dx * dx + dz * dz), most = SWIFT * dt;
         if (far > most) { dx *= most / far; dz *= most / far; }
         clamp(mx + dx, mz + dz, at);
-        float tx = at[0], tz = at[1], ax = (tx - mx) / dt, az = (tz - mz) / dt;
+        half(at);
+        float tx = at[0], tz = at[1], ax = (tx - mx) / dt, az = (tz - mz) / dt, ox = rival.x, oz = rival.z;
         far = Math.max((float) Math.hypot(tx - mx, tz - mz), (float) Math.hypot(vx, vz) * dt);
+        if (two) { rival.mind(dt); far = Math.max(far, (float) Math.hypot(rival.vx, rival.vz) * dt); }
         // in steps so small that nothing passes through anything
         int n = Math.max(4, Math.min(48, (int) Math.ceil(far / (PR * 0.5f))));
         float h = dt / n, sx = (tx - mx) / n, sz = (tz - mz) / n, k = (float) Math.hypot(ax, az), cap = k > MALLET_V ? MALLET_V / k : 1f, wasX = mx, wasZ = mz, wasPx = px, wasPz = pz;
         for (int i = 0; i < n; i++) {
             mx += sx;
             mz += sz;
-            if (live) slide(h, ax * cap, az * cap);
+            if (two) step(rival.x + rival.vx * h, rival.z + rival.vz * h);
+            if (live) slide(h, ax * cap, az * cap, two);
+            if (two && mz > -MR && wasZ <= -MR) mz = -MR;
         }
         mvx += ((mx - wasX) / dt - mvx) * Math.min(1f, dt * 22f);
         mvz += ((mz - wasZ) / dt - mvz) * Math.min(1f, dt * 22f);
@@ -277,13 +313,15 @@ final class Rink {
         // what both leave on the ice
         float went = (float) Math.hypot(mx - wasX, mz - wasZ), ran = (float) Math.hypot(px - wasPx, pz - wasPz);
         if (held) led += went;
-        if (went > 1e-4f) {
-            // two feet of stone, a little behind where the mallet is
-            float c = M4.cos(yaw - Arena.lot.yaw), d = M4.sin(yaw - Arena.lot.yaw), much = 0.10f + 0.12f * Math.min(1f, went / dt / 2f);
-            for (int i = -1; i <= 1; i += 2) { float a = i * 0.021f * c - 0.055f * d, b = i * 0.021f * d + 0.055f * c; scratch(wasX + a, wasZ + b, mx + a, mz + b, much); }
+        feet(wasX, wasZ, mx, mz, yaw, dt);
+        float his = 0f;
+        if (two) {
+            his = (float) Math.hypot(rival.x - ox, rival.z - oz);
+            feet(ox, oz, rival.x, rival.z, rival.yaw, dt);
+            rival.stand(dt);
         }
         if (live && ran > 1e-4f && ran < 0.5f) scratch(wasPx, wasPz, px, pz, 0.05f);
-        glide += (Math.min(1f, went / dt / 2.2f) - glide) * Math.min(1f, dt * 14f);
+        glide += (Math.min(1f, Math.max(went, 0.7f * his) / dt / 2.2f) - glide) * Math.min(1f, dt * 14f);
         slip += ((live ? Math.min(1f, (float) Math.hypot(vx, vz) / 1.6f) : 0f) - slip) * Math.min(1f, dt * 14f);
         turn += spin * dt;
         spin *= (float) Math.exp(-0.5f * dt);
@@ -291,10 +329,75 @@ final class Rink {
         w.z = z(mx, mz);
         w.y = top();
         w.yaw = yaw;
-        // leant on the gate, with the finger going on through it: off
-        leaves = held && t > RISE && Math.abs(mx - GATE_X) < 0.09f && mz < -L + MR + 0.012f && gz < mz - 0.008f ? leaves + dt : 0f;
+        // leant on the gate, with the finger going on through it: off; but not while it digs for the puck there
+        boolean digs = live && Math.hypot(px - mx, pz - mz) < 0.26;
+        leaves = held && !digs && t > RISE && Math.abs(mx - GATE_X) < 0.09f && mz < -L + MR + 0.012f && gz < mz - 0.008f ? leaves + dt : 0f;
         if (leaves > 0.45f) leave();
     }
+
+    private void step(float a, float b) {
+        at[0] = a;
+        at[1] = b;
+        rival.keep(at);
+        rival.x = at[0];
+        rival.z = at[1];
+    }
+
+    /** What two feet of stone leave on the ice, a little behind where the mallet is. */
+    private void feet(float ax, float az, float bx, float bz, float turned, float dt) {
+        float went = (float) Math.hypot(bx - ax, bz - az);
+        if (went < 1e-4f) return;
+        float c = M4.cos(turned - Arena.lot.yaw), d = M4.sin(turned - Arena.lot.yaw), much = 0.10f + 0.12f * Math.min(1f, went / dt / 2f);
+        for (int i = -1; i <= 1; i += 2) { float a = i * 0.021f * c - 0.055f * d, b = i * 0.021f * d + 0.055f * c; scratch(ax + a, az + b, bx + a, bz + b, much); }
+    }
+
+    /** After a goal: the puck to where it is to lie; a mallet tapped on the ice; after the fifth, all of them down through the floor. */
+    private void goes(float dt) {
+        float before = goal;
+        goal += dt;
+        boolean over = Math.max(mine, theirs) >= GAME;
+        int end = pz > 0f ? 1 : -1;
+        slot((end > 0 ? mine : theirs) - 1, end, lies);
+        float k = Math.min(1f, dt * 7f);
+        px += (lies[0] - px) * k;
+        pz += (lies[1] - pz) * k;
+        high += (lies[2] - high) * k;
+        for (int i = 0; i < (over ? 3 : 2); i++) {
+            float when = 0.50f + 0.24f * i;
+            if (taps != 0 && before < when && goal >= when) {
+                if ((taps & 1) != 0) stroke = 0f;
+                if ((taps & 2) != 0) rival.stroke = 0f;
+                knock = 0.22f;
+                knocks++;
+            }
+        }
+        if (!over) { if (goal > NEXT) { goal = -1f; serve(0f); } return; }
+        if (before < SINKS && goal >= SINKS) { bump = 0.5f; bumps++; }
+        if (goal > ANEW) {
+            goal = -1f;
+            rival.after(mine >= GAME);
+            mine = theirs = 0;
+            serve(0f);
+        }
+    }
+
+    private final float[] lies = new float[3];
+
+    /** Where the k-th puck lies in a goal, the far (1) or the near (-1): across, along, how high; three stacks of them. */
+    static void slot(int k, int end, float[] o) {
+        o[0] = (k % 3 == 0 ? 0f : k % 3 == 1 ? -1f : 1f) * 0.105f + 0.012f * M4.sin(k * 2.3f);
+        o[1] = end * (L + PR + 0.032f + 0.006f * M4.sin(k * 4.1f));
+        o[2] = (k / 3) * 0.175f;
+    }
+
+    /** How far down through the floor the pucks in the goals are. */
+    float sunk() { return Math.max(mine, theirs) >= GAME && goal > SINKS ? 0.75f * Math.min(1f, (goal - SINKS) / 0.45f) : 0f; }
+
+    /** Whether the last of a goal's pucks is the one that is still on its way there. */
+    boolean loose(int end) { return goal >= 0f && end * pz > 0f; }
+
+    /** A stroke of the mallet as it goes, 0 at both its ends. */
+    static float swing(float t) { return t < 0.34f ? M4.sin(3.1416f * Math.min(1f, t / 0.34f)) : 0f; }
 
     private void fall(float dt) {
         if ((fallsIn -= dt) > 0f) return;
@@ -309,7 +412,7 @@ final class Rink {
             if (drop > 6f) star(px, pz);
         }
         drop = drop > 1.6f ? -drop * 0.26f : 0f;
-        if (drop == 0f) { live = true; vx = 0.10f; vz = mz > 0f ? 0.12f : -0.12f; }
+        if (drop == 0f) { live = true; vx = 0.10f; vz = rival.here() ? 0.12f * toward : mz > 0f ? 0.12f : -0.12f; }
     }
 
     /** Kept on the ice, inside the boards and their round corners. */
@@ -325,14 +428,15 @@ final class Rink {
         o[1] = z;
     }
 
-    private void slide(float h, float ax, float az) {
+    private void slide(float h, float ax, float az, boolean two) {
         float k = (float) Math.exp(-DRAG * h);
         vx *= k;
         vz *= k;
         px += vx * h;
         pz += vz * h;
         walls();
-        hit(ax, az);
+        if (hit(mx, mz, ax, az)) stroke = 0f;
+        if (two && hit(rival.x, rival.z, rival.vx, rival.vz)) rival.stroke = 0f;
         // held between the brum and the boards: the boards hold, the brum gives way
         walls();
         float dx = mx - px, dz = mz - pz, d2 = dx * dx + dz * dz, r = PR + MR;
@@ -340,6 +444,13 @@ final class Rink {
             float d = (float) Math.sqrt(d2);
             mx = px + dx / d * r;
             mz = pz + dz / d * r;
+        }
+        dx = rival.x - px;
+        dz = rival.z - pz;
+        d2 = dx * dx + dz * dz;
+        if (two && d2 < r * r && d2 > 1e-12f) {
+            float d = (float) Math.sqrt(d2);
+            step(px + dx / d * r, pz + dz / d * r);
         }
         float s = (float) Math.sqrt(vx * vx + vz * vz);
         if (s > MAX_V) { vx *= MAX_V / s; vz *= MAX_V / s; }
@@ -350,10 +461,16 @@ final class Rink {
         live = false;
         goal = 0f;
         goals++;
+        if (pz > 0f) mine++; else theirs++;
+        toward = pz > 0f ? 1f : -1f;
+        boolean two = rival.here(), over = Math.max(mine, theirs) >= GAME;
+        taps = !two ? 0 : over ? 3 : pz > 0f ? 2 : 1;
+        w.hearts.add(over && two && !played ? 25000 : 0, over ? 40 : 8);
+        if (over && two) played = true;
         // against the net, and there it lies
         pz = Math.signum(pz) * (L + PR + 0.03f);
         for (int i = 0; i < 3; i++) chips(px, pz - Math.signum(pz) * 0.05f, 0f, -Math.signum(pz) * 2f, 1f);
-        w.log.say("a goal, " + (pz > 0f ? "far" : "near") + ", " + Math.round(Math.hypot(vx, vz) * S) + " m/s");
+        w.log.say("a goal, " + (pz > 0f ? "far" : "near") + ", " + Math.round(Math.hypot(vx, vz) * S) + " m/s, " + mine + ":" + theirs);
         vx = vz = 0f;
         still = 0f;
     }
@@ -402,14 +519,14 @@ final class Rink {
         }
     }
 
-    /** The mallet meets the puck: the puck out of its way, off it, with the mallet's own way added. */
-    private void hit(float ax, float az) {
-        float dx = px - mx, dz = pz - mz, d2 = dx * dx + dz * dz, r = PR + MR;
-        if (d2 >= r * r || d2 < 1e-12f) return;
+    /** The mallet meets the puck: the puck out of its way, off it, with the mallet's own way added. Whether it was a stroke to be seen. */
+    private boolean hit(float x, float z, float ax, float az) {
+        float dx = px - x, dz = pz - z, d2 = dx * dx + dz * dz, r = PR + MR;
+        if (d2 >= r * r || d2 < 1e-12f) return false;
         float d = (float) Math.sqrt(d2), nx = dx / d, nz = dz / d, v = (vx - ax) * nx + (vz - az) * nz;
-        px = mx + nx * r;
-        pz = mz + nz * r;
-        if (v >= 0f) return;
+        px = x + nx * r;
+        pz = z + nz * r;
+        if (v >= 0f) return false;
         vx -= (1f + HIT_E) * v * nx;
         vz -= (1f + HIT_E) * v * nz;
         spin += (ax * nz - az * nx) * 1.8f;
@@ -417,15 +534,16 @@ final class Rink {
             hitAt = now;
             knock = Math.min(1f, 0.10f - v * 0.24f);
             knocks++;
-            if (-v > 0.5f) stroke = 0f;
             if (-v > 1.2f) chips(px, pz, nx, nz, Math.min(1f, -v * 0.25f));
+            return -v > 0.5f;
         }
+        return false;
     }
 
     /** How the brum holds itself: toward the puck, the lower the quicker, its weight into the turn. */
     private void stand(float dt) {
         float dx = px - mx, dz = pz - mz, v = (float) Math.sqrt(mvx * mvx + mvz * mvz);
-        float want = live || high > 0f ? way(dx, dz) : v > 0.15f ? way(mvx, mvz) : yaw;
+        float want = goal < 0f && (live || high > 0f) ? way(dx, dz) : v > 0.15f ? way(mvx, mvz) : yaw;
         yaw += (float) Math.IEEEremainder(want - yaw, 2 * Math.PI) * Math.min(1f, dt * 9f);
         float ahead = M4.sin(yaw - Arena.lot.yaw) * mvx - M4.cos(yaw - Arena.lot.yaw) * mvz, aside = M4.cos(yaw - Arena.lot.yaw) * mvx + M4.sin(yaw - Arena.lot.yaw) * mvz;
         lean += (Math.max(-1f, Math.min(1f, aside * 0.45f)) - lean) * Math.min(1f, dt * 8f);
@@ -518,7 +636,7 @@ final class Rink {
 
     /** The figure on the ice: low on its legs, one pushing off, the mallet before it with its head down. */
     void pose(Brum b, float dt) {
-        float s = M4.sin(strides * 6.2832f), v = Math.min(1f, (float) Math.sqrt(mvx * mvx + mvz * mvz)), hit = stroke < 0.34f ? M4.sin(3.1416f * Math.min(1f, stroke / 0.34f)) : 0f;
+        float s = M4.sin(strides * 6.2832f), v = Math.min(1f, (float) Math.sqrt(mvx * mvx + mvz * mvz)), hit = swing(stroke);
         Poses.skate(b.moves, 0.18f + 0.42f * low + 0.10f * hit + 0.10f * reach, 0.30f + 0.45f * low, s * v, lean, hit, b.q, b.p);
         b.hung(false, dt);
         // the mallet's head is where the puck is met, the brum behind it

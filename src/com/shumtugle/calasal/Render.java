@@ -730,6 +730,10 @@ final class Render {
                     vHost = new int[place.host.on.length];
                     for (int i = 0; i < vHost.length; i++) if (place.host.on[i] != null) vHost[i] = put(place.host.on[i], null);
                 }
+                if (place.rival != null) {
+                    vRival = new int[place.rival.on.length];
+                    for (int i = 0; i < vRival.length; i++) if (place.rival.on[i] != null) vRival[i] = put(place.rival.on[i], null);
+                }
                 vRead = put(place.read, null);
                 vCage = put(place.cage, null);
                 vGate = put(place.gate, null);
@@ -1127,7 +1131,8 @@ final class Render {
 
     private int vRinkside, vIce, vPuck, vLeafOfGate, tScratch;
     private boolean iced;
-    private final float[] icePut = new float[16], puckPut = new float[16], onIce = new float[8];
+    private final float[] icePut = new float[16], puckPut = new float[16], onIce = new float[12], lies = new float[3];
+    private int[] vRival;
 
     /** The boards round the ice, its goals, its gate, the puck; the ice too, unless it is that which they are seen in. */
     private void rink(Program p, boolean ice) {
@@ -1145,14 +1150,22 @@ final class Render {
         M4.mul(turned, icePut, onePut);
         p.matrix("uPut", turned);
         draw(vLeafOfGate, place.rinkGate.count);
+        // those that are in lie where they went in
+        for (int e = -1; e <= 1; e += 2) for (int k = (e > 0 ? r.mine : r.theirs) - (r.loose(e) ? 1 : 0) - 1; k >= 0; k--) {
+            Rink.slot(k, e, lies);
+            M4.place(puckPut, lies[0] * Rink.S, lies[2] - r.sunk(), lies[1] * Rink.S, k * 1.7f, 0f, 0f);
+            M4.mul(turned, icePut, puckPut);
+            p.matrix("uPut", turned);
+            draw(vPuck, place.puck.count);
+        }
         if (r.on) {
-            M4.place(puckPut, r.px * Rink.S, r.high, r.pz * Rink.S, r.turn, 0.25f * Math.min(1f, r.high) * M4.sin(r.t * 7f), 0f);
+            M4.place(puckPut, r.px * Rink.S, r.high - (r.goal >= 0f ? r.sunk() : 0f), r.pz * Rink.S, r.turn, (r.goal >= 0f ? 0f : 0.25f) * Math.min(1f, r.high) * M4.sin(r.t * 7f), 0f);
             M4.mul(turned, icePut, puckPut);
             p.matrix("uPut", turned);
             draw(vPuck, place.puck.count);
         }
         if (ice && !shade) {
-            // what stands on it, for its shadows: the brum's feet, the mallet's head, the puck
+            // what stands on it, for its shadows: the brum's feet, the puck, the feet of the other
             float s = M4.sin(r.yaw - Arena.lot.yaw), c = M4.cos(r.yaw - Arena.lot.yaw);
             onIce[0] = r.mx * Rink.S - 0.42f * s;
             onIce[1] = r.mz * Rink.S + 0.42f * c;
@@ -1161,8 +1174,27 @@ final class Render {
             onIce[5] = r.pz * Rink.S;
             onIce[6] = r.on ? 0.36f / (1f + r.high) : 0f;
             onIce[7] = r.high;
+            s = M4.sin(r.rival.yaw - Arena.lot.yaw);
+            c = M4.cos(r.rival.yaw - Arena.lot.yaw);
+            onIce[8] = r.rival.x * Rink.S - 0.42f * s;
+            onIce[9] = r.rival.z * Rink.S + 0.42f * c;
+            onIce[10] = r.rival.here() ? 0.62f : 0f;
             p.matrix("uPut", icePut).fours("uOnIce", onIce);
             draw(vIce, place.ice.count);
+        }
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f);
+    }
+
+    /** The one who plays the far half. */
+    private void rival(Program p) {
+        Rival r = w.rink.rival;
+        if (Arena.lot == null || vRival == null || !r.here() || !w.foot || !Arena.near(w.eyeX, w.eyeZ, 60f)) return;
+        float x = Rink.x(r.x, r.z), z = Rink.z(r.x, r.z);
+        if (!clipped && !seen(x, Rink.top() + 1f, z, 1.6f)) return;
+        inside(p, x, Rink.top(), z);
+        for (int k = 0; k < vRival.length; k++) if (place.rival.on[k] != null) {
+            p.matrix("uPut", place.rival.put[k]);
+            draw(vRival[k], place.rival.on[k].count);
         }
         p.matrix("uPut", ONE).set("uIn", 0f, 0f);
     }
@@ -1199,6 +1231,7 @@ final class Render {
         clipped = true;
         Program p = scene(pSolid, iceVP, 0f).set("uNear", 1f);
         rider(p);
+        rival(p);
         clipped = false;
         rink(scene(pSolid, iceVP, 0f).set("uNear", 0f), false);
         look(vp);
@@ -1862,6 +1895,7 @@ final class Render {
             copter(pSolid);
             cage(pSolid);
             rink(pSolid, true);
+            rival(pSolid);
             lamps(pSolid);
             glass(pSolid);
             town(pSolid);

@@ -347,7 +347,7 @@ final class Hunt {
             if (idle > ENTERS) { idle = 0f; begin(); }
         } else if (phase == NONE && !done && walk && w.house.slept && !w.folder.on() && !w.glass.on() && w.tale.free()) {
             // put off till another day, it comes once one has had a look about
-            if (!(w.cars != null && w.cars.fare.on())) idle += dt * (w.house.in() || w.house.sits ? 1f : 2f);
+            if (!w.rink.on && !(w.cars != null && w.cars.fare.on())) idle += dt * (w.house.in() || w.house.sits ? 1f : 2f);
             if (idle > WAIT) { idle = 0f; begin(); }
         }
         boolean some = false;
