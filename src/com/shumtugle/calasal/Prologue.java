@@ -58,7 +58,7 @@ final class Prologue {
         w.stand(-17f, -10.5f, -1.42f);
         carried = ballKept = mounted = home = rode = false;
         w.hunt.skip();
-        w.hunt.done = false;
+        w.hunt.done = w.rink.been = false;
         w.folder.skip();
         w.folder.done = w.folder.found = false;
         w.glass.skip();
@@ -242,6 +242,7 @@ final class Prologue {
     void again() {
         // over the machine, close by: up on it; over the landing: off
         if (free() && (step == GO && w.foot && w.mayRide() || step == BACK && !w.foot && moored())) { w.onFoot(!w.foot); return; }
+        if (w.rink.asks()) return;
         if (step != GO && step != BACK && !leads() && !waits() && !homebound() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND && !w.folder.on() && !w.glass.on() || reading) return;
         reading = true;
         written = 1f;
@@ -293,6 +294,7 @@ final class Prologue {
             System.arraycopy(led, 0, o, 0, 3);
             return 0;
         }
+        if (w.rink.asks()) return w.rink.toward(o) ? Offer.PUCK : -1;
         if (homebound()) return w.house.toward(o) ? 8 : -1;
         if (step == OVER && w.hunt.phase == Hunt.ON) return -1;
         if (step == OVER && w.folder.on()) return w.folder.goal(o);

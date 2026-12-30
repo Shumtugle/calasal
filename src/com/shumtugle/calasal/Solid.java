@@ -125,6 +125,20 @@ final class Solid {
         return -1;
     }
 
+    /** Under the tiles there is a loft, and no way into it: how high the roof is over one who is between its eaves and its slope; else no number. */
+    static float tiles(float x, float z, float y) {
+        int[] l = by(ROOFS_BY, x, z);
+        for (int i = 1; i <= l[0]; i++) {
+            float[] r = ROOFS.get(l[i]);
+            if (y < r[4] - 0.7f || y > r[5]) continue;
+            float a = inX(r, x, z), b = inZ(r, x, z);
+            if (a < r[0] || a > r[1] || b < r[2] || b > r[3]) continue;
+            float t = roof(r, b);
+            if (t > y) return t;
+        }
+        return Float.NaN;
+    }
+
     /** The highest thing to stand on at (x, z) that is no higher than so. */
     static float floor(float x, float z, float from) {
         float h = Land.drive(x, z);

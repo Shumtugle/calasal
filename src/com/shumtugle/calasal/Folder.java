@@ -154,7 +154,6 @@ final class Folder {
         if (racers == null) return;
         w.release();
         w.tale.homing = false;
-        if (duty() != null && !near()) duty().fetch();
         for (int i = 0; i < ALL; i++) { has[i] = by[i] = 0; taken[i] = 0f; }
         for (Racer r : racers) r.stand();
         page = 0;
@@ -202,8 +201,6 @@ final class Folder {
         idle = -60f;
         w.copter.sent = false;
         clear();
-        w.tale.homing = last;
-        if (last && duty() != null) duty().attend();
         for (int i = 0; racers != null && i < RUNNERS; i++) if (!last) racers[i].state = Racer.AWAY;
     }
 

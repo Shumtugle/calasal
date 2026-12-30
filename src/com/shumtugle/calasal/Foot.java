@@ -294,6 +294,22 @@ final class Foot {
             freeX = at[0];
             freeZ = at[1];
         }
+        // a roof come at from beside it is a wall as far up as its slope; under it already, up through it
+        float over = Solid.tiles(at[0], at[1], w.y + STEP);
+        if (over == over) {
+            float here = Solid.tiles(px, pz, w.y + STEP);
+            if (here == here) {
+                w.y = here;
+                if (state == AIR) down(GROUND);
+                at[0] = px;
+                at[1] = pz;
+            } else {
+                // along it, if there is a way along it
+                float n = Solid.tiles(at[0], pz, w.y + STEP), e = Solid.tiles(px, at[1], w.y + STEP);
+                if (n != n) at[1] = pz; else if (e != e) at[0] = px; else { at[0] = px; at[1] = pz; }
+            }
+            g = Solid.floor(at[0], at[1], w.y + STEP);
+        }
         w.x = at[0];
         w.z = at[1];
         if (take(dt)) return;

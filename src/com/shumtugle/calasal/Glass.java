@@ -69,7 +69,6 @@ final class Glass {
         w.release();
         w.tale.homing = false;
         if (truck().on()) truck().gone();
-        if (duty() != null) duty().fetch();
         w.lamps.mend(true);
         for (Lamps.One a : row) a.glass = false;
         Lot a = Quarter.workshop;

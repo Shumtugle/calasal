@@ -60,7 +60,6 @@ final class Hunt {
         w.release();
         w.tale.homing = false;
         home();
-        if (duty() != null) duty().fetch();
         page = 0;
         phase = CALL;
         t = 0f;
@@ -162,7 +161,6 @@ final class Hunt {
     }
 
     void end() {
-        boolean last = phase == DONE;
         if (duty() != null) duty().dismiss();
         w.comic.shut();
         phase = NONE;
@@ -170,8 +168,6 @@ final class Hunt {
         idle = -60f;
         w.tale.cam = null;
         w.eye.cut();
-        w.tale.homing = done;
-        if (last && duty() != null) duty().attend();
         for (int i = 0; all != null && i < MANY; i++) if (all[i].state == Runaway.RUNS || all[i].state >= Runaway.FALLS || all[i].state == Runaway.STANDS) { all[i].state = Runaway.AWAY; }
     }
 

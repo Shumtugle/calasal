@@ -67,6 +67,30 @@ final class Rink {
 
     // ---- on and off ----
 
+    /** Been on it once; how long it has gone on asking in vain, how near one has come meanwhile. */
+    boolean been;
+    private float asked, nearest = 1e9f;
+    private static final float ASKS = 75f;
+
+    /** After the five are caught the ice is the next thing to see. It asks by a sign for a while, longer to one who is on the way, and then lets one be. */
+    boolean asks() { return !been && !on && Arena.lot != null && asked < ASKS && w.hunt.done && w.tale.step == Prologue.OVER && w.tale.rode && w.tale.free() && !w.busy() && !w.wheeled(); }
+
+    private void ask(float dt) {
+        if (!asks() || w.house.sits) return;
+        float dx = Arena.lot.mx - w.x, dz = Arena.lot.mz - w.z, d = (float) Math.sqrt(dx * dx + dz * dz);
+        if (d < nearest - 4f) { nearest = d; asked = Math.max(0f, asked - 12f); }
+        asked += dt;
+    }
+
+    /** Along the streets to its doors; in the hall the gate has a sign of its own. */
+    boolean toward(float[] o) {
+        if (Arena.in(w.x, w.y, w.z)) return false;
+        float x = Arena.lot.wx(Arena.DOOR, 1.2f), z = Arena.lot.wz(Arena.DOOR, 1.2f), dx = x - w.x, dz = z - w.z;
+        if (dx * dx + dz * dz > 24f * 24f) w.tale.streets(x, Arena.lot.floor + 2.4f, z, o);
+        else { o[0] = x; o[1] = Arena.lot.floor + 4.2f; o[2] = z; }
+        return true;
+    }
+
     /** Whether the gate is to be offered: close by it, in the hall, with nothing else to do. */
     boolean offered(float[] o) {
         if (Arena.lot == null || on || w.busy() || !Arena.in(w.x, w.y, w.z)) return false;
@@ -106,7 +130,7 @@ final class Rink {
     }
 
     void begin() {
-        on = true;
+        on = been = true;
         t = 0f;
         mx = Math.max(-B + MR, Math.min(B - MR, inX(w.x, w.z)));
         mz = Math.max(-L + MR, Math.min(L - MR, inZ(w.x, w.z)));
@@ -222,6 +246,7 @@ final class Rink {
         if (Arena.near(w.x, w.z, 60f)) gate += Math.max(-2.2f * dt, Math.min(2.2f * dt, (on ? leaves > 0f || t < 0.35f ? 0.55f : 0f : 1f) - gate));
         if (!on) {
             glide = slip = 0f;
+            ask(dt);
             if (stoodOn()) begin();
             return;
         }
