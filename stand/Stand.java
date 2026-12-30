@@ -199,6 +199,22 @@ public final class Stand {
                 float ex = g.wx(f(c[1]), f(c[3])), ez = g.wz(f(c[1]), f(c[3])), qx = g.wx(f(c[4]), f(c[6])) - ex, qz = g.wz(f(c[4]), f(c[6])) - ez;
                 world.held5 = new float[]{ex, g.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(qx * qx + qz * qz))};
                 world.look5();
+            } else if (c[0].equals("book")) {
+                // book N: at home, everything over, the book open at its N-th page and that written out
+                world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = world.glass.done = world.rink.been = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.tale.cam = null;
+                if (!world.book.open) {
+                    world.house.put(false);
+                    world.x = House.x(9.0f, 3.6f); world.z = House.z(9.0f, 3.6f);
+                    world.feet.place();
+                    for (int i = 0; i < 30; i++) world.update(1f / 60f);
+                    world.offer.take();
+                    for (int i = 0; i < 180; i++) world.update(1f / 60f);
+                }
+                while (world.book.open && world.book.page < f(c[1]) - 1) { world.book.touch(1); for (int i = 0; i < 40; i++) world.update(1f / 60f); }
+                for (int i = 0; i < 900; i++) world.update(1f / 60f);
             } else if (c[0].equals("called")) {
                 // called SECONDS: the first evening, in the new house, the town calls: so far into it
                 world.tale.home = world.tale.rode = true;
