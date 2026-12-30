@@ -302,6 +302,36 @@ final class Synth {
         return seed / 2147483648f;
     }
 
+    /** A dream: how much of one; how near those are in whom something ticks; how loud the hole is. */
+    volatile float dream, ticks, roar;
+    private float deep, close, gape, note1, note2, note3, damp, draw;
+    private final float[] ticked = new float[9], rests = new float[9];
+
+    private float dreams(float w) {
+        deep += (dream - deep) * 0.00012f;
+        if (deep < 0.002f) return 0f;
+        close += (ticks - close) * 0.0002f;
+        gape += (roar - gape) * 0.0001f;
+        // low, two notes that do not quite agree; the rain as through a wall; nine clocks, none with another
+        note1 += 55f / RATE; note1 -= (int) note1;
+        note2 += 82.9f / RATE; note2 -= (int) note2;
+        note3 += (31f + 46f * gape) / RATE; note3 -= (int) note3;
+        damp += (w - damp) * 0.035f;
+        draw += (w - draw) * (0.004f + 0.03f * gape);
+        float o = 0.055f * M4.sin(6.2831853f * note1) + 0.030f * M4.sin(6.2831853f * note2) + 0.10f * damp;
+        for (int i = 0; i < ticked.length; i++) {
+            ticked[i] += (1.35f + 0.17f * i + 1.6f * close * close) / RATE;
+            if (ticked[i] >= 1f) { ticked[i] -= 1f; rests[i] = 0f; }
+            if (rests[i] < 0.05f) {
+                rests[i] += 1f / RATE;
+                float t = rests[i];
+                o += close * (0.13f + 0.03f * (i % 3)) * M4.sin(6.2831853f * ((1650f + 210f * i) * t % 1f)) * (float) Math.exp(-t * 210f);
+            }
+        }
+        o += gape * (0.30f * M4.sin(6.2831853f * note3) + 0.75f * draw * gape);
+        return o * deep;
+    }
+
     /** So many frames of two, into out. */
     void fill(short[] out, int frames) {
         float k = 0.0006f;
@@ -381,6 +411,9 @@ final class Synth {
                 o1 = o1 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.left * 0.55f * hl;
                 o2 = o2 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.right * 0.55f * hl;
             } else echo = null;
+            float asleep = dreams(w) * l;
+            o1 = o1 * (1f - 0.93f * deep) + asleep;
+            o2 = o2 * (1f - 0.93f * deep) + asleep;
             out[i * 2] = clip(o1);
             out[i * 2 + 1] = clip(o2);
         }

@@ -36,7 +36,7 @@ final class Render {
     private boolean dirty, moody;
     private int mood = -1;
     // programs
-    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart, pBeacon;
+    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart, pBeacon, pDream;
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land, stream;
@@ -111,6 +111,9 @@ final class Render {
         first = true;
         W = 0;
         fDraw = 0;
+        // what was put down for a dream is gone with all the rest: so is the dream
+        vDream = tLook = 0;
+        w.dream.stop();
         glDisable(GL_BLEND);
     }
 
@@ -135,7 +138,7 @@ final class Render {
     private volatile int madeAside;
     private volatile boolean doneAside, wrongAside, stopAside;
     private boolean started;
-    private static final int PROGRAMS = 28;
+    private static final int PROGRAMS = 29;
 
     /** All programs but the lighthouse's, and the stuffs they paint: what holds a thread up longest. */
     private final Runnable making = new Runnable() {
@@ -244,6 +247,7 @@ final class Render {
             case 23: pPlant.cut = new Program(files, "plant", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define CUT"); return true;
             case 24: pBuoy.cut = new Program(files, "buoy", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define BUOY\n#define CUT"); return true;
             case 25: pLand.cut = new Program(files, "land", "land.vert", "land.frag", "", S, "#define CUT"); return true;
+            case 28: pDream = new Program(files, "dream", "dream.vert", "dream.frag", "", "", ""); return true;
             case 27: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 26: pFall.cut = new Program(files, "fall", "fall.vert", "fall.frag", "", S, "#define CUT"); return true;
             default: return false;
@@ -1185,6 +1189,75 @@ final class Render {
         p.matrix("uPut", ONE).set("uIn", 0f, 0f);
     }
 
+    private boolean dreamt;
+    private boolean settles;
+    private int vDream, bDream, fLook, tLook;
+    private java.nio.FloatBuffer seenThere;
+
+    /** One look down the lane, small, taken back out of the machine and put down spot by spot. */
+    private void keeps() {
+        int n = Dream.SIDE;
+        // the wet stones throw back the picture before: so each look is drawn twice
+        if (settles = !settles) return;
+        if (tLook == 0) {
+            tLook = texture(GL_TEXTURE_2D, GL_RGBA16F, n, n, 0, 1, false, false);
+            fLook = onto(tLook);
+            seenThere = java.nio.ByteBuffer.allocateDirect(n * n * 16).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+        }
+        // out of the many samples first, then down to its own size
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, fDraw);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fScene);
+        glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, fScene);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fLook);
+        glBlitFramebuffer(0, 0, W, H, 0, 0, n, n, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, fLook);
+        seenThere.position(0);
+        glReadPixels(0, 0, n, n, GL_RGBA, GL_FLOAT, seenThere);
+        w.dream.put(seenThere, back, new float[]{w.eyeX, w.eyeY, w.eyeZ});
+    }
+
+    /** The lane as it was put down. */
+    private void dream() {
+        Dream d = w.dream;
+        if (vDream == 0) {
+            vDream = array();
+            bDream = one(3);
+        }
+        glBindVertexArray(vDream);
+        if (d.fresh) {
+            d.fresh = false;
+            glBindBuffer(GL_ARRAY_BUFFER, bDream);
+            glBufferData(GL_ARRAY_BUFFER, d.spots.limit(), d.spots, GL_STATIC_DRAW);
+            for (int i = 0; i < 3; i++) glEnableVertexAttribArray(i);
+            glVertexAttribPointer(0, 4, GL_FLOAT, false, 24, 0);
+            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, 24, 16);
+            glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, true, 24, 20);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, fDraw);
+        glViewport(0, 0, W, H);
+        glClearColor(0.0030f, 0.0058f, 0.0125f, 0f);
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(true);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClearColor(0f, 0f, 0f, 0f);
+        boolean folds = d.fold < Dream.FAR;
+        pDream.use().matrix("uVP", vp).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uT", d.t).set("uFocal", H * 0.5f / tanY).set("uMost", W * 0.16f);
+        pDream.set("uFold", M4.cos(w.eyeYaw), M4.sin(w.eyeYaw), d.fold, folds ? 1f : 0f).set("uHole", d.hole[0], d.hole[1], d.hole[2], d.which == Dream.CHERRY ? d.taken : 0f);
+        pDream.fours("uStood", d.stood).fours("uGone", d.gone);
+        pDream.set("uFloor", d.floor[0], d.floor[1], d.floor[2]).set("uUnder", 1f);
+        // first what is seen in the wet stones, upside down under them; then the stones, with gaps where they are wet
+        glDrawArraysInstanced(GL_POINTS, 0, d.count, folds ? 2 : 1);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        pDream.set("uUnder", 0f);
+        glDrawArraysInstanced(GL_POINTS, 0, d.count, folds ? 2 : 1);
+        sent = d.count * (folds ? 4 : 2);
+        glBindVertexArray(vNone);
+    }
+
     /** The one who plays the far half. */
     private void rival(Program p) {
         Rival r = w.rink.rival;
@@ -1953,6 +2026,7 @@ final class Render {
         aspect = (panel[2] - panel[0]) / (float) (panel[3] - panel[1]);
         float open = 1f + 0.05f * Math.min(1f, Math.abs(w.speed) / 25f);
         tanY = (w.room.open ? Math.max(0.92f, Math.min(1.10f, 0.47f / aspect)) : (aspect > 1f ? 0.60f : Math.min(1.10f, 0.47f / aspect)) * open) * (w.tale.cam != null ? w.tale.lens : 1f) * zoom;
+        if (w.dream.looks()) { tanY = Dream.OPEN; aspect = 1f; }
         if (w.rink.on && !w.room.open) {
             w.rink.lens(sw, sh, tanY);
             tanY *= w.rink.lens();
@@ -1965,7 +2039,7 @@ final class Render {
             up[i] = put[4 + i];
             behind[i] = put[8 + i];
         }
-        if (aspect < 1f && !w.room.open) {
+        if (aspect < 1f && !w.room.open && !w.dream.on) {
             // held upright, the rider sits a little further back, to see both hands
             w.eyeX -= sy * 0.16f;
             w.eyeZ += cy * 0.16f;
@@ -2095,8 +2169,19 @@ final class Render {
         }
         if (dirty) resize();
         if (mood != w.mood) weather();
+        if (w.dream.on != dreamt) {
+            // it is made of dabs: so many dots would be drawn in vain
+            dreamt = w.dream.on;
+            hold(dreamt ? Math.min(0.62f, wide()) : 0f, 0);
+            resize();
+        }
         eye();
-        if (patient) houses.finish(w.eyeX, w.eyeZ); else houses.tend(w.eyeX, w.eyeZ, 0f);
+        if (w.dream.walks()) {
+            dream();
+            shown(dt);
+            return;
+        }
+        if (patient || w.dream.looks()) houses.finish(w.eyeX, w.eyeZ); else houses.tend(w.eyeX, w.eyeZ, 0f);
         // past the clinic the shadows are cast anew, for what is there
         boolean cape = part == 2 ? w.eyeX < -300f && !(w.eyeZ > 54f && w.eyeX > Cape.INNER) : Land.cape(w.eyeX + 10f, w.eyeZ);
         int now = cape ? 2 : part == 1 && w.eyeX < -150f && w.eyeZ > 20f || w.eyeX < -178f && w.eyeZ > 60f ? 1 : 0;
@@ -2280,6 +2365,13 @@ final class Render {
             scene(pSolid, vp, 0f).set("uNear", 1f).matrix("uPut", roomPut);
             draw(vRoom, place.room.count);
         }
+        if (w.dream.looks()) keeps();
+        shown(dt);
+    }
+
+    /** What has been drawn, to the screen: the light spilling over, the lens, the signs. */
+    private void shown(float dt) {
+        float[] m = MOODS[mood];
         glDisable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, fDraw);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fScene);
@@ -2331,8 +2423,8 @@ final class Render {
         pFinal.set("uTime", w.time).set("uExpose", m[9]).set("uSmear", first ? 0f : near).set("uDrops", Math.max(w.wetGlass, mood == World.STORM ? w.room.open ? 0f : w.tale.filmed() ? 0.08f : w.foot ? 0.2f : 0.34f : 0f));
         pFinal.set("uCalm", CALM[mood]).set("uStorm", m[6]).set("uWarm", m[16], m[17], m[18]).set("uAspect", aspect).set("uSharp", 0.12f).set("uKeep", 1f / W, 1f / H, 0f, 0f);
         float beam = w.time * 0.42f;
-        pFinal.set("uCurtain", dawn > 0f ? -ease(dawn) : w.room.open ? 1f - w.room.in : w.cars != null && w.cars.duty.white > 0f ? -w.cars.duty.white : w.tale.dark, w.tale.flash);
-        pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), w.room.open ? 0f : BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
+        pFinal.set("uCurtain", dawn > 0f ? -ease(dawn) : w.room.open ? 1f - w.room.in : w.cars != null && w.cars.duty.white > 0f ? -w.cars.duty.white : w.dream.on ? w.dream.dark : w.tale.dark, w.dream.on ? 0f : w.tale.flash);
+        pFinal.set("uBeam", M4.cos(beam), M4.sin(beam), w.room.open || w.dream.on ? 0f : BEAMS[mood], 0f).set("uLight", Land.LIGHT_X, Land.lightFoot() + 21.7f, Land.LIGHT_Z);
         full();
         if (paged) {
             if (w.comic.take) keep();
@@ -2416,7 +2508,7 @@ final class Render {
     static boolean clean;
     static float zoom = 1f;
     private void hud() {
-        if (clean) return;
+        if (clean || w.dream.on) return;
         float u = unit();
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

@@ -208,6 +208,23 @@ public final class Stand {
                 float ex = g.wx(f(c[1]), f(c[3])), ez = g.wz(f(c[1]), f(c[3])), qx = g.wx(f(c[4]), f(c[6])) - ex, qz = g.wz(f(c[4]), f(c[6])) - ez;
                 world.held5 = new float[]{ex, g.floor + f(c[2]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[5]) - f(c[2]), Math.sqrt(qx * qx + qz * qz))};
                 world.look5();
+            } else if (c[0].equals("dream")) {
+                // dream K: at home by night, the K-th dream begun and all of the lane put down; dream to S: on, so far into it
+                if (c[1].equals("to")) while (world.dream.on && world.dream.t < f(c[2])) world.update(1f / 60f);
+                else {
+                    world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = true;
+                    world.tale.pup.away = true;
+                    world.tale.step = Prologue.OVER;
+                    world.tale.cam = null;
+                    world.house.put(true);
+                    world.mood(World.NIGHT);
+                    for (int i = 0; i < 10; i++) world.update(1f / 60f);
+                    world.dream.which = Integer.parseInt(c[1]);
+                    world.dream.begin();
+                    long from = System.nanoTime();
+                    while (world.dream.looks()) { world.update(1f / 60f); r.frame(1f / 60f); }
+                    System.out.printf("  a dream of %d spots, %.1f s to put down%n", world.dream.count, (System.nanoTime() - from) / 1e9);
+                }
             } else if (c[0].equals("book")) {
                 // book N: at home, everything over, the book open at its N-th page and that written out
                 world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = world.glass.done = world.rink.been = true;

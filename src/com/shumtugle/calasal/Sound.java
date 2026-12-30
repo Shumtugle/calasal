@@ -72,6 +72,9 @@ final class Sound {
         synth.glide = w.room.open ? 0f : w.rink.glide;
         synth.slip = w.room.open ? 0f : w.rink.slip;
         synth.inside = w.room.open ? 1f : 0.55f * in[0];
+        synth.dream = w.dream.on ? 1f : 0f;
+        synth.ticks = w.dream.on ? w.dream.tick : 0f;
+        synth.roar = w.dream.on ? w.dream.roar : 0f;
         synth.loud = on ? 0.8f : 0f;
     }
 

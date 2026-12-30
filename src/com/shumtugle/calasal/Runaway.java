@@ -327,6 +327,21 @@ final class Runaway {
     String told() { return String.format("%.1f %.1f from %d to %d", goX, goZ, from, to); }
 
     /** The figure as it is now. */
+    /** Only to be looked at: stood there, alight. */
+    void glows(float x, float y, float z, float yaw, int n) {
+        state = STANDS;
+        bare = false;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.yaw = yaw;
+        speed = 0f;
+        lit = 0.14f;
+        hot = 0.85f;
+        pose(1f);
+        pose(1f);
+    }
+
     void pose(float dt) {
         Moves v = b.moves;
         b.bow = b.sway = b.reach = 0f;
