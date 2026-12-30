@@ -171,9 +171,9 @@ final class Prologue {
         else if (step == MORNING && t < LIGHT) t = LIGHT;
         else if (step == WINDOW) { dark = 0.6f; to(OVER); w.eye.cut(); }
         else if (step == RIDE) { if (t > 0.6f) { duty().skip(); dark = 0.7f; } }
-        else if (step == CALL || step == ASHORE || step == GIVEN || step == CALLED || step == HOME || step == MORNING) {
+        else if (step == CALL || step == ASHORE || step == CALLED || step == HOME || step == MORNING) {
             if (written < 1f) written = 1f;
-            else to(step == CALL ? GO : step == ASHORE ? WAY : step == GIVEN && !rode && duty() != null && duty().state == Duty.STANDS ? CALLED : OVER);
+            else to(step == CALL ? GO : step == ASHORE ? WAY : OVER);
         }
     }
 
@@ -195,8 +195,23 @@ final class Prologue {
         to(OVER);
     }
 
+    /** What somebody says aloud in this frame, by its text's name; null, nobody; over whose head, how plainly. */
+    String said;
+    final float[] mouth = new float[4];
+
+    void says(String what, float x, float y, float z, float much) {
+        if (heard != what) { heard = what; w.log.say("said: " + what); }
+        said = what;
+        mouth[0] = x;
+        mouth[1] = y;
+        mouth[2] = z;
+        mouth[3] = much;
+    }
+
+    private String heard;
+
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return reading ? about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == GIVEN ? "given" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
+    String card() { return reading ? about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
 
     /** What the slate has at its head. */
     String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
@@ -258,8 +273,6 @@ final class Prologue {
         if (free() && coach.line() != null) return coach.line();
         if (step != OVER) return null;
         if (w.wheeled()) return w.cars.truck.drives() && w.cars.truck.driven < 2.5f ? "hint.wheel" : null;
-        // asked to be let off where nobody can be
-        if (w.cars != null && w.cars.fare.on() && w.cars.fare.wants) return "hint.soon";
         if (homebound()) return null;
         if (w.hunt.on() && w.hunt.hint() != null) return w.hunt.hint();
         if (w.folder.on() && w.folder.hint() != null) return w.folder.hint();
@@ -405,6 +418,7 @@ final class Prologue {
     private final float[] p2 = new float[2], q2 = new float[2];
 
     void update(float dt) {
+        said = null;
         if (pup == null) return;
         t += dt;
         pup.time = w.time;
@@ -1076,7 +1090,7 @@ final class Prologue {
 
     // ---- at the vets' ----
 
-    private static final float HAND_LONG = 18f, CUT = 0.45f;
+    private static final float HAND_LONG = 21f, CUT = 0.45f, UP = 2.7f, SPOKE = 6.0f;
     // from where they wait to the door and in: so far out from it, so far aside
     private static final float[][] VET_IN = {{1.9f, -0.35f}, {0.9f, 0f}, {-2.7f, 0f}}, OWNER_IN = {{2.2f, 0.25f}, {0.9f, 0f}, {-2.7f, 0f}};
     private final float[] o2 = new float[2];
@@ -1149,7 +1163,7 @@ final class Prologue {
         }
         dark = Math.max(0f, 1f - (t - CUT) / 0.45f);
         float with = greeted >= 2 ? t - there : 0f, s = t - CUT;
-        boolean in = with > 3.3f;
+        boolean in = with > SPOKE;
         // straight to its own, a leap at the last of it; then in at the heels
         if (in) {
             o2[0] = own.x - M4.sin(own.yaw) * 0.85f + M4.cos(own.yaw) * 0.22f;
@@ -1186,21 +1200,23 @@ final class Prologue {
         p.pose();
         p.y = low;
         next -= dt;
-        if (next < 0f) { next = 1.3f; if (with < 3f) voice(0, p.x, p.z, 0.8f); }
+        if (next < 0f) { next = 1.3f; if (with < UP) voice(0, p.x, p.z, 0.8f); }
         // down to meet it; up; and in, after the vet
-        if (with < 2.7f) {
+        if (with < UP) {
             own.stoop += ((s > 0.25f ? 0.92f : 0f) - own.stoop) * Math.min(1f, dt * 3.2f);
             own.live(dt, p.x, p.z);
-        } else if (with < 3.3f) {
+        } else if (with < SPOKE) {
+            // up, and to the giant: two words
             own.stoop += (0f - own.stoop) * Math.min(1f, dt * 4.5f);
-            Quarter.before(0f, 0f, o2);
-            own.live(dt, o2[0], o2[1]);
+            own.live(dt, w.x, w.z);
+            float s0 = with - UP - 0.5f, s1 = SPOKE - 0.15f - with;
+            if (s0 > 0f && s1 > 0f) says("found", own.x, own.y + 1.70f, own.z, Math.min(1f, Math.min(s0 * 5f, s1 * 4f)));
         } else ownAt = goes(own, OWNER_IN, ownAt, dt, 1.35f);
         if (with < 1.7f) vet.live(dt, own.x, own.z); else vetAt = goes(vet, VET_IN, vetAt, dt, 1.3f);
         boolean all = ownAt == 2 && Math.hypot(p.x - Quarter.vetsX, p.z - Quarter.vetsZ) > 1.7 && inside(p.x, p.z) && inside(own.x, own.z);
         if (all && shutAt == 0f) shutAt = t;
         door += ((shutAt > 0f ? 0f : with > 1.7f ? 1f : 0f) - door) * Math.min(1f, dt * (shutAt > 0f ? 4.5f : 3f));
-        if (greeted == 2 && with > 4.6f) { greeted = 3; w.feet.nod(); }
+        if (greeted == 2 && with > SPOKE - 0.9f) { greeted = 3; w.feet.nod(); }
         shot(s, with);
         if (t > HAND_LONG || shutAt > 0f && t > shutAt + 1.7f) {
             if (greeted < 2) {
@@ -1209,7 +1225,7 @@ final class Prologue {
                 liked = true;
             }
             settle();
-            to(GIVEN);
+            to(!rode && duty() != null && duty().state == Duty.STANDS ? CALLED : OVER);
         }
     }
 

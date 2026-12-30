@@ -2824,15 +2824,6 @@ final class Render {
 
     // how high the card reaches that is shown; the hearts keep over it
     private float cardTop = 1e9f;
-    private boolean asked;
-    private float askX, askY;
-
-    /** Whether a place on the screen is the sign of the card that there is more to be told. */
-    boolean ask(float x, float y) {
-        float r = unit() * 1.15f;
-        return asked && !w.room.open && (w.hunt.more() || w.folder.more()) && (x - askX) * (x - askX) + (y - askY) * (y - askY) < r * r;
-    }
-
     private float hinted, lineY, lineHigh;
 
     /** Whether a place on the screen is the line at its foot, while that tells of the heat. */
@@ -2849,8 +2840,8 @@ final class Render {
         }
         String card = q.card();
         int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
-        asked = false;
         cardTop = 1e9f;
+        if (q.said != null && !w.book.open && !w.comic.open) aloud(u);
         if (w.book.open) { book(u); hint = null; hinted = 0f; return; }
         if (w.comic.open) { over(u); hint = null; hinted = 0f; return; }
         if ("brief".equals(card) || "gust".equals(card) || "dark".equals(card)) {
@@ -2865,29 +2856,16 @@ final class Render {
             return;
         }
         if (card != null) {
-            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * (card.equals("story") || card.equals("sheets") ? 0.60f : 0.70f), wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
+            int[] h = page(card + ".head", u * 0.98f, wide, Letters.BOLD, false), b = page(card, u * 0.70f, wide, Letters.PLAIN, false), g = page("go", u * 0.52f, wide, Letters.PLAIN, false);
             float pad = u * 0.95f, high = pad * 2f + h[2] + u * 0.75f + b[2] + u * 0.7f + g[2], in = Math.min(1f, q.t * 3f);
             float top = aspect < 1f ? sh * 0.90f - high : Math.max(u * 3f, (sh - high) * 0.5f);
             pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.80f * in).set("uRound", u * 0.45f);
             lay(1, sw * 0.5f, top + high * 0.5f, wide + pad * 2f, high);
             if (aspect < 1f) cardTop = top;
             // what is told of the old drawings has their seal on it
-            if (card.equals("sheets") || card.equals("leaf")) { pText.set("uInkCol", 0.86f, 0.42f, 0.28f, 0.72f * in); lay(5, sw * 0.5f + wide * 0.5f - u * 0.6f, top + high - pad - u * 0.55f, u * 2.2f, u * 2.2f); }
+            if (card.equals("leaf")) { pText.set("uInkCol", 0.86f, 0.42f, 0.28f, 0.72f * in); lay(5, sw * 0.5f + wide * 0.5f - u * 0.6f, top + high - pad - u * 0.55f, u * 2.2f, u * 2.2f); }
             float y = top + pad;
             set(h, y, 99f, 0.98f, 0.86f, 0.60f, in);
-            if (w.hunt.more() || w.folder.more()) {
-                // a sign of its own: there is more to it, for who would know
-                askX = sw * 0.5f + wide * 0.5f - u * 0.25f;
-                askY = top + pad + h[2] * 0.42f;
-                asked = true;
-                float r = u * (0.62f + 0.03f * M4.sin(w.time * 3.4f));
-                pText.set("uInkCol", 0.98f, 0.86f, 0.60f, in).set("uRound", r);
-                lay(1, askX, askY, r * 2f, r * 2f);
-                int[] m = sheet("#?", "?", u * 0.86f, Math.round(u * 1.2f), Letters.BOLD, true);
-                bind(0, GL_TEXTURE_2D, m[0]);
-                pText.set("uInk", 0).set("uInkCol", 0.05f, 0.06f, 0.07f, in).set("uRows", 1f).set("uWritten", 99f);
-                lay(0, askX, askY, m[1], m[2]);
-            }
             y += h[2] + u * 0.32f;
             pText.set("uInkCol", 0.85f, 0.72f, 0.48f, 0.5f * in).set("uRound", 0f);
             lay(2, sw * 0.5f, y, wide, 2f);
@@ -2913,6 +2891,23 @@ final class Render {
         lineHigh = p[2] + u * 0.9f;
         lay(1, sw * 0.5f, y, Math.min(sw * 0.94f, wide + u * 1.4f), p[2] + u * 0.9f);
         set(p, y - p[2] * 0.5f, 99f, 0.96f, 0.94f, 0.90f, hinted);
+    }
+
+    /** What somebody says, over whose head it is said: a balloon of paper, its tail down to the mouth. */
+    private void aloud(float u) {
+        float[] m = w.tale.mouth;
+        float dx = m[0] - w.eyeX, dy = m[1] - w.eyeY, dz = m[2] - w.eyeZ;
+        float ahead = -(dx * behind[0] + dy * behind[1] + dz * behind[2]), a = dx * right[0] + dy * right[1] + dz * right[2], b = dx * up[0] + dy * up[1] + dz * up[2];
+        if (ahead < 0.3f || m[3] <= 0f) return;
+        float px = (a / ahead / (tanY * aspect) * 0.5f + 0.5f) * sw, py = (0.5f - b / ahead / tanY * 0.5f) * sh;
+        int[] p = page(w.tale.said, u * 0.92f, Math.round(Math.min(sw * 0.74f, u * 12f)), Letters.PRINT, true);
+        float half = letters(w.tale.said, p) * 0.5f + u * 0.8f, high = p[2] * 0.5f + u * 0.5f, tail = u * 1.5f;
+        // to the side where there is room, and wholly in the picture
+        float x = Math.max(half + u * 0.4f, Math.min(sw - half - u * 0.4f, px + (px < sw * 0.5f ? 1f : -1f) * half * 0.35f)), y = Math.max(u * 3.4f + high, py - tail - high);
+        float wide = half + u * 0.3f + Math.max(0f, Math.abs(px - x) - half), deep = Math.max(high, py - y) + u * 0.3f;
+        pText.set("uInkCol", 0.99f, 0.98f, 0.94f, m[3]).set("uRound", Math.min(high, u * 0.85f)).set("uWritten", Math.max(2f, u * 0.075f)).set("uBox", half, high).set("uTail", px - x, y - py);
+        lay(11, x, y, wide * 2f, deep * 2f);
+        ink(p, x, y, 1f, 99f, 0.07f, 0.06f, 0.06f, m[3]);
     }
 
     // ---- a page of a comic ----

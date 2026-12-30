@@ -246,9 +246,10 @@ public final class Stand {
                 // sheet K BACK: in the race, so far before the K-th sheet, the three about; sheet end: before the town hall
                 Folder q = world.folder;
                 if (c[1].equals("end")) {
+                    q.phase = Folder.RACE;
                     for (int i = 0; i < Folder.MANY; i++) if (q.has[i] == 0) q.has[i] = i % 3 == 2 ? 2 : 1;
                     world.update(1f / 60f);
-                    world.put(Quarter.hall.wx(15f, -5f), Quarter.hall.wz(15f, -5f), Quarter.hall.yaw);
+                    world.put(Quarter.hall.wx(Quarter.hall.wide * 0.5f, -5f), Quarter.hall.wz(Quarter.hall.wide * 0.5f, -5f), Quarter.hall.yaw);
                     world.feet.place();
                     for (int i = 0; i < 20; i++) world.update(1f / 60f);
                 } else {
@@ -318,7 +319,7 @@ public final class Stand {
                 r.lit(f(c[1]), f(c[2]), f(c[3]));
                 save(w, h, new File(out, c[4] + ".png"), "png");
             } else if (c[0].equals("tell")) {
-                if (world.hunt.more()) world.hunt.tell(); else world.folder.tell();
+                world.tale.touch();
             } else if (c[0].equals("aboard")) {
                 world.house.sits = false;
                 world.put(world.cars.duty.car.x + 1.4f, world.cars.duty.car.z, 0f);
@@ -350,6 +351,10 @@ public final class Stand {
                 world.offer.take();
             } else if (c[0].equals("still")) {
                 still = !still;
+            } else if (c[0].equals("met")) {
+                // met SECONDS: at the vets' door, so far into the meeting
+                if (world.tale.step != Prologue.HAND) { world.tale.step = Prologue.HAND; world.tale.t = 0f; world.tale.carried = false; world.tale.pup.away = false; }
+                for (float s = 0f; s < f(c[1]); s += 1f / 60f) world.update(1f / 60f);
             } else if (c[0].equals("step")) {
                 world.tale.home = true;
                 world.tale.pup.away = true;

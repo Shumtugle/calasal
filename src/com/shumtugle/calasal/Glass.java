@@ -157,7 +157,7 @@ final class Glass {
         if (t < LOOK) t = LOOK;
     }
 
-    String card() { return phase == CALL ? page == 0 ? t > 0.5f ? "dark" : null : "glass" : phase == DONE && t > 4f ? broken == 0 ? "glazed.whole" : "glazed" : null; }
+    String card() { return phase == CALL ? page == 0 ? t > 0.5f ? "dark" : null : "glass" : phase == DONE && t > 4f ? "glazed" : null; }
 
     boolean waits() {
         if (phase != ERRAND || duty() == null || duty().state != Duty.WAITS) return false;

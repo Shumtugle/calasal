@@ -1,12 +1,13 @@
 // Words, and the dark glass they stand on.
 in vec2 vUv;
 uniform sampler2D uInk;
-uniform int uKind;                       // 0 words, 1 a panel, 2 a line, 3 words in chalk, 4 a leaf of paper, 5 an old seal; of a comic: 6 a picture, 7 words with a line round them, 8 a box, 9 a burst, 10 its page
+uniform int uKind;                       // 0 words, 1 a panel, 2 a line, 3 words in chalk, 4 a leaf of paper, 5 an old seal; of a comic: 6 a picture, 7 words with a line round them, 8 a box, 9 a burst, 10 its page, 11 a balloon
 uniform vec4 uInkCol;
 uniform float uWritten;                  // how much of it is written: rows, and a part of a row
 uniform float uRows;
 uniform vec2 uHalf;                      // half its size, in pixels
 uniform float uRound;
+uniform vec2 uBox, uTail;               // of a balloon: half its size; where its tail ends, from its middle
 out vec4 o;
 float grain(vec2 q) { return fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453); }
 float inkAt(vec2 q) {
@@ -38,6 +39,17 @@ void main() {
         float edge = mix(h - 0.10, h + 0.14, k * k), e = uRound / uHalf.y;
         float a = smoothstep(edge + 0.01, edge - 0.01, r);
         o = vec4(mix(uInkCol.rgb, vec3(0.05, 0.045, 0.05), smoothstep(edge - e - 0.01, edge - e + 0.01, r)), uInkCol.a * a);
+        return;
+    }
+    if (uKind == 11) {
+        vec2 q = vUv * uHalf, e = abs(q) - uBox + uRound;
+        float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - uRound;
+        // the tail: broad where it leaves the balloon, bent a little, to a point
+        float top = -uBox.y + uWritten * 2.0, t = clamp((q.y - top) / min(uTail.y - top, -1.0), 0.0, 1.0);
+        float from = clamp(uTail.x, -uBox.x + uRound * 1.3, uBox.x - uRound * 1.3), mid = mix(from, uTail.x, t) + uRound * 0.16 * sin(3.1416 * t);
+        float side = abs(q.x - mid) - uRound * 0.42 * (1.0 - t);
+        if (q.y < top && q.y > uTail.y) d = min(d, side * 0.9);
+        o = vec4(mix(uInkCol.rgb * (0.985 + 0.03 * grain(gl_FragCoord.xy * 0.5)), vec3(0.05, 0.045, 0.05), smoothstep(-uWritten - 0.6, -uWritten + 0.6, d)), uInkCol.a * smoothstep(0.75, -0.75, d));
         return;
     }
     if (uKind == 10) {

@@ -50,7 +50,7 @@ public final class Papers {
             float t = 0f;
             for (; t < 90f && !q.on(); t += 1 / 60f) w.update(1 / 60f);
             told.append(String.format(" called after %.0f s;", t));
-            for (int i = 0; i < 9000 && q.phase == Folder.CALL; i++) { w.update(1 / 60f); if (i % 40 == 39) { if (run == 1 && q.more() && i < 700) q.tell(); else w.tale.touch(); } }
+            for (int i = 0; i < 9000 && q.phase == Folder.CALL; i++) { w.update(1 / 60f); if (i % 40 == 39) w.tale.touch(); }
             if (run % 2 == 0) {
                 // from one's own hall, out at the door
                 w.house.put(false);

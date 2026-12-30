@@ -10,7 +10,7 @@ import java.util.ArrayList;
  */
 final class Crowd {
     /** Standing somewhere out of the rain; on the way between two houses. */
-    private static final int STANDS = 0, GOES = 1;
+    private static final int STANDS = 0, GOES = 1, CLERK = 2;
     private static final float SEEN = 75f;
 
     static final Folk.Look[] LOOKS = {
@@ -28,6 +28,8 @@ final class Crowd {
             new Folk.Look(0.97f, 0.98f, 0f, 0.97f).face(0xE6BC9E, 0x8A5A30, Folk.WAVY, 0.97f, 0.3f, 1.0f).coat(0x978351, 0.55f, 0f, false).legs(0x38383A, 0x414A56, 1.0f, false, 0x5F3E38, 0.36f).wet(true),
             new Folk.Look(1.02f, 1.10f, 0.6f, 1.06f).face(0xD2A080, 0x9A9690, Folk.SHORT, 1.08f, 0.9f, 1.3f).coat(0x4A4441, 0.80f, 0.45f, false).legs(0x93968E, 0x423F3B, 1.06f, false, 0x39322C, 0.17f).beard(),
             new Folk.Look(1.00f, 1.04f, 0f, 1.0f).face(0xA8714E, 0x201612, Folk.SHORT, 1.0f, 0.4f, 1.15f).coat(-1, 0f, 0f, true).legs(0x58645D, 0x46423E, 1.05f, true, 0x514137, 0.18f).with(Folk.GLOVES, 0x665D4F)};
+    /** The one who keeps the papers at the town hall, in a lilac cardigan. */
+    private static final Folk.Look PAPERS = new Folk.Look(0.96f, 0.96f, 0.1f, 0.97f).face(0xDDAB8A, 0x5A3426, Folk.BUN, 0.97f, 0.55f, 1.0f).coat(0x9C82BE, 0.80f, 0.40f, false).legs(0xF0EAE0, 0x35343E, 1.30f, false, 0x3A2C2C, 0.12f);
     static final int[] UMBRELLAS = {0xC23A30, 0x2C6E9A, 0xE0A92E, 0x25282E, 0x3E8C62};
 
     /** One of them. */
@@ -45,6 +47,15 @@ final class Crowd {
         private int to, back;
         private final boolean hood;
 
+        /** The clerk: seen only when it is called for. */
+        One(Moves moves) {
+            kind = CLERK;
+            hood = false;
+            f = new Folk(new Folk(moves, Folk.TOWN, PAPERS));
+            f.gone = true;
+            f.y = -90f;
+        }
+
         One(int kind, int look, Moves moves) {
             this.kind = kind;
             int l = look % LOOKS.length;
@@ -58,11 +69,23 @@ final class Crowd {
     // the first of each look, whom the others who look so are like
     private final Folk[] first = new Folk[LOOKS.length];
     final ArrayList<One> all = new ArrayList<One>();
+    final One clerk;
     World w;
     private int count;
     private final float[] body = new float[5], light = new float[2];
 
+    /** The clerk is there from now on, till seen off. */
+    void clerk(float x, float z, float y, float yaw) {
+        clerk.f.x = x;
+        clerk.f.y = y;
+        clerk.f.z = z;
+        clerk.f.yaw = yaw;
+        clerk.f.gone = false;
+    }
+
     Crowd(Moves moves) {
+        clerk = new One(moves);
+        all.add(clerk);
         // in the doorways: a step in, by the wall, out of the way
         int look = 0;
         for (int i = 0; i < Hall.ALL.size(); i++) {
@@ -187,6 +210,7 @@ final class Crowd {
         for (int i = 0; i < all.size(); i++) {
             One o = all.get(i);
             Folk f = o.f;
+            if (o.kind == CLERK) { if (w.folder.phase != Folder.DONE) f.gone = true; continue; }
             float ex = f.x - w.eyeX, ez = f.z - w.eyeZ, d2 = ex * ex + ez * ez;
             // a hood is for the rain
             boolean on = about(i) && (storm || !o.hood);

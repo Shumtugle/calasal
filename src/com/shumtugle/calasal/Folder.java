@@ -221,10 +221,9 @@ final class Folder {
             turn(1);
             return;
         }
-        if (phase == DONE && t < 3f) { t = 3f; return; }
+        if (phase == DONE && t < SAID) { t = SAID; w.tale.dark = 0.5f; side = Float.NaN; return; }
         if (w.tale.written < 1f) { w.tale.written = 1f; return; }
-        if (phase == CALL && page == 2) { turn(1); w.tale.written = 1f; }
-        else if (phase == CALL) errand();
+        if (phase == CALL) errand();
         else if (phase == LEAF) { phase = NONE; clear(); }
         else end();
     }
@@ -235,23 +234,9 @@ final class Folder {
         if (t < LOOK) t = LOOK;
     }
 
-    boolean more() { return phase == CALL && page == 1; }
-
-    void tell() { if (more()) turn(2); }
-
     String card() {
         if (phase == LEAF) return "leaf";
-        return phase == CALL ? page == 0 ? t > 0.5f ? "gust" : null : page == 1 ? "folder" : "sheets" : phase == DONE && t > 3f ? most() ? "folded" : "folded.even" : null;
-    }
-
-    /** Whether nobody has brought more than Freedie. */
-    private boolean most() {
-        for (int r = 0; r < RUNNERS; r++) {
-            int n = 0;
-            for (int i = 0; i < MANY; i++) if (by[i] == r + 1) n++;
-            if (n >= mine) return false;
-        }
-        return true;
+        return phase == CALL ? page == 0 ? t > 0.5f ? "gust" : null : "folder" : phase == DONE && t > SAID ? "folded" : null;
     }
 
     boolean waits() {
@@ -390,8 +375,8 @@ final class Folder {
             overhead();
             if (phase == BRING && far(hall.wx(hall.wide * 0.5f, -5f), hall.wz(hall.wide * 0.5f, -5f)) < 9f && Math.abs(w.y - hall.floor) < 2.5f && w.feet.state == Foot.GROUND && w.tale.free()) arrive();
         } else if (phase == DONE) {
-            before();
-            if (t > 3f) w.tale.written = Math.min(1f, w.tale.written + dt / 4f);
+            if (t < SAID) counted(dt); else before();
+            if (t > SAID) w.tale.written = Math.min(1f, w.tale.written + dt / 4f);
         } else if (phase == LEAF) w.tale.written = Math.min(1f, w.tale.written + dt / 4f);
         for (Racer r : racers) if (r.state != Racer.AWAY && phase != BRING && phase != RACE) r.update(dt, 8f);
         for (Racer r : racers) if (r.state != Racer.AWAY && (r.x - w.eyeX) * (r.x - w.eyeX) + (r.z - w.eyeZ) * (r.z - w.eyeZ) < 220f * 220f) r.pose(dt);
@@ -618,6 +603,55 @@ final class Folder {
         for (int k = 0; k < 11; k++) m[k] *= big;
         return true;
     }
+
+    /** How long the one from the town hall is seen and heard; when it says it. */
+    private static final float SAID = 6.6f, SAYS = 2.3f;
+
+    /** Out at the door comes the one who keeps the papers, in lilac, and has counted them. */
+    private void counted(float dt) {
+        if (w.crowd == null) { t = SAID; return; }
+        Folk f = w.crowd.clerk.f;
+        float c = hall.wide * 0.5f, k = ease(t / SAID);
+        if (side != side) {
+            // seen past the giant's shoulder from whichever side no lamp stands before either, nor one of the three
+            float good = -99f;
+            for (int i = 0; i <= 20; i++) {
+                float u = c - 5f + 0.5f * i, way = u < c ? 1f : -1f, v = -0.12f * Math.abs(Math.abs(u - c) - 2.2f);
+                float ax = hall.wx(u, STANDS - 3.6f), az = hall.wz(u, STANDS - 3.6f);
+                for (int n = 0; n < 2; n++) {
+                    float bx = hall.wx(n == 0 ? c - 0.7f * way : c + 1.5f * way, n == 0 ? STANDS : STANDS + 2.2f), bz = hall.wz(n == 0 ? c - 0.7f * way : c + 1.5f * way, n == 0 ? STANDS : STANDS + 2.2f);
+                    v -= clutter(ax, az, bx, bz);
+                }
+                for (Racer r : racers) if (Math.hypot(r.x - ax, r.z - az) < 2.6f) v -= 2f;
+                if (v > good) { good = v; side = u; }
+            }
+            float way = side < c ? 1f : -1f;
+            w.put(hall.wx(c - 0.7f * way, STANDS), hall.wz(c - 0.7f * way, STANDS), hall.yaw + 3.14159f + 0.25f * way);
+            w.feet.place();
+            w.crowd.clerk(hall.wx(c + 0.3f * way, COMES), hall.wz(c + 0.3f * way, COMES), hall.floor, hall.yaw);
+        }
+        float way = side < c ? 1f : -1f;
+        if (t < 2f) f.walk(dt, hall.wx(c + 1.5f * way, STANDS + 2.2f), hall.wz(c + 1.5f * way, STANDS + 2.2f), 1.6f); else f.live(dt, w.x, w.z);
+        f.y += (Solid.floor(f.x, f.z, f.y + 0.6f) - f.y) * Math.min(1f, dt * 12f);
+        f.slack = false;
+        if (t > SAYS && t < SAID - 0.5f) w.tale.says("counted", f.x, f.y + 1.72f, f.z, Math.min(1f, Math.min((t - SAYS) * 5f, (SAID - 0.5f - t) * 4f)));
+        float u = side + 0.3f * k * way;
+        look(hall.wx(u, STANDS - 3.6f), w.y + 2.5f, hall.wz(u, STANDS - 3.6f), hall.wx(c + 0.6f * way, STANDS + 2f), hall.floor + 1.55f, hall.wz(c + 0.6f * way, STANDS + 2f), 0.95f);
+        if (t + dt >= SAID) { side = Float.NaN; w.tale.dark = 0.5f; }
+    }
+
+    /** How much stands between one spot and another, or close beside the way: walls, lamps. */
+    private float clutter(float ax, float az, float bx, float bz) {
+        float v = 1f - Solid.open(ax, hall.floor + 2f, az, bx, hall.floor + 1.5f, bz, 0.2f), dx = bx - ax, dz = bz - az, d = (float) Math.sqrt(dx * dx + dz * dz);
+        for (int l = 0; l + 2 < Quarter.lights.length; l += 3) {
+            float px = Quarter.lights[l] - ax, pz = Quarter.lights[l + 2] - az, on = (px * dx + pz * dz) / d, off = Math.abs(px * dz - pz * dx) / d;
+            if (on > -0.3f && on < d + 0.5f && off < 0.5f + 0.12f * Math.max(0f, on)) v += 2f;
+        }
+        return v;
+    }
+
+    /** How far before the town hall's front Freedie stands, and where the door is one comes out at. */
+    private static final float STANDS = -5.6f, COMES = -1.2f;
 
     /** Before the town hall: Freedie, the three, the crest over the door, the helicopter going off over the roof. */
     private void before() {

@@ -43,15 +43,15 @@ public final class Ride {
             w.put(o[0], o[1], 0f);
             w.tale.home = true;
             w.tale.pup.away = true;
-            w.tale.step = Prologue.GIVEN;
+            w.tale.step = Prologue.CALLED;
             w.tale.t = 1f;
             w.tale.written = 1f;
             float t = 0f, near = 99f, stood = 0f, card = -1f, on = -1f, there = -1f;
             boolean jammed = false;
-            String way = "GIVEN";
+            String way = "CALLED";
             for (int i = 0; i < 60 * 150 && there < 0f; i++) {
                 int was = w.tale.step;
-                if (was == Prologue.GIVEN && i == 30 || was == Prologue.CALLED && i % 90 == 0) w.press(400, 900);
+                if (was == Prologue.CALLED && i % 90 == 0) w.press(400, 900);
                 if (was == Prologue.CALLED && w.tale.card() != null && card < 0f) card = t;
                 if (was == Prologue.OVER && !w.tale.rode) {
                     w.yaw = (float) Math.atan2(d.car.x - w.x, -(d.car.z - w.z));

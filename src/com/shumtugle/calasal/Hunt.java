@@ -189,8 +189,7 @@ final class Hunt {
         }
         if (phase == DONE && t < 2.6f) { t = 2.6f; return; }
         if (w.tale.written < 1f) { w.tale.written = 1f; return; }
-        if (phase == CALL && page == 2) { turn(1); w.tale.written = 1f; }
-        else if (phase == CALL) errand();
+        if (phase == CALL) errand();
         else end();
     }
 
@@ -199,12 +198,7 @@ final class Hunt {
         w.tale.written = 0f;
     }
 
-    /** Whether there is more to be told; and that it be told. */
-    boolean more() { return phase == CALL && page == 1; }
-
-    void tell() { if (more()) turn(2); }
-
-    String card() { return phase == CALL ? page == 0 ? null : page == 1 ? "hunt" : "story" : phase == DONE && t > 2.6f ? "caught" : null; }
+    String card() { return phase == CALL ? page == 0 ? null : "hunt" : phase == DONE && t > 2.6f ? "caught" : null; }
 
     /** Whether the one on duty waits near enough to be the way there. */
     boolean waits() {

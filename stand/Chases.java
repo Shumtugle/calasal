@@ -121,7 +121,7 @@ public final class Chases {
         for (; t < 400f && w.hunt.phase != Hunt.ON; t += 1 / 60f) {
             if (w.hunt.phase != phase || w.hunt.page != page) { phase = w.hunt.phase; page = w.hunt.page; told.append(String.format(" %d/%d at %.0f", phase, page, t)); }
             int f = Math.round(t * 60f);
-            if (w.hunt.held() && (touches || w.hunt.phase == Hunt.CALL && w.tale.written >= 1f && w.hunt.page > 0) && f % 40 == 39) { if (run % 4 == 1 && w.hunt.more() && t < 30f) w.hunt.tell(); else w.tale.touch(); }
+            if (w.hunt.held() && (touches || w.hunt.phase == Hunt.CALL && w.tale.written >= 1f && w.hunt.page > 0) && f % 40 == 39) w.tale.touch();
             if (w.hunt.phase == Hunt.ERRAND && Loft.up(w.x, w.y, w.z)) {
                 // down first
                 if (w.offer.what == Offer.LIFT && !w.feet.led() && f % 60 == 0) { w.release(); w.offer.take(); }
