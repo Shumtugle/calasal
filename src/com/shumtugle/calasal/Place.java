@@ -33,7 +33,7 @@ final class Place {
     final Mesh[] leaf = {Town.leaf(1f), Town.leaf(-1f)};
     /** Freedie's own door, two leaves of it; the panes of that house. */
     final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
-    final Mesh[] panes = new Mesh[2];
+    final Mesh[] panes = new Mesh[3];
     /** The green one at home; its book. */
     Brum host;
     /** The black one that plays on the ice. */
@@ -284,6 +284,7 @@ final class Place {
         paths = new Paths();
         panes[0] = Home.panes();
         panes[1] = Loft.panes();
+        panes[2] = Council.panes();
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {
             car[i] = Mesh.join(new Mesh[]{car[i], atWheel[i][0]});

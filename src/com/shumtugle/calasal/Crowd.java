@@ -210,7 +210,7 @@ final class Crowd {
         for (int i = 0; i < all.size(); i++) {
             One o = all.get(i);
             Folk f = o.f;
-            if (o.kind == CLERK) { if (w.folder.phase != Folder.DONE) f.gone = true; continue; }
+            if (o.kind == CLERK) { keeps(f, dt); continue; }
             float ex = f.x - w.eyeX, ez = f.z - w.eyeZ, d2 = ex * ex + ez * ez;
             // a hood is for the rain
             boolean on = about(i) && (storm || !o.hood);
@@ -234,6 +234,27 @@ final class Crowd {
             }
             go(o, dt, storm, on, d2);
         }
+    }
+
+    // how long one has been before the counter; what is said to one who comes for nothing
+    private float before;
+    private String line;
+
+    /** She who keeps the papers: at her counter, whenever one is near enough to see it. */
+    private void keeps(Folk f, float dt) {
+        if (Council.lot == null || Math.abs(Council.lot.mx - w.eyeX) + Math.abs(Council.lot.mz - w.eyeZ) > 70f) { f.gone = true; before = 0f; return; }
+        // the folder is given her: that is told elsewhere
+        if (w.folder.phase == Folder.DONE) { before = 99f; return; }
+        Lot a = Council.lot;
+        if (f.gone) clerk(a.wx(Council.CLERK_U, Council.CLERK_V), a.wz(Council.CLERK_U, Council.CLERK_V), a.floor, a.yaw + 1.5708f);
+        f.slack = false;
+        boolean here = w.foot && Council.papers(w.x, w.y, w.z);
+        // whoever comes in is looked at; else there is something to read on the counter
+        if (here) f.live(dt, w.x, w.z); else f.live(dt, a.wx(3f, Council.CLERK_V + 0.5f * M4.sin(w.time * 0.13f)), a.wz(3f, Council.CLERK_V + 0.5f * M4.sin(w.time * 0.13f)));
+        if (!here || w.folder.phase == Folder.BRING || !w.tale.free() || w.tale.cam != null) { if (!here && before > 0f) before = Math.max(0f, Math.min(4.5f, before) - dt * 0.4f); return; }
+        if (before == 0f) line = !w.folder.done ? "sophia.hello" : w.folder.found ? "sophia.found" : "sophia.twelve";
+        before += dt;
+        if (line != null && before > 0.7f && before < 4.4f) w.tale.says(line, f.x, f.y + 1.9f, f.z, Math.min(1f, Math.min((before - 0.7f) * 5f, (4.4f - before) * 4f)));
     }
 
     private void go(One o, float dt, boolean storm, boolean on, float d2) {

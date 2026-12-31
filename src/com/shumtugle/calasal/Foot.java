@@ -248,7 +248,7 @@ final class Foot {
 
         // the pace; in the air it is kept
         if (slides < SLIDE_LONG && state == GROUND) w.speed = Math.max(w.speed - 3f * dt, 2f);
-        else if (runs) w.speed += (Math.min(RUN, w.heat.top()) - w.speed) * Math.min(1f, dt * PICK_UP);
+        else if (runs) w.speed += (Math.min(Council.in(w.x, w.y, w.z) ? Council.papers(w.x, w.y, w.z) ? 3.6f : 6.2f : RUN, w.heat.top()) - w.speed) * Math.min(1f, dt * PICK_UP);
         else if (state != AIR) w.speed = Math.max(0f, w.speed - BRAKE * dt);
         if (state == SWIM) w.speed = Math.min(w.speed, SWIM_TOP);
         else if (state == GROUND && w.speed > WADE && w.water(w.x, w.z) - w.y > 0.5f) w.speed += (WADE - w.speed) * Math.min(1f, dt * 6f);
@@ -462,7 +462,7 @@ final class Foot {
     }
 
     /** Whether the sky is over one. */
-    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z) && !Loft.in(w.x, w.y + 1f, w.z) && !Arena.in(w.x, w.y + 1f, w.z); }
+    private boolean open() { return Hall.by(w.x, w.y + 1f, w.z) == null && !Home.in(w.x, w.y + 1f, w.z) && !Loft.in(w.x, w.y + 1f, w.z) && !Arena.in(w.x, w.y + 1f, w.z) && !Council.in(w.x, w.y + 1f, w.z); }
 
     /** Whether there is room for one ahead, so far to the right of straight on. */
     private boolean passes(float turn) {

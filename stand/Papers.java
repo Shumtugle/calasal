@@ -20,7 +20,8 @@ public final class Papers {
         if (!w.down) w.press(500f, 1500f);
         float to = (float) Math.IEEEremainder(Math.atan2(o[0] - w.x, -(o[2] - w.z)) - w.yaw, 2 * Math.PI), wobble = kind == 1 ? 0.35f * M4.sin(f * 0.021f) : 0f;
         w.yaw += Math.max(-0.08f, Math.min(0.08f, to + wobble));
-        if (kind > 1) return;
+        // right under one: one lets oneself fall, and does not leap over it again and again
+        if (kind > 1 || o[1] < w.y - 6f && Math.hypot(o[0] - w.x, o[2] - w.z) < 7f) return;
         float s = M4.sin(w.yaw), c = M4.cos(w.yaw), under = Solid.floor(w.x + s * 2.6f, w.z - c * 2.6f, w.y + 1f), here = Solid.floor(w.x + s * 2.6f, w.z - c * 2.6f, w.y + 9f);
         if (w.feet.state == Foot.GROUND && g != Offer.LIFT && (under < w.y - 3f && o[1] > w.y - 12f && f % (kind == 1 ? 25 : 3) == 0 || here > w.y + 0.7f && f % 20 == 0)) w.jump();
         if (w.feet.state == Foot.AIR && under < w.y - 3f && f % (kind == 1 ? 34 : 24) == 0 && o[1] > w.y - 14f) w.jump();
@@ -34,7 +35,7 @@ public final class Papers {
         w.shore = p; w.brum = p.brum; w.folk = p.folk; w.crowd = p.crowd; w.cars = p.cars;
         w.cars.w = w; w.crowd.w = w; w.tale.pup = p.pup; w.hunt.bring(p.runners, p.streets); w.folder.bring(p.runners);
         w.screen(1096, 2560); w.landing(); w.mood(World.DAY);
-        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = true; w.tale.pup.away = true; w.tale.step = Prologue.OVER;
+        w.rink.invited = w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = true; w.tale.pup.away = true; w.tale.step = Prologue.OVER;
         Folder q = w.folder;
         for (int i = 0; i < Folder.ALL; i++) System.out.printf("sheet %d at %.0f %.1f %.0f%s", i + 1, q.at[i][0], q.at[i][1], q.at[i][2], i % 4 == 3 ? "\n" : "; ");
         String[] who = {"a good thumb", "a poor one", "one that never leaps", "nobody", "one who dawdles"};
@@ -52,8 +53,7 @@ public final class Papers {
             told.append(String.format(" called after %.0f s;", t));
             for (int i = 0; i < 9000 && q.phase == Folder.CALL; i++) { w.update(1 / 60f); if (i % 40 == 39) w.tale.touch(); }
             if (run % 2 == 0) {
-                // from one's own hall, out at the door
-                w.house.put(false);
+                // where the call has put one: on the terrace, by the lift
                 if (kind == 2) { w.put(Loft.base.wx(1.6f, 4.6f), Loft.base.wz(1.6f, 4.6f), 0f); w.y = Loft.lot.floor + 0.02f; w.feet.place(); }
             } else { w.put(Quarter.workshop.wx(17f, -11f), Quarter.workshop.wz(17f, -11f), 0f); w.feet.place(); }
             int f = 0;

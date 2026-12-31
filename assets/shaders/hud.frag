@@ -231,6 +231,13 @@ void main() {
             d = abs(d + 0.035) - 0.035;
             for (int i = 0; i < 3; i++) d = min(d, max(abs(p.x + 0.02) - 0.17, abs(p.y + 0.22 - 0.17 * float(i)) - 0.026));
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 29 && uWhat == 6) {
+            // a folder, a tab on its back board, a string round it
+            float d = max(abs(p.x) - 0.44, abs(p.y + 0.04) - 0.29);
+            d = min(d, max(abs(p.x + 0.24) - 0.17, abs(p.y - 0.29) - 0.075));
+            d = max(d, 0.024 - abs(p.y - 0.10));
+            d = max(d, 0.020 - abs(p.x - 0.20));
+            a = smoothstep(e, 0.0, d - 0.01);
         } else if (uValue == 17 && uWhat == 6) {
             // the town's shield, three towers over it
             float side = 0.36 * sqrt(clamp((p.y + 0.52) / 0.42, 0.0, 1.0));

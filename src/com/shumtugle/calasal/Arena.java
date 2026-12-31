@@ -362,23 +362,6 @@ final class Arena extends Rooms {
         m.day = 0f;
     }
 
-    /** Four corners in a plane across the hall, seen from the side the way points along it. */
-    private void corners(float way, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz) {
-        float[] p = {ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz};
-        int first = m.verts;
-        for (int i = 0; i < 4; i++) {
-            m.open = glow(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0f, 0f, way);
-            m.day = day(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0f, 0f, way);
-            m.corner(p[i * 3], W + p[i * 3 + 1], F + p[i * 3 + 2], 0f, 0f, way, p[i * 3], p[i * 3 + 1]);
-        }
-        m.open = 1f;
-        m.day = 0f;
-        // which way round they are given decides which way the triangles go
-        float turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-        if (turn * way > 0f) { m.tri(first, first + 1, first + 2); m.tri(first, first + 2, first + 3); }
-        else { m.tri(first, first + 2, first + 1); m.tri(first, first + 3, first + 2); }
-    }
-
     /** Three rows of benches down each side; of boards, on boxes. */
     private void stands() {
         for (int s = 0; s < 2; s++) for (int k = 0; k < 3; k++) {

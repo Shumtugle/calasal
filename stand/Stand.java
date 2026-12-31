@@ -154,6 +154,21 @@ public final class Stand {
                     k.enter();
                 }
                 System.out.printf("  at %.0f %.0f, %.0f km/h, thuds %d%n", k.car.x, k.car.z, k.v * 3.6f, k.thuds);
+            } else if (c[0].equals("council")) {
+                // council in U V Y DEG: in the town hall, there in its frame, on a floor so high; council eye U Y V TU TY TV
+                Lot at = Council.lot;
+                if (c[1].equals("in")) {
+                    world.held5 = null;
+                    world.put(at.wx(f(c[2]), f(c[3])), at.wz(f(c[2]), f(c[3])), at.yaw + (float) Math.toRadians(f(c[5])));
+                    world.y = at.floor + f(c[4]) + 0.02f;
+                    world.feet.place();
+                    world.eye.cut();
+                    for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                } else {
+                    float ex = at.wx(f(c[2]), f(c[4])), ez = at.wz(f(c[2]), f(c[4])), qx = at.wx(f(c[5]), f(c[7])) - ex, qz = at.wz(f(c[5]), f(c[7])) - ez;
+                    world.held5 = new float[]{ex, at.floor + f(c[3]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[6]) - f(c[3]), Math.sqrt(qx * qx + qz * qz))};
+                    world.look5();
+                }
             } else if (c[0].equals("rink")) {
                 // rink: before its doors; rink eye U Y V TU TY TV: the eye in its frame; rink in V: within, so deep; rink on S: on the ice for so long; rink auto S: a robot plays; rink to A B S; rink drag X0 Y0 X1 Y1 S
                 Rink k = world.rink;
@@ -295,7 +310,7 @@ public final class Stand {
                     world.y = one.y;
                     world.feet.place();
                     for (int i = 0; i < 4; i++) world.update(1f / 60f);
-                } else for (float s = 0f; s < Float.parseFloat(c[1]); s += 1f / 60f) world.update(1f / 60f);
+                } else for (float s = 0f; s < Float.parseFloat(c[1]); s += 1f / 60f) { world.update(1f / 60f); if (world.comic.take || world.comic.open && Math.round(s * 60f) % 20 == 0) r.frame(1f / 60f); }
             } else if (c[0].equals("sheet")) {
                 // sheet K BACK: in the race, so far before the K-th sheet, the three about; sheet end: before the town hall
                 Folder q = world.folder;
@@ -303,7 +318,8 @@ public final class Stand {
                     q.phase = Folder.RACE;
                     for (int i = 0; i < Folder.MANY; i++) if (q.has[i] == 0) q.has[i] = i % 3 == 2 ? 2 : 1;
                     world.update(1f / 60f);
-                    world.put(Quarter.hall.wx(Quarter.hall.wide * 0.5f, -5f), Quarter.hall.wz(Quarter.hall.wide * 0.5f, -5f), Quarter.hall.yaw);
+                    world.put(Quarter.hall.wx(Council.STAND_U + 0.6f, Council.STAND_V), Quarter.hall.wz(Council.STAND_U + 0.6f, Council.STAND_V), Quarter.hall.yaw);
+                    world.y = Quarter.hall.floor + 0.02f;
                     world.feet.place();
                     for (int i = 0; i < 20; i++) world.update(1f / 60f);
                 } else {

@@ -705,7 +705,7 @@ final class Render {
             case 9: {
                 for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
                 for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
-                for (int k = 0; k < 2; k++) vPanes[k] = put(place.panes[k], null);
+                for (int k = 0; k < 3; k++) vPanes[k] = put(place.panes[k], null);
                 for (int k = 0; k < 2; k++) vBoard[k] = put(place.board[k], null);
                 return true;
             }
@@ -1492,9 +1492,9 @@ final class Render {
     private void panes() {
         if (w.cars == null) return;
         Program p = null;
-        for (int k = 0; k < 2; k++) {
-            Lot a = k == 0 ? Home.lot : Loft.lot;
-            if (a == null || Math.abs(w.eyeX - a.mx) + Math.abs(w.eyeZ - a.mz) > 150f || !seen((k == 0 ? a : Loft.base).box, 0)) continue;
+        for (int k = 0; k < 3; k++) {
+            Lot a = k == 0 ? Home.lot : k == 1 ? Loft.lot : Council.lot;
+            if (a == null || Math.abs(w.eyeX - a.mx) + Math.abs(w.eyeZ - a.mz) > 150f || !seen((k == 1 ? Loft.base : a).box, 0)) continue;
             if (p == null) p = clear();
             draw(vPanes[k], place.panes[k].count);
         }
@@ -1604,17 +1604,26 @@ final class Render {
         for (Racer a : f.racers) {
             float dx = a.x - w.eyeX, dz = a.z - w.eyeZ, d = dx * dx + dz * dz;
             if (a.state == Racer.AWAY || d > (shade ? 180f : 200f * 200f) || !shade && !seen(a.x, a.y + 1.2f, a.z, 1.8f)) continue;
+            if (!shade) inside(p, a.x, a.y, a.z);
             for (int i = 0; i < vRunner[a.who].length; i++) if (a.b.on[i] != null) {
                 p.matrix("uPut", a.b.put[i]);
                 draw(vRunner[a.who][i], a.b.on[i].count);
             }
         }
+        if (!shade) p.set("uIn", 0f, 0f);
         if (!shade) {
             for (int i = 0; i < Folder.ALL; i++) if (f.sheet(i, turned)) {
                 float dx = turned[12] - w.eyeX, dz = turned[14] - w.eyeZ;
                 if (dx * dx + dz * dz > 170f * 170f || !seen(turned[12], turned[13], turned[14], 1f)) continue;
                 p.matrix("uPut", turned);
                 draw(vPaper, place.paper.count);
+            }
+            if (f.given(turned)) {
+                float x = turned[12], y = turned[13], z = turned[14];
+                inside(p, x, y, z);
+                p.matrix("uPut", turned);
+                draw(vFolder, place.boards.count);
+                p.set("uIn", 0f, 0f);
             }
             if (f.falling()) {
                 M4.place(turned, f.thing[0], f.thing[1], f.thing[2], f.t * 3f, f.t * 5f, 0.4f);
@@ -1725,7 +1734,7 @@ final class Render {
     }
 
     private int brow, vRead;
-    private final int[] vPanes = new int[2];
+    private final int[] vPanes = new int[3];
     private int[] vHost;
     private final int[] vOwn = new int[2], vPlate = new int[2];
 
@@ -1794,7 +1803,7 @@ final class Render {
     private void inside(Program p, float x, float y, float z) {
         Hall h = Hall.by(x, y, z);
         in[0] = in[1] = 0f;
-        if (h != null) h.light(x, z, in); else if (Loft.in(x, y, z)) Loft.light(x, y, z, in); else if (Arena.in(x, y, z)) Arena.light(x, y, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
+        if (h != null) h.light(x, z, in); else if (Loft.in(x, y, z)) Loft.light(x, y, z, in); else if (Arena.in(x, y, z)) Arena.light(x, y, z, in); else if (Council.in(x, y, z)) Council.light(x, y, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
         p.set("uIn", in[0], in[1]);
     }
 
@@ -2352,6 +2361,7 @@ final class Render {
                 Lot a = Quarter.workshop;
                 pRain.set("uDry", a.mx, a.mz, M4.cos(a.yaw), M4.sin(a.yaw)).set("uDryBy", a.wide * 0.5f, a.deep * 0.5f, a.floor + 9f);
             } else if (Arena.near(w.eyeX, w.eyeZ, 44f)) pRain.set("uDry", Arena.lot.mx, Arena.lot.mz, M4.cos(Arena.lot.yaw), M4.sin(Arena.lot.yaw)).set("uDryBy", Arena.WIDE * 0.5f, Arena.DEEP * 0.5f, Arena.lot.floor + 9f);
+            else if (Council.near(w.eyeX, w.eyeZ, 44f)) pRain.set("uDry", Council.lot.mx, Council.lot.mz, M4.cos(Council.lot.yaw), M4.sin(Council.lot.yaw)).set("uDryBy", Council.WIDE * 0.5f, Council.DEEP * 0.5f, Council.lot.floor + 14f);
             else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
             else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
             glBindVertexArray(vNone);
@@ -2990,7 +3000,7 @@ final class Render {
         if (q.said != null && !w.book.open && !w.comic.open) aloud(u);
         if (w.book.open) { book(u); hint = null; hinted = 0f; return; }
         if (w.comic.open) { over(u); hint = null; hinted = 0f; return; }
-        if ("brief".equals(card) || "gust".equals(card) || "dark".equals(card)) {
+        if ("brief".equals(card) || "dark".equals(card)) {
             // two lines under a living picture, with nothing round them
             int[] b = page(card, u * 0.80f, Math.round(sw * 0.88f), Letters.PLAIN, true);
             float y = sh * (aspect < 1f ? 0.80f : 0.76f), in = Math.min(1f, q.t * 3f);

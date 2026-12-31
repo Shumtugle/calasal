@@ -295,10 +295,12 @@ void main() {
             return;
         } else if (flag == 10) {
             // indoors: lit by its lamps, worked out when it was built; by the door, by the day
-            float worn = layer == 3 ? 0.32 : layer == 6 ? 0.38 : 1.0;
-            n = bend(n, t, b, r.xy * 2.0 - 1.0, layer == 6 ? 0.10 : 0.8 * worn);
+            // (straight up the sky's picture has its pole: what is flat asks it one question, not many near ones)
+            // polished stone is smooth, a carpet has no grain of plaster
+            float raw = layer == 3 ? smoothstep(0.25, 0.65, rough) * step(rough, 0.965) : 1.0, worn = layer == 3 ? 0.32 * mix(0.25, 1.0, raw) : layer == 6 ? 0.38 : 1.0;
+            n = bend(n, t, b, r.xy * 2.0 - 1.0, layer == 6 ? 0.10 : 0.8 * worn * mix(0.15, 1.0, raw));
             base *= mix(vec3(0.80), lin(a.rgb) * 1.25, worn) * (0.90 + 0.18 * vnoise(vPos * vec3(0.5, 0.35, 0.5)));
-            vec3 rd = reflect(-v, n), day = skyAt(normalize(n + vec3(0.0, 0.2, 0.0)), uSkyLod - 2.0) * vDay;
+            vec3 rd = reflect(-v, n), day = skyAt(normalize((raw < 0.5 || layer == 3 && abs(vNormal.y) > 0.97 ? normalize(vNormal) : n) + vec3(0.0, 0.2, 0.0)), uSkyLod - 2.0) * vDay;
             float k = 0.86 + 0.28 * dot(n, normalize(vec3(0.3, 1.0, 0.2))) * (1.0 - abs(normalize(vNormal).y)), f = (0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0)) * (1.0 - rough);
             c = base * (uRoom * vTint.a * k * 1.7 + day) * mix(1.0, r.z, worn) + (uRoom * vTint.a * 0.8 + skyAt(rd, 5.0) * vDay) * f;
             float sun = vDay > 0.02 ? sunAt(vPos, normalize(vNormal)) : 0.0;

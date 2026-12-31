@@ -19,6 +19,7 @@ final class Civic {
 
     static void build(Town t) {
         Civic c = new Civic(t.m);
+        Council.lot = Quarter.hall;
         c.put(Quarter.hall);
         c.hall(Quarter.hall);
         c.put(Quarter.concert);
@@ -48,9 +49,12 @@ final class Civic {
      * A wall with round-headed openings in it: the middle of each, half its breadth, its foot, where
      * it begins to round; so thick, its reveals with it; looking at the street, and, if it is seen so, from within.
      */
-    private void arches(float x0, float x1, float y0, float y1, float z, float thick, float[] mid, float half, float foot, float spring, boolean both) {
+    private void arches(float x0, float x1, float y0, float y1, float z, float thick, float[] mid, float half, float foot, float spring, boolean both) { arches(x0, x1, y0, y1, z, thick, mid, half, foot, spring, 0, both ? 1 : 0); }
+
+    /** The same: of its two faces the first and the last there are, 0 the street's, 1 the inner. */
+    private void arches(float x0, float x1, float y0, float y1, float z, float thick, float[] mid, float half, float foot, float spring, int one, int last) {
         int n = 12;
-        for (int f = 0; f < (both ? 2 : 1); f++) {
+        for (int f = one; f <= last; f++) {
             float w = f == 0 ? -1f : 1f, q = f == 0 ? z : z + thick, from = x0;
             for (int i = 0; i <= mid.length; i++) {
                 float to = i < mid.length ? mid[i] - half : x1;
@@ -63,7 +67,7 @@ final class Civic {
                     double a = Math.PI * (1 - k / (double) n), b = Math.PI * (1 - (k + 1) / (double) n);
                     float xa = mid[i] + half * (float) Math.cos(a), ya = spring + half * (float) Math.sin(a), xb = mid[i] + half * (float) Math.cos(b), yb = spring + half * (float) Math.sin(b);
                     if (w < 0f) m.quad(xb, yb, q, xa, ya, q, xa, y1, q, xb, y1, q); else m.quad(xa, ya, q, xb, yb, q, xb, y1, q, xa, y1, q);
-                    if (f == 0) m.quad(xa, ya, z, xb, yb, z, xb, yb, z + thick, xa, ya, z + thick);
+                    if (f == one) m.quad(xa, ya, z, xb, yb, z, xb, yb, z + thick, xa, ya, z + thick);
                 }
             }
         }
@@ -95,6 +99,11 @@ final class Civic {
 
     /** Glass in such an opening, with bars. */
     private void pane(float mid, float half, float foot, float spring, float z, int seed) {
+        glass(mid, half, foot, spring, z, seed);
+        bars(mid, half, foot, spring, z);
+    }
+
+    private void glass(float mid, float half, float foot, float spring, float z, int seed) {
         m.of(Mesh.PLASTER, seed * 7919 & 0xFFFFFF, 0.06f, Mesh.GLASS);
         m.open = 0.8f;
         flat(mid - half, foot, mid + half, spring, z, -1f);
@@ -107,6 +116,19 @@ final class Civic {
             last = e;
         }
         m.open = 1f;
+    }
+
+    /** Thinner ones, for a window that is seen through: from the hall they stand before the whole street. */
+    private void lattice(float mid, float half, float foot, float spring, float z) {
+        m.of(Mesh.WOOD, 0xE8E0CE, 0.6f, Mesh.DULL);
+        m.box(mid - 0.03f, foot, z - 0.04f, mid + 0.03f, spring + half, z + 0.04f);
+        m.box(mid - half, spring - 0.03f, z - 0.04f, mid + half, spring + 0.03f, z + 0.04f);
+        for (int k = 1; k < 3; k++) m.box(mid - half, foot + (spring - foot) * k / 3f - 0.015f, z - 0.02f, mid + half, foot + (spring - foot) * k / 3f + 0.015f, z + 0.02f);
+        for (int s = -1; s <= 1; s += 2) m.box(mid + s * half * 0.5f - 0.015f, foot, z - 0.02f, mid + s * half * 0.5f + 0.015f, spring + half * 0.86f, z + 0.02f);
+        for (int s = -1; s <= 1; s += 2) m.box(Math.min(mid + s * half, mid + s * (half - 0.05f)), foot, z - 0.04f, Math.max(mid + s * half, mid + s * (half - 0.05f)), spring, z + 0.04f);
+    }
+
+    private void bars(float mid, float half, float foot, float spring, float z) {
         m.of(Mesh.WOOD, 0x5A4636, 0.6f, Mesh.DULL);
         for (int k = -1; k <= 1; k++) m.box(mid + k * half * 0.5f - 0.03f, foot, z - 0.05f, mid + k * half * 0.5f + 0.03f, spring + (k == 0 ? half : half * 0.86f), z - 0.01f);
         for (float y = foot + 0.9f; y < spring + 0.1f; y += 0.95f) m.box(mid - half, y - 0.03f, z - 0.05f, mid + half, y + 0.03f, z - 0.01f);
@@ -114,14 +136,21 @@ final class Civic {
 
     /** A window with a straight head: its stone round it, glass, bars. */
     private void window(float mid, float half, float y0, float y1, float z, int seed) {
+        m.of(Mesh.PLASTER, seed * 7919 & 0xFFFFFF, 0.06f, Mesh.GLASS);
+        float was = m.open;
+        m.open = 0.8f;
+        flat(mid - half, y0, mid + half, y1, z - 0.02f, -1f);
+        m.open = was;
+        sash(mid, half, y0, y1, z);
+    }
+
+    /** What is round such a window, and across it. */
+    private void sash(float mid, float half, float y0, float y1, float z) {
         m.of(Mesh.GRANITE, STONE, 0.8f, Mesh.DULL);
         m.box(mid - half - 0.2f, y0 - 0.16f, z - 0.12f, mid + half + 0.2f, y0, z + 0.02f);
         m.box(mid - half - 0.2f, y1, z - 0.1f, mid + half + 0.2f, y1 + 0.22f, z + 0.02f);
         m.box(mid - half - 0.18f, y0, z - 0.06f, mid - half, y1, z + 0.02f);
         m.box(mid + half, y0, z - 0.06f, mid + half + 0.18f, y1, z + 0.02f);
-        m.of(Mesh.PLASTER, seed * 7919 & 0xFFFFFF, 0.06f, Mesh.GLASS);
-        m.open = 0.8f;
-        flat(mid - half, y0, mid + half, y1, z - 0.02f, -1f);
         m.open = 1f;
         m.of(Mesh.PLASTER, 0xF2EBDC, 0.6f, Mesh.DULL);
         m.box(mid - 0.03f, y0, z - 0.05f, mid + 0.03f, y1, z - 0.02f);
@@ -228,36 +257,52 @@ final class Civic {
         m.open = 0.45f;
         m.quad(0f, one - 0.4f, deep, 0f, one - 0.4f, 0.7f, w, one - 0.4f, 0.7f, w, one - 0.4f, deep);
         m.of(Mesh.PLASTER, 0xEFD9AE, 0.88f, Mesh.DULL);
-        flat(0f, 0f, w, one, deep, -1f);
+        // that wall, but for its door and its windows
+        float[][] gaps = {{five[0] - 0.9f, five[0] + 0.9f, 0.9f, 3.2f}, {five[1] - 0.9f, five[1] + 0.9f, 0.9f, 3.2f}, {mid - Council.DOOR_HALF, mid + Council.DOOR_HALF, 0f, Council.DOOR_HIGH}, {five[3] - 0.9f, five[3] + 0.9f, 0.9f, 3.2f}, {w, w, 0f, 0f}};
+        float from = 0f;
+        for (float[] g : gaps) {
+            flat(from, 0f, g[0], one, deep, -1f);
+            flat(g[0], 0f, g[1], g[2], deep, -1f);
+            flat(g[0], g[3], g[1], one, deep, -1f);
+            from = g[1];
+        }
         m.quad(0.02f, 0f, deep, 0.02f, 0f, 0.7f, 0.02f, one, 0.7f, 0.02f, one, deep);
         m.quad(w - 0.02f, 0f, 0.7f, w - 0.02f, 0f, deep, w - 0.02f, one, deep, w - 0.02f, one, 0.7f);
         for (int i = 0; i < 5; i++) if (i == 2) {
-            // the great door, shut
-            m.of(Mesh.WOOD, 0x3F5B55, 0.5f, Mesh.DULL);
+            // the great door stands open: stone round it, a step of light on the floor before it
+            m.of(Mesh.GRANITE, STONE, 0.8f, Mesh.DULL);
             m.open = 0.6f;
-            m.box(five[i] - 1.35f, 0f, deep - 0.12f, five[i] - 0.03f, 3.3f, deep);
-            m.box(five[i] + 0.03f, 0f, deep - 0.12f, five[i] + 1.35f, 3.3f, deep);
-            for (int k = -1; k <= 1; k += 2) for (int j = 0; j < 3; j++) m.box(five[i] + k * 0.7f - 0.42f, 0.35f + 1.0f * j, deep - 0.17f, five[i] + k * 0.7f + 0.42f, 1.15f + 1.0f * j, deep - 0.11f);
-            m.of(Mesh.PLASTER, 0xC9A24A, 0.3f, Mesh.METAL);
-            for (int k = -1; k <= 1; k += 2) m.lathe(five[i] + k * 0.14f, deep - 0.2f, new float[]{0f, 1.36f, 0.05f, 1.4f, 0.05f, 1.48f, 0f, 1.52f}, 8);
+            float g = Council.DOOR_HALF, h = Council.DOOR_HIGH;
+            m.box(mid - g - 0.24f, 0f, deep - 0.1f, mid - g, h + 0.26f, deep + 0.01f);
+            m.box(mid + g, 0f, deep - 0.1f, mid + g + 0.24f, h + 0.26f, deep + 0.01f);
+            m.box(mid - g, h, deep - 0.1f, mid + g, h + 0.26f, deep + 0.01f);
         } else {
             m.open = 0.6f;
-            window(five[i], 0.9f, 0.9f, 3.2f, deep, 40 + i);
+            if (i == 4) window(five[i], 0.9f, 0.9f, 3.2f, deep, 40 + i); else sash(five[i], 0.9f, 0.9f, 3.2f, deep);
         }
         m.open = 1f;
         // the walls, the great windows over the arcade, a balcony before the three in the middle
         m.of(Mesh.PLASTER, 0xEFD9AE, 0.88f, Mesh.DULL);
-        flat(0f, one, w, top, 0f, -1f);
-        sides(w, d, low, top);
+        arches(0f, w, one, top, 0f, Council.WALL, Council.FRONTS, Council.ROUND, Council.SILL, Council.SPRING, 0, 0);
+        m.quad(0f, low, 0f, 0f, low, d, 0f, top, d, 0f, top, 0f);
+        m.quad(w, low, d, w, low, 0f, w, top, 0f, w, top, d);
+        arches(0f, w, low, top, d - Council.WALL, Council.WALL, Council.BACKS, Council.B_ROUND, Council.B_SILL, Council.B_SPRING, 1, 1);
+        for (float u : Council.BACKS) lattice(u, Council.B_ROUND, Council.B_SILL, Council.B_SPRING, d - 0.12f);
         m.of(Mesh.GRANITE, STONE, 0.8f, Mesh.DULL);
-        for (float y : new float[]{one - 0.1f, two, top - 0.25f}) m.box(-0.16f, y, -0.2f, w + 0.16f, y + 0.34f, d + 0.16f);
+        for (float y : new float[]{one - 0.1f, two, top - 0.25f}) {
+            // round it, not through it: there is a hall within
+            m.box(-0.16f, y, -0.2f, w + 0.16f, y + 0.34f, 0.04f);
+            m.box(-0.16f, y, d - 0.04f, w + 0.16f, y + 0.34f, d + 0.16f);
+            m.box(-0.16f, y, 0f, 0.04f, y + 0.34f, d);
+            m.box(w - 0.04f, y, 0f, w + 0.16f, y + 0.34f, d);
+        }
         for (int i = 0; i <= 5; i++) {
             float x = mid + (i - 2.5f) * 5.5f;
             m.box(x - 0.32f, one + 0.24f, -0.13f, x + 0.32f, top - 0.25f, 0.02f);
         }
         for (int i = 0; i < 5; i++) {
             m.of(Mesh.PLASTER, 0x8A5A40, 0.88f, Mesh.DULL);
-            pane(five[i], 1.0f, one + 0.55f, one + 3.5f, -0.02f, 60 + i);
+            if (i == 0 || i == 4) pane(five[i], 1.0f, one + 0.55f, one + 3.5f, -0.02f, 60 + i); else lattice(five[i], Council.ROUND, Council.SILL, Council.SPRING, 0.12f);
             ring(five[i], 1.0f, one + 0.55f, one + 3.5f, -0.01f, STONE);
             window(five[i], 0.75f, two + 0.95f, two + 2.45f, 0f, 80 + i);
         }
@@ -313,9 +358,8 @@ final class Civic {
             float x0 = i == 0 ? 0f : five[i - 1] + 2.05f, x1 = i == 5 ? w : five[i] - 2.05f;
             Solid.block(x0, 0f, x1, 0.7f, low, one);
         }
-        Solid.block(0f, deep, w, d, low, top);
-        Solid.block(0f, 0f, w, deep, one - 0.4f, top);
-        Solid.block(0f, 0f, w, deep, low, 0f);
+        // (what is behind the arcade and over it: see the hall within)
+        Solid.block(0f, 0f, w, deep, one - 0.4f, one);
         Solid.block(-0.3f, 0f, 0f, deep, low, one);
         Solid.block(w, 0f, w + 0.3f, deep, low, one);
         Solid.block(mid - t, z0, mid + t, z1, top - 0.5f, bell + 0.4f);

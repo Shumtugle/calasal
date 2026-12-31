@@ -29,17 +29,26 @@ abstract class Rooms {
     /** Which room a place is in. */
     int room(float x, float z) { return 0; }
 
+    /** How much of a lamp, or of an opening, comes to a place at all: of those of other rooms next to nothing. */
+    float part(float[] o, boolean lamp, int in, float x, float y, float z) {
+        int at = lamp ? 4 : 5;
+        return o.length <= at || (int) o[at] == in ? 1f : lamp ? 0.10f : 0.12f;
+    }
+
+    /** How far in from the front an opening in it is. */
+    float front(float[] o) { return 0f; }
+
     /** What else breaks off the strips along a wall: which wall, from where to where; null, nothing. */
     float[] kept(int wall) { return null; }
 
     final void block(float x0, float z0, float x1, float z1, float y0, float y1) { Solid.block(Math.min(x0, x1), F + Math.min(z0, z1), Math.max(x0, x1), F + Math.max(z0, z1), W + y0, W + y1); }
 
     final float glow(float x, float y, float z, float nx, float ny, float nz) {
-        float g = 0.07f;
+        float g = 0.07f, ax = x + nx * 0.06f, ay = y + ny * 0.06f, az = z + nz * 0.06f;
         int in = room(x + nx * 0.12f, z + nz * 0.12f);
         for (int i = 0; i < bulbs.length; i++) {
             float dx = bulbs[i][0] - x, dy = bulbs[i][1] - y, dz = bulbs[i][2] - z, d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-3f;
-            g += (bulbs[i].length < 5 || (int) bulbs[i][4] == in ? 1f : 0.10f) * bulbs[i][3] * 0.80f * (0.28f + 0.72f * Math.max(0f, (dx * nx + dy * ny + dz * nz) / d)) / (1f + 0.42f * d * d);
+            g += part(bulbs[i], true, in, ax, ay, az) * bulbs[i][3] * 0.80f * (0.28f + 0.72f * Math.max(0f, (dx * nx + dy * ny + dz * nz) / d)) / (1f + 0.42f * d * d);
         }
         return Math.min(1f, g);
     }
@@ -50,12 +59,12 @@ abstract class Rooms {
         int in = room(x + nx * 0.12f, z + nz * 0.12f);
         for (int i = 0; i < holes.length; i++) {
             float[] o = holes[i];
-            float part = o.length < 6 || (int) o[5] == in ? 1f : 0.12f;
+            float part = part(o, false, in, x + nx * 0.06f, y + ny * 0.06f, z + nz * 0.06f);
             int w = (int) o[0];
             float du = (o[2] - o[1]) / 3f, dy = (o[4] - o[3]) / 2f, area = du * dy;
             for (int k = 0; k < 6; k++) {
                 float u = o[1] + du * (k % 3 + 0.5f), q = o[3] + dy * (k / 3 + 0.5f);
-                float px = w < 2 ? u : w == EAST ? 0.1f : across - 0.1f, pz = w == FRONT ? 0.1f : w == BACK ? back - 0.1f : u;
+                float px = w < 2 ? u : w == EAST ? 0.1f : across - 0.1f, pz = w == FRONT ? front(o) + 0.1f : w == BACK ? back - 0.1f : u;
                 float dx = px - x, dh = q - y, dz = pz - z, d2 = dx * dx + dh * dh + dz * dz + 0.15f, d = (float) Math.sqrt(d2);
                 float a = (dx * nx + dh * ny + dz * nz) / d, b = Math.abs(w < 2 ? dz : dx) / d;
                 if (a > 0f) all += part * area * a * b / (3.1416f * d2);
@@ -86,6 +95,23 @@ abstract class Rooms {
         }
         m.open = 1f;
         m.day = 0f;
+    }
+
+    /** Four corners in a plane across the house, seen from the side the way points along it. */
+    final void corners(float way, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz) {
+        float[] p = {ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz};
+        int first = m.verts;
+        for (int i = 0; i < 4; i++) {
+            m.open = glow(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0f, 0f, way);
+            m.day = day(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0f, 0f, way);
+            m.corner(p[i * 3], W + p[i * 3 + 1], F + p[i * 3 + 2], 0f, 0f, way, p[i * 3], p[i * 3 + 1]);
+        }
+        m.open = 1f;
+        m.day = 0f;
+        // which way round they are given decides which way the triangles go
+        float turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (turn * way > 0f) { m.tri(first, first + 1, first + 2); m.tri(first, first + 2, first + 3); }
+        else { m.tri(first, first + 2, first + 1); m.tri(first, first + 3, first + 2); }
     }
 
     final void box(float x0, float y0, float z0, float x1, float y1, float z1) {

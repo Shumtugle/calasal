@@ -207,6 +207,12 @@ final class Operator {
             // between the sofa's back and the wall: over that back
             if (Loft.at(px, w.y, pz) == Loft.HALL && Loft.inZ(px, pz) < Loft.SOFA_Z - 0.9f && Loft.inX(px, pz) > Loft.SOFA_X - 2.4f) { wantFar = 3.2f; wantRise = 0.34f; }
         }
+        if (!air && !climbs && Council.in(px, w.y, pz)) {
+            boolean small = Council.papers(px, w.y, pz);
+            wantFar = small ? 3.9f : 5.2f;
+            wantRise = small ? 0.16f : 0.13f;
+            wantLook = 1.7f;
+        }
         boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
         idle = still ? idle + dt : 0f;
         float mx = w.x - Town.mirrorX, mz = Town.MIRROR_Z - w.z;

@@ -98,6 +98,8 @@ final class Synth {
 
     /** The ice hall: how much one is in it; strokes on the puck, the puck on the boards, pucks come down, goals, and how hard the last; feet and puck going over the ice. */
     volatile float hall, knock, bump, glide, slip;
+    /** Whether a machine runs under the floor of that hall. */
+    volatile float cold = 1f;
     volatile int knocks, bumps, falls, goals;
     private int knocked, bumped, dropped, netted;
     private float hl, pt = 9f, kh, mt = 9f, mh, nt = 9f, gl, sl, g1, g2, g3, s1, s2, k1, k2, hum1, hum2;
@@ -406,7 +408,7 @@ final class Synth {
                 hum1 += 50f / RATE;
                 hum1 -= (int) hum1;
                 hum2 += (w - hum2) * 0.006f;
-                float dry = ice(w, w2) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * hl * l;
+                float dry = ice(w, w2) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * cold * hl * l;
                 echo.feed(dry + 0.10f * (a1 + a2) * hl);
                 o1 = o1 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.left * 0.55f * hl;
                 o2 = o2 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.right * 0.55f * hl;

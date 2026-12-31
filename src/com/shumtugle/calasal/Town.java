@@ -70,9 +70,11 @@ final class Town {
         Civic.build(t);
         Garage.build(t, t.m, t.near);
         Arena.draw(t);
+        Council.draw(t, all);
         Hall.choose(all, q);
         t.laying = true;
         Arena.solid(t);
+        Council.solid(t);
         for (int i = 0; i < all.size(); i++) t.raise(all.get(i));
         t.laying = false;
         lots = all.toArray(new Lot[0]);

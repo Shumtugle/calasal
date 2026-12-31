@@ -60,9 +60,13 @@ final class Sound {
         in[0] = 0f;
         if (h != null) h.light(w.eyeX, w.eyeZ, in); else if (!w.room.open && Loft.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) in[0] = 1f - 0.4f * w.house.door;
         else if (!w.room.open && Arena.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) Arena.light(w.eyeX, w.eyeY, w.eyeZ, in);
+        else if (!w.room.open && Council.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) Council.light(w.eyeX, w.eyeY, w.eyeZ, in);
         else if (!w.room.open && Home.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ)) in[0] = 1f - 0.4f * w.host.door;
         boolean ice = !w.room.open && Arena.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
-        synth.hall = ice ? 1f : 0f;
+        // stone and a high ceiling: something of the ice hall's echo
+        boolean stone = !w.room.open && Council.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
+        synth.hall = ice ? 1f : stone ? Council.papers(w.eyeX, w.eyeY - 1.5f, w.eyeZ) ? 0.12f : 0.5f : 0f;
+        synth.cold = stone ? 0.12f : 1f;
         synth.knock = w.rink.knock;
         synth.knocks = w.rink.knocks;
         synth.bump = w.rink.bump;
