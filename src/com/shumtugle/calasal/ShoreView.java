@@ -53,7 +53,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             }
         }
         Lang.read(words("en"), words(tongue));
-        render.letters = new PhoneLetters();
+        render.letters = new PhoneLetters(assets);
         try {
             place.moves = Moves.read(all(assets, "moves.bin"));
         } catch (IOException e) {

@@ -8,11 +8,27 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 
-/** Writes on the stand, with whatever type the computer has. */
+/** Writes on the stand, with whatever type the computer has; on the slate, with the very chalk the phone writes with. */
 final class Pen implements Letters {
+    private static Font chalk;
+
+    /** Out of the same file as on the phone; -Dchalk=FILE tries another. */
+    private static Font chalk() {
+        if (chalk == null) try {
+            java.util.HashMap<java.awt.font.TextAttribute, Object> m = new java.util.HashMap<java.awt.font.TextAttribute, Object>();
+            m.put(java.awt.font.TextAttribute.KERNING, java.awt.font.TextAttribute.KERNING_ON);
+            m.put(java.awt.font.TextAttribute.LIGATURES, java.awt.font.TextAttribute.LIGATURES_ON);
+            chalk = Font.createFont(Font.TRUETYPE_FONT, new java.io.File(System.getProperty("chalk", "assets/chalk.ttf"))).deriveFont(m);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        return chalk;
+    }
+
     @Override
     public Page write(String s, float size, int wide, int hand, boolean middle) {
-        Font f = new Font(hand == BOOK || hand == PRINT || hand == PEN ? Font.SERIF : Font.SANS_SERIF, hand == BOLD || hand == HAND ? Font.BOLD : hand == PEN ? Font.ITALIC : Font.PLAIN, 1).deriveFont(size);
+        Font f = new Font(hand == BOOK || hand == PRINT || hand == PEN ? Font.SERIF : Font.SANS_SERIF, hand == BOLD ? Font.BOLD : hand == PEN ? Font.ITALIC : Font.PLAIN, 1).deriveFont(size);
+        if (hand == HAND) f = chalk().deriveFont(size);
         if (hand == BOOK) {
             java.util.HashMap<java.awt.font.TextAttribute, Object> m = new java.util.HashMap<java.awt.font.TextAttribute, Object>();
             m.put(java.awt.font.TextAttribute.TRACKING, 0.22f);
@@ -28,7 +44,7 @@ final class Pen implements Letters {
             }
             rows.add(l);
         }
-        int row = Math.round(size * 1.38f), h = row * rows.size();
+        int row = Math.round(size * (hand == PLAIN ? 1.45f : 1.38f)), h = row * rows.size();
         BufferedImage b = new BufferedImage(wide, h, BufferedImage.TYPE_BYTE_GRAY);
         Graphics2D g = b.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
