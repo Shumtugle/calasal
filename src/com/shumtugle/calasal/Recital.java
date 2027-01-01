@@ -86,6 +86,18 @@ final class Recital {
         w.tale.written = 0f;
     }
 
+    /** Past the call and the way there: before the board in the dark, or into the chair with all of it alight. */
+    void straight(boolean concert) {
+        if (phase != CALL) return;
+        w.comic.shut();
+        clear();
+        if (w.mood != World.NIGHT) w.mood(World.NIGHT);
+        reach = concert ? FAR : -FAR;
+        t = 0f;
+        if (concert) { phase = FREE; paid = true; put(Odeon.CHAIR_FROM, Odeon.MID, 1.5708f); sit(); }
+        else { phase = DARK; put(Odeon.BOARD_U, Odeon.AT_BOARD - 0.6f, 0f); }
+    }
+
     private void clear() {
         w.tale.cam = null;
         w.eye.cut();

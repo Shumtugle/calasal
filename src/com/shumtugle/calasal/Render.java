@@ -3299,7 +3299,7 @@ final class Render {
         pText.use();
         float left = slateX0 + 0.10f * px, wide = slateX1 - slateX0 - 0.20f * px, size = Math.min(Math.min(u * 0.80f, high / 11.5f), wide / 12.3f);
         boolean job = w.tale.step != Prologue.OVER || w.busy();
-        String head = w.tale.head();
+        String head = w.room.levels ? "slate.levels" : w.tale.head();
         int[] h = page(head, size * 1.12f, Math.round(wide), Letters.HAND, false);
         chalk(h, left, top + high * 0.055f, 1.0f, 0.88f, 0.60f, a);
         float y = top + high * 0.055f + h[2] + high * 0.012f;
@@ -3312,6 +3312,15 @@ final class Render {
             int[] g = page("slate.back", size * 0.74f, Math.round(wide), Letters.HAND, false);
             chalk(g, left, foot - high * 0.045f - g[2], 0.72f, 0.80f, 0.84f, a);
             rowHigh = foot - slateY0;
+            return;
+        }
+        if (w.room.levels) {
+            rowHigh = (foot - high * 0.02f - slateY0) / Room.ALL;
+            for (int k = 0; k < Room.ALL; k++) {
+                int[] r = page("level." + k, size, Math.round(wide), Letters.HAND, false);
+                boolean last = k == Room.LEVEL_BACK;
+                chalk(r, left, slateY0 + rowHigh * (k + 0.5f) - r[2] * 0.5f, last ? 0.72f : 0.93f, last ? 0.80f : 0.92f, last ? 0.84f : 0.88f, a);
+            }
             return;
         }
         int[] rows = Room.rows(w.tale);
@@ -3330,7 +3339,7 @@ final class Render {
             case Room.RINK: return "slate.rink";
             case Room.JOURNAL: return "slate.journal";
             case Room.SKIP: return "slate.skip";
-            case Room.AGAIN: return "slate.again";
+            case Room.LEVELS: return "slate.levels";
             case Room.WEATHER: return "slate.hour." + w.mood;
             case Room.SOUND: return sound ? "slate.sound.1" : "slate.sound.0";
             case Room.PICTURE: return "slate.picture." + quality;

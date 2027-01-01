@@ -9,7 +9,7 @@ import java.util.ArrayList;
  * to be set. Seen from its middle, looking out; the room's own frame: x right, y up, the front at -z.
  */
 final class Room {
-    static final int GO_ON = 0, ABOUT = 1, SKIP = 2, AGAIN = 3, WEATHER = 4, SOUND = 5, PICTURE = 6, LANGUAGE = 7, HOUSE = 8, JOURNAL = 9, PUDDLES = 10, RINK = 11;
+    static final int GO_ON = 0, ABOUT = 1, SKIP = 2, LEVELS = 3, WEATHER = 4, SOUND = 5, PICTURE = 6, LANGUAGE = 7, HOUSE = 8, JOURNAL = 9, PUDDLES = 10, RINK = 11;
     static final float FRONT = 2.2f;
     /** The head bent so far while within: the sea stands in the middle of the windows. */
     static final float BENT = -0.33f;
@@ -20,12 +20,16 @@ final class Room {
     boolean open;
     /** Whether the slate tells of the job now, not of what may be chosen. */
     boolean about;
+    /** Whether it has every story on it, to begin any of them at once: for who tries the game out. */
+    boolean levels;
+    /** What stands there: the puppy and all of it from the start; each job; the board and the concert by themselves; back. */
+    static final int LEVEL_BACK = 8, ALL = 9;
     /** How far the cut has cleared: 0 dark, 1 there. Its own time. */
     float in, time;
 
     void enter() {
         open = true;
-        about = false;
+        about = levels = false;
         in = 0f;
     }
 
@@ -42,7 +46,7 @@ final class Room {
     /** What stands on the slate, top to bottom. */
     static int[] rows(Prologue tale) {
         boolean job = tale.step != Prologue.OVER || tale.w.busy();
-        return job ? new int[]{GO_ON, ABOUT, SKIP, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : tale.housed() && tale.w.rink.been ? new int[]{GO_ON, HOUSE, RINK, AGAIN, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : tale.housed() ? new int[]{GO_ON, HOUSE, AGAIN, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : new int[]{GO_ON, AGAIN, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL};
+        return job ? new int[]{GO_ON, ABOUT, SKIP, LEVELS, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : tale.housed() && tale.w.rink.been ? new int[]{GO_ON, HOUSE, RINK, LEVELS, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : tale.housed() ? new int[]{GO_ON, HOUSE, LEVELS, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL} : new int[]{GO_ON, LEVELS, WEATHER, SOUND, PICTURE, PUDDLES, LANGUAGE, JOURNAL};
     }
 
     static Mesh build() {

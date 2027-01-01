@@ -133,7 +133,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         queueEvent(new Runnable() {
             public void run() {
                 if (!render.ready() || trial != null) return;
-                if (world.room.open) { if (world.room.about) world.room.about = false; else world.room.leave(); }
+                if (world.room.open) { if (world.room.about) world.room.about = false; else if (world.room.levels) world.room.levels = false; else world.room.leave(); }
                 else if (world.tale.filmed()) world.tale.touch();
                 else if (world.book.open) world.book.touch(0);
                 else { world.release(); world.room.enter(); }
@@ -408,6 +408,14 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         int k = render.row(x, y);
         if (world.room.about) { world.room.about = false; return; }
         if (k == -2) { world.room.leave(); return; }
+        if (world.room.levels) {
+            if (k < 0 || k >= Room.ALL) return;
+            if (k == Room.LEVEL_BACK) { world.room.levels = false; return; }
+            world.room.leave();
+            world.tale.jump(k);
+            keep();
+            return;
+        }
         int[] rows = Room.rows(world.tale);
         if (k < 0 || k >= rows.length) return;
         switch (rows[k]) {
@@ -415,7 +423,8 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             case Room.ABOUT: world.room.about = true; break;
             case Room.HOUSE: world.room.leave(); world.tale.homeward(); break;
             case Room.RINK: world.room.leave(); world.rink.visit(); break;
-            case Room.SKIP: case Room.AGAIN: world.room.leave(); world.tale.button(); break;
+            case Room.LEVELS: world.room.levels = true; break;
+            case Room.SKIP: world.room.leave(); world.tale.button(); break;
             case Room.JOURNAL: write(); home.send(); break;
             case Room.WEATHER: world.mood(World.AFTER[world.mood]); break;
             case Room.SOUND: render.sound = !render.sound; break;

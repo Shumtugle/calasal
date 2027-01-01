@@ -239,6 +239,47 @@ final class Prologue {
         to(OVER);
     }
 
+    /**
+     * Straight to any of the stories, from wherever one is, by the list on the slate: 0, all from the
+     * start; 1 the runaways, 2 the ice, 3 the folder, 4 the glass, 5 the hall, 6 its board, 7 the
+     * concert. What comes before it counts as done; what one breaks off stays as it was.
+     */
+    void jump(int k) {
+        w.book.shut();
+        w.release();
+        boolean[] d = {w.hunt.done, w.rink.been, w.folder.done, w.glass.done, w.recital.done};
+        if (w.hunt.on()) w.hunt.skip();
+        if (w.rink.called) w.rink.skip();
+        if (w.rink.on) w.rink.leave();
+        if (w.folder.on()) w.folder.skip();
+        if (w.glass.on()) w.glass.skip();
+        if (w.recital.on()) w.recital.skip();
+        w.log.say("by the list: " + k);
+        if (k == 0) { begin(); return; }
+        if (w.cars != null) { if (w.wheeled()) w.cars.truck.gone(); w.cars.fare.clear(); }
+        if (step == RIDE) duty().skip();
+        if (step != OVER || !home) { settle(); to(OVER); }
+        home = rode = w.house.slept = w.rink.invited = true;
+        homing = reading = carried = false;
+        back = null;
+        shut = 0;
+        w.hunt.done = d[0] || k > 1;
+        w.rink.been = d[1] || k > 2;
+        w.folder.done = d[2] || k > 3;
+        w.glass.done = d[3] || k > 4;
+        w.recital.done = d[4];
+        if (w.mood == World.STORM) w.mood(World.DAY);
+        w.rain = Math.min(w.rain, 0.4f);
+        w.house.put(false);
+        if (w.glass.done && w.cars != null) w.cars.truck.garage();
+        dark = 0.6f;
+        if (k == 1) w.hunt.begin();
+        else if (k == 2) { if (w.rink.been) w.rink.visit(); else w.rink.call(); }
+        else if (k == 3) w.folder.begin();
+        else if (k == 4) w.glass.begin();
+        else { w.recital.begin(); if (k > 5) w.recital.straight(k == 7); }
+    }
+
     /** What somebody says aloud in this frame, by its text's name; null, nobody; over whose head, how plainly. */
     String said;
     final float[] mouth = new float[4];

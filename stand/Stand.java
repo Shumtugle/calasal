@@ -720,11 +720,15 @@ public final class Stand {
                 }
                 System.out.println("taken: step " + world.tale.step);
             } else if (c[0].equals("room")) {
-                // room 1 in, room 2 in and about the job, room 0 out
+                // room 1 in, room 2 in and about the job, room 3 in and the list of all levels, room 0 out; jump K: by that list
                 int in = Integer.parseInt(c[1]);
                 if (in > 0) world.room.enter(); else world.room.leave();
                 world.room.about = in == 2;
+                world.room.levels = in == 3;
                 for (int i = 0; i < 20; i++) world.update(dt);
+            } else if (c[0].equals("jump")) {
+                world.room.leave();
+                world.tale.jump(Integer.parseInt(c[1]));
             } else if (c[0].equals("at")) {
                 // what a finger at that place on the screen would find
                 float x = Float.parseFloat(c[1]), y = Float.parseFloat(c[2]);
