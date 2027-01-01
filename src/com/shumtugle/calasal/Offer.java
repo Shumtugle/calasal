@@ -30,7 +30,7 @@ final class Offer {
     private boolean meant() {
         if (what == LIFT) return w.folder.phase == Folder.ERRAND || w.folder.fell() || w.lift.hall != null && w.lift.hall.lot.loft && (Loft.up(w.x, w.y, w.z) ? w.busy() && !w.folder.on() : w.house.wanted());
         if (what == PICKUP) return car != null && car.duty && (w.hunt.phase == Hunt.ERRAND || w.folder.phase == Folder.ERRAND || w.glass.phase == Glass.ERRAND || w.tale.homing || !w.tale.rode);
-        if (what == HOUSE) return w.tale.homing || !w.house.slept;
+        if (what == HOUSE) return !w.busy() && (w.tale.homing || !w.house.slept);
         if (what == WHEEL) return w.glass.on();
         return what != LADDER && what != TILE;
     }

@@ -129,8 +129,8 @@ final class Prologue {
     /** Whether the one on duty waits to take the brum home. */
     boolean waits() { return step == OVER && home && !rode && duty() != null && duty().state == Duty.STANDS; }
 
-    /** Shown the house, and not in it yet; or the first job done, and the evening nearly so. */
-    boolean homebound() { return step == OVER && rode && !w.house.slept && Loft.lot != null && !w.hunt.on(); }
+    /** Shown the house, and not in it yet; or the first job done, and the evening nearly so. Whatever job is on comes before that. */
+    boolean homebound() { return step == OVER && rode && !w.house.slept && Loft.lot != null && !w.busy(); }
 
     /** All of the day is behind: it is time to go in and sit down. */
     boolean tired() { return homebound() && w.hunt.done; }
