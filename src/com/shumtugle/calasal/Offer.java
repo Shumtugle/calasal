@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21, PUCK = 22, GATE = 23;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21, PUCK = 22, TILE = 30, GATE = 23;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
@@ -15,6 +15,7 @@ final class Offer {
     /** Which of the things on the shelf: the first, the second, the third. */
     private int kept;
     private Lamps.One lamp;
+    private Aloft.Bit bit;
     /** The pickup, if it is one. */
     Cars.Car car;
     private final float[] o = new float[3];
@@ -31,7 +32,7 @@ final class Offer {
         if (what == PICKUP) return car != null && car.duty && (w.hunt.phase == Hunt.ERRAND || w.folder.phase == Folder.ERRAND || w.glass.phase == Glass.ERRAND || w.tale.homing || !w.tale.rode);
         if (what == HOUSE) return w.tale.homing || !w.house.slept;
         if (what == WHEEL) return w.glass.on();
-        return what != LADDER;
+        return what != LADDER && what != TILE;
     }
 
     /** Whether nothing that is merely by the way is to be offered to one who runs. */
@@ -105,6 +106,8 @@ final class Offer {
             boolean later = w.busy() && !w.folder.on() && w.lift.y < 1f && w.y < w.lift.hall.lot.floor + 3f;
             nearer(LIFT, o[0], o[1], o[2], (float) Math.sqrt(dx * dx + dz * dz) * (later ? 2f : 0.5f) + (later ? 2f : 0f));
         }
+        bit = w.aloft.near(o);
+        if (bit != null) nearer(TILE, o[0], o[1], o[2], 1.6f);
         if (w.rink.offered(o)) nearer(PUCK, o[0], o[1], o[2], 0.1f);
         if (w.glass.phase == Glass.LOAD) {
             int k = w.glass.next();
@@ -154,6 +157,7 @@ final class Offer {
     void take() {
         if (what == GATE) w.rink.leave();
         else if (what == PUCK) w.rink.go();
+        else if (what == TILE) w.aloft.toward(bit);
         else if (what == LADDER) w.feet.lead(ladder);
         else if (what == LIFT) w.feet.lead(w.lift.way());
         else if (what == PICKUP) w.cars.fare.hail(car);

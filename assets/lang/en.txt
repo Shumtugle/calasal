@@ -125,3 +125,4 @@ sign.20=A lamp
 sign.21=The crates
 sign.22=The rink
 sign.29=Sophia's desk
+sign.30=Loose tile

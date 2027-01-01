@@ -45,6 +45,13 @@ final class Sound {
         synth.chop = w.room.open ? 0.3f * w.copter.loud : w.copter.loud;
         synth.chopPan = w.copter.pan;
         synth.rustles = w.folder.rustles;
+        synth.high = w.room.open ? 0f : w.aloft.wind;
+        synth.gullPan = w.gulls.pan;
+        synth.gullNear = w.gulls.loud;
+        synth.cries = w.gulls.cries;
+        synth.tap = w.aloft.knock;
+        synth.wet = w.aloft.wet;
+        synth.taps = w.aloft.knocks;
         synth.clinks = w.glass.clinks;
         synth.rings = w.lamps.rings;
         if (w.cars != null) synth.thuds = w.cars.truck.thuds;

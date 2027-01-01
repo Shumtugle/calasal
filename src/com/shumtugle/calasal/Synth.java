@@ -205,6 +205,66 @@ final class Synth {
         return fm * ((fl - fq) * 1.1f + w * fp * 0.22f);
     }
 
+    /** How open and high it is here; how many cries of gulls, on which side, how near; knocks far down. */
+    volatile float high, gullPan, gullNear, tap;
+    volatile int cries, taps;
+    volatile boolean wet;
+    private float hg, g5, g6, g7, g8, ws1, ws2, roadLow;
+    private double gust1, gust2, cryAt1;
+    private int cried, tapped;
+    private float cryT = 9f, cryL, cryR, cryUp, tapT = 9f, tapH, tk;
+    private boolean tapWet;
+
+    /** Wind over roofs: it has no note of its own, it comes and goes; where it is strong, something up there begins to sing. */
+    private float aloft(float w) {
+        hg += (high - hg) * 0.00003f;
+        if (hg < 0.004f) return 0f;
+        gust1 += 0.11 / RATE;
+        if (gust1 >= 1) gust1 -= 1;
+        gust2 += 0.037 / RATE;
+        if (gust2 >= 1) gust2 -= 1;
+        float e = 0.5f + 0.28f * M4.sin(6.2831853f * (float) gust1) + 0.22f * M4.sin(6.2831853f * (float) gust2 + 1f), cut = 0.016f + 0.050f * e * hg;
+        g5 += (w - g5) * cut;
+        g6 += (g5 - g6) * cut;
+        g7 += (g6 - g7) * 0.0045f;
+        ws1 += (0.072f + 0.014f * e) * ws2;
+        ws2 += (0.072f + 0.014f * e) * (g5 - g7 - ws1 - 0.05f * ws2);
+        return (g6 - g7) * hg * (0.5f + 1.3f * e) * 1.15f + ws2 * 0.020f * hg * hg * e * e;
+    }
+
+    /** A gull: a few cries one after another, each up and then long down, rough in the throat. */
+    private float gull() {
+        if (cries != cried) {
+            cried = cries;
+            cryT = 0f;
+            float a = Math.max(-0.8f, Math.min(0.8f, gullPan));
+            cryL = gullNear * (1f - 0.6f * a);
+            cryR = gullNear * (1f + 0.6f * a);
+            cryUp = 0.92f + 0.16f * Math.abs(noise());
+        }
+        if (cryT > 1.9f) return 0f;
+        cryT += 1f / RATE;
+        int k = (int) (cryT / 0.38f);
+        float t = cryT - 0.38f * k, long1 = k == 0 ? 0.36f : 0.27f;
+        if (k > 4 || t > long1) return 0f;
+        float u = t / long1, f = cryUp * (760f + 560f * M4.sin(Math.min(1f, u * 3.2f) * 1.5708f) - 420f * u * u) * (1f - 0.03f * k);
+        cryAt1 += f / RATE;
+        if (cryAt1 >= 1) cryAt1 -= 1;
+        float q = 6.2831853f * (float) cryAt1, e = Math.min(1f, t / 0.02f) * (1f - u) * (1f - u * u) * (1f - 0.15f * k);
+        return e * (0.72f + 0.28f * M4.sin(6.2831853f * 74f * t)) * (0.55f * M4.sin(q) + 0.62f * M4.sin(2f * q + 0.4f) + 0.34f * M4.sin(3f * q + 1.1f) + 0.16f * M4.sin(4f * q)) * 0.20f;
+    }
+
+    /** A small hard thing on stone, far down; or into water. */
+    private float taps(float w) {
+        if (taps != tapped) { tapped = taps; tapT = 0f; tapH = tap; tapWet = wet; }
+        if (tapT > 0.35f) return 0f;
+        tapT += 1f / RATE;
+        tk += (w - tk) * (tapWet ? 0.10f : 0.5f);
+        float t = tapT * 6.2831853f;
+        if (tapWet) return tapH * (0.5f * tk * (float) Math.exp(-tapT * 16f) + 0.25f * M4.sin(t * (420f + 900f * tapT)) * (float) Math.exp(-tapT * 22f)) * Math.min(1f, tapT / 0.004f);
+        return 1.5f * tapH * (0.60f * M4.sin(t * 1720f) * (float) Math.exp(-tapT * 85f) + 0.40f * M4.sin(t * 2930f) * (float) Math.exp(-tapT * 120f) + 0.5f * tk * (float) Math.exp(-tapT * 190f));
+    }
+
     /** The helicopter: how near, on which side; how many times paper rustled. */
     volatile float chop, chopPan;
     volatile int rustles;
@@ -429,9 +489,12 @@ final class Synth {
             float rotor = blades(w2), aside = Math.max(-0.8f, Math.min(0.8f, chopPan));
             mid += rustle(w) + knock(w);
             float road = car(w) + horn() + steam(w), side = Math.max(-0.8f, Math.min(0.8f, roadPan));
-            float song = drive(), hot = burns(w2, w);
-            mid += hot;
-            float a1 = (mid + song + surfL + dog * vl + road * (1f - 0.6f * side) + rotor * (1f - 0.6f * aside)) * l, a2 = (mid + song + surfR + dog * vr + road * (1f + 0.6f * side) + rotor * (1f + 0.6f * aside)) * l;
+            float song = drive(), hot = burns(w2, w), call = gull();
+            mid += hot + aloft(w2) + taps(w);
+            // from high up the street is heard through all that air
+            roadLow += (road - roadLow) * 0.06f;
+            road += (roadLow * 1.25f - road) * 0.8f * hg;
+            float a1 = (mid + song + surfL + dog * vl + call * cryL + road * (1f - 0.6f * side) + rotor * (1f - 0.6f * aside)) * l, a2 = (mid + song + surfR + dog * vr + call * cryR + road * (1f + 0.6f * side) + rotor * (1f + 0.6f * aside)) * l;
             // behind a wall of brick
             in1 += (a1 - in1) * 0.045f;
             in2 += (a2 - in2) * 0.045f;

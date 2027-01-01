@@ -805,6 +805,9 @@ final class Render {
                     w.folk = place.folk;
                     w.cars = place.cars;
                     w.cars.w = w;
+                    vGull = new int[place.gulls.length];
+                    for (int i = 0; i < vGull.length; i++) vGull[i] = put(place.gulls[i], null);
+                    vTile = put(place.tile, null);
                     if (place.onlookers != null) {
                         vOnlookers = new int[place.onlookers.length][4];
                         for (int i = 0; i < vOnlookers.length; i++) for (int k = 0; k < 4; k++) vOnlookers[i][k] = put(place.onlookers[i][k], null);
@@ -1267,6 +1270,32 @@ final class Render {
 
     // how bright the lamps within are
     private float room;
+    private int[] vGull;
+    private int vTile;
+
+    /** The gulls, wherever they are; the bits of tile on the eaves, and the one that falls. */
+    private void aloft(Program p) {
+        if (vGull == null || !Aloft.on || w.room.open) return;
+        for (Gulls.One g : w.gulls.all) {
+            if (!w.gulls.there(g) || d2(g.x, g.z) > 280f * 280f || !seen(g.x, g.y, g.z, 0.8f)) continue;
+            M4.place(benchPut, g.x, g.y, g.z, g.yaw, g.nose, g.lean);
+            p.matrix("uPut", benchPut);
+            draw(vGull[g.pose], place.gulls[g.pose].count);
+        }
+        Aloft a = w.aloft;
+        for (Aloft.Bit b : a.bits) if (b.gone <= 0f && d2(b.x, b.z) < 45f * 45f && seen(b.x, b.y, b.z, 0.3f)) {
+            M4.place(benchPut, b.x, b.y + 0.035f, b.z, b.x, 0f, 0f);
+            p.matrix("uPut", benchPut);
+            draw(vTile, place.tile.count);
+        }
+        if (a.falls || a.lies) {
+            M4.place(benchPut, a.x, a.y, a.z, a.spin * 0.4f, a.falls ? a.spin : 0f, 0f);
+            p.matrix("uPut", benchPut);
+            draw(vTile, place.tile.count);
+        }
+        p.matrix("uPut", ONE);
+    }
+
     private int[][] vOnlookers;
     private final float[] benchPut = new float[16];
 
@@ -1887,7 +1916,7 @@ final class Render {
         p.use().matrix("uVP", eyeVP).matrix("uPut", ONE).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time);
         p.set("uSun", sun[0], sun[1], sun[2]).set("uSunCol", m[2], m[3], m[4]);
         p.matrix("uShadowMat", shadowMat).matrix("uCloseMat", closeMat);
-        p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, 0f).set("uFog", m[8]).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uCut", cutX, cutZ, cutAt).set("uSkyLod", (float) SKY_LODS);
+        p.set("uPane", (float) W, (float) H, paned ? 1f : 0f, 0f).set("uFog", m[8]).set("uDeep", Aloft.on ? Aloft.HAZE : 0f).set("uSoft", quality > 0 && clip == 0f ? 1f : 0f).set("uClip", clip).set("uCut", cutX, cutZ, cutAt).set("uSkyLod", (float) SKY_LODS);
         p.set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT).set("uDead", dead[0], dead[1], dead[2], dead[3]);
         if (w.room.open) {
             // the lantern on its beam, turned to the slate: from over and behind, a little to the left
@@ -2016,6 +2045,7 @@ final class Render {
             rink(pSolid, true);
             rival(pSolid);
             onlookers(pSolid);
+            aloft(pSolid);
             lamps(pSolid);
             glass(pSolid);
             town(pSolid);

@@ -59,6 +59,8 @@ final class Place {
     Crowd crowd;
     /** Those on the benches of the ice hall, by their looks: sitting, and up; the same two from afar. */
     Mesh[][] onlookers;
+    Mesh[] gulls;
+    Mesh tile;
     /** Those of the club from afar. */
     Mesh[][] runnersFar;
     /** The traffic: how it goes, the bodies from near and from afar, the wheels of each kind for either side, a barrier's arm. */
@@ -294,6 +296,8 @@ final class Place {
         panes[0] = Home.panes();
         panes[1] = Loft.panes();
         panes[2] = Council.panes();
+        gulls = Gulls.build();
+        tile = Aloft.tile();
         if (crowd != null) {
             onlookers = new Mesh[Benches.LOOKS.length][];
             for (int i = 0; i < onlookers.length; i++) onlookers[i] = Benches.both(new Folk(moves, Folk.TOWN, Benches.LOOKS[i]), moves, i % 3);

@@ -58,7 +58,23 @@ public final class Stand {
         for (String line : Files.readAllLines(new File(a[3]).toPath())) {
             String[] c = line.trim().split("\\s+");
             if (c[0].isEmpty() || c[0].startsWith("#")) continue;
-            if (c[0].equals("put")) {
+            if (c[0].equals("aloft")) {
+                // aloft on|off: what tells of height; aloft bit K [FAR]: on a roof behind a loose bit; aloft push K; aloft gull K D UP TURN: an eye by one
+                if (c[1].equals("on") || c[1].equals("off")) Aloft.on = c[1].equals("on");
+                else if (c[1].equals("gull")) {
+                    Gulls.One g = world.gulls.all[Integer.parseInt(c[2])];
+                    float d = f(c[3]), q = (float) Math.toRadians(f(c[5])) + g.yaw;
+                    world.held5 = new float[]{g.x + d * (float) Math.sin(q), g.y + f(c[4]), g.z - d * (float) Math.cos(q), q + 3.14159f, -(float) Math.atan2(f(c[4]), d)};
+                    world.look5();
+                } else if (c[1].equals("push")) world.aloft.toward(world.aloft.bits[Integer.parseInt(c[2])]);
+                else {
+                    Aloft.Bit b = world.aloft.bits[Integer.parseInt(c[2])];
+                    float d = c.length > 3 ? f(c[3]) : 1.6f;
+                    world.put(b.x - b.ox * d, b.z - b.oz * d, (float) Math.atan2(b.ox, -b.oz));
+                    world.y = Solid.floor(world.x, world.z, b.y + 2f);
+                    world.update(0.001f);
+                }
+            } else if (c[0].equals("put")) {
                 world.x = f(c[1]); world.z = f(c[2]); world.yaw = (float) Math.toRadians(f(c[3]));
                 world.vx = world.vy = world.vz = 0f;
                 world.put(world.x, world.z, world.yaw);

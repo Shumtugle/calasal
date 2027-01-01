@@ -10,6 +10,8 @@ uniform highp sampler2DShadow uClose;  // the machine's and its rider's, drawn e
 uniform highp mat4 uShadowMat;
 uniform highp mat4 uCloseMat;
 uniform float uFog;
+/** The haze toward what lies below the eye, for each meter down. */
+uniform float uDeep;
 uniform float uSoft;                   // 1: shadows with soft edges
 uniform vec4 uPane;                      // a mirror: the picture's size, whether one shows now
 uniform highp vec3 uCut;                 // the plane it is in: which way is behind it, from where on
@@ -149,8 +151,11 @@ vec3 airTo(vec3 c, highp vec3 p) {
     highp float l = length(d);
     d /= l;
     float low = exp(-max(p.y, 0.0) / 60.0);
-    float f = 1.0 - exp(-l * uFog * (0.45 + 0.55 * low));
-    vec3 in1 = skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.5 + 0.025, d.z)), 3.0);
+    float f = 1.0 - exp(-l * uFog * (0.45 + 0.55 * low) - clamp(uEye.y - p.y - 4.0, 0.0, 45.0) * uDeep);
+    // straight down there is no one side of the sky it would take after: it takes after all of them
+    float k = smoothstep(0.35, 0.88, -d.y);
+    vec3 in1 = skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.5 + 0.025, d.z)), 3.0 + 3.0 * k);
+    if (k > 0.0) in1 = mix(in1, 0.25 * (skyAt(vec3(1.0, 0.025, 0.0), 6.0) + skyAt(vec3(-1.0, 0.025, 0.0), 6.0) + skyAt(vec3(0.0, 0.025, 1.0), 6.0) + skyAt(vec3(0.0, 0.025, -1.0), 6.0)), k);
     return mix(c, in1, f);
 }
 

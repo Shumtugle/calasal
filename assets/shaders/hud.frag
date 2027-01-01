@@ -231,6 +231,14 @@ void main() {
             d = abs(d + 0.035) - 0.035;
             for (int i = 0; i < 3; i++) d = min(d, max(abs(p.x + 0.02) - 0.17, abs(p.y + 0.22 - 0.17 * float(i)) - 0.026));
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 30 && uWhat == 6) {
+            // an edge, a bit of tile over it, two strokes of a fall
+            float d = max(abs(p.x + 0.26) - 0.24, abs(p.y + 0.02) - 0.055);
+            vec2 q = mat2(0.88, -0.47, 0.47, 0.88) * (p - vec2(0.20, 0.24));
+            d = min(d, max(abs(q.x) - 0.145, abs(q.y) - 0.085));
+            d = min(d, max(abs(p.x - 0.13) - 0.028, abs(p.y + 0.24) - 0.17));
+            d = min(d, max(abs(p.x - 0.29) - 0.028, abs(p.y + 0.16) - 0.13));
+            a = smoothstep(e, 0.0, d - 0.01);
         } else if (uValue == 29 && uWhat == 6) {
             // a folder, a tab on its back board, a string round it
             float d = max(abs(p.x) - 0.44, abs(p.y + 0.04) - 0.29);
