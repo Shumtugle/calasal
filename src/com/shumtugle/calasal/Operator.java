@@ -215,6 +215,11 @@ final class Operator {
             // over the shoulder: who sits behind the counter is not to be hidden by who stands before it
             if (small && Math.cos(w.yaw - Council.lot.yaw + 1.5708f) > 0.5f) { wantRound = 0.40f; wantFar = 2.9f; wantRise = 0.20f; }
         }
+        if (!air && !climbs && Odeon.in(px, w.y, pz)) {
+            wantFar = 5.0f;
+            wantRise = 0.15f;
+            wantLook = 1.7f;
+        }
         boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
         idle = still ? idle + dt : 0f;
         float mx = w.x - Town.mirrorX, mz = Town.MIRROR_Z - w.z;

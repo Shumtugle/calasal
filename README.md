@@ -25,6 +25,9 @@ lift, a pickup that will take one along, a door, a sofa, a window, whoever is to
 The second story is a race for a folder of old drawings over the roofs of the boulevard. The third is glass for the
 boulevard's lamps, broken by the storm: crates loaded at the workshop, a pickup driven by oneself, and the street
 alight behind it; the pickup stays, in the garage of that house.
+The fourth is the concert hall: its windows go out one by one, the rows sit full in the dark, and with a light on
+one's brow one finds the board of fuses, puts its wires together and throws the switch. The chair in the last row
+bears a ton; one wakes in it in the morning, the hall empty and the sun in at the doors.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.
@@ -72,7 +75,7 @@ alight behind it; the pickup stays, in the garage of that house.
 renderer and saves frames (`stand/shim` stands in for the platform's graphics class).
 `stand/Bot.java` rides at random and reports any way out of the world; `stand/Play.java` plays the
 prologue through by itself; `stand/Rungs.java` tries every ladder every way; `stand/Halls.java` runs through every house that has a way
-through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; the scene commands `row` and `folk` line cars and townsfolk up to be looked at; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Clumsy.java` fetches the puppy with a thumb that never brakes; `stand/Chases.java` lives through the runaways, from the call to the way home, watched, skipped and walked; `stand/Fares.java` goes up in every lift and along with the pickups by their signs; `stand/Housed.java` plays the first evening into the morning and wanders the house; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Drives.java` drives the third story with care and without, and runs down lamps; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
+through and rides every lift; `stand/Folks.java` watches whether everyone gets home; `stand/Drive.java` watches the traffic; the scene commands `row` and `folk` line cars and townsfolk up to be looked at; `stand/Ride.java` takes the way home, watched, skipped and walked; `stand/Clumsy.java` fetches the puppy with a thumb that never brakes; `stand/Chases.java` lives through the runaways, from the call to the way home, watched, skipped and walked; `stand/Fares.java` goes up in every lift and along with the pickups by their signs; `stand/Housed.java` plays the first evening into the morning and wanders the house; `stand/Even.java` tries the pace on a make-believe hot phone; `stand/Hot.java` times the cooling; `stand/Recitals.java` lives through the fourth, a finger on every piece of the board, and is skipped out of it at every moment; `stand/Drives.java` drives the third story with care and without, and runs down lamps; `stand/Roam.java` roams the town on foot and watches the camera; `stand/Feel.java` measures what the hand gets, `stand/Halt.java` how
 the body comes from a run to standing, and any pose that jumps.
 
 Zero-Clause BSD License, see `LICENSE`.

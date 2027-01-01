@@ -287,7 +287,7 @@ final class Duty {
             if (aboard) seat();
             if (car.s > shop - 0.4f && car.v < 0.15f) { state = DROPS; t = 0f; }
         } else if (state == DROPS) {
-            if (!aboard && !w.hunt.held() && !w.folder.held() && !w.glass.held() && t > 6f && dx * dx + dz * dz > 5f * 5f) { state = ROUND; t = 0f; }
+            if (!aboard && !w.hunt.held() && !w.folder.held() && !w.glass.held() && !w.recital.held() && t > 6f && dx * dx + dz * dz > 5f * 5f) { state = ROUND; t = 0f; }
         } else if (state == ATTENDS) {
             if (dx * dx + dz * dz > 60f * 60f || t > 60f) { state = ROUND; t = 0f; }
         } else if (state == HOMES) {

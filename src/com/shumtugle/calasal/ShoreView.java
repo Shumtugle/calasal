@@ -76,6 +76,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         world.folder.done = keptFolded = kept.getBoolean("folded", false);
         world.folder.found = keptFound = kept.getBoolean("found", false);
         world.glass.done = keptGlass = kept.getBoolean("glass", false);
+        world.recital.done = keptHall = kept.getBoolean("hall", false);
         world.rink.been = keptIce = kept.getBoolean("ice", false);
         world.rink.invited = keptInvited = kept.getBoolean("invited", false);
         world.rink.played = keptPlayed = kept.getBoolean("played", false);
@@ -113,7 +114,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
     private long spotAt;
 
     private boolean settled;
-    private boolean keptHome, keptRode, keptSlept, keptIce, keptInvited, keptPlayed, keptHunted, keptFolded, keptFound, keptGlass;
+    private boolean keptHome, keptRode, keptSlept, keptIce, keptInvited, keptPlayed, keptHunted, keptFolded, keptFound, keptGlass, keptHall;
     private String tongue;
 
     /** The next of the languages there are. */
@@ -313,6 +314,10 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             if (world.glass.done != keptGlass) {
                 keptGlass = world.glass.done;
                 kept.edit().putBoolean("glass", keptGlass).apply();
+            }
+            if (world.recital.done != keptHall) {
+                keptHall = world.recital.done;
+                kept.edit().putBoolean("hall", keptHall).apply();
             }
             if (world.rink.been != keptIce) {
                 keptIce = world.rink.been;

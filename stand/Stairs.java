@@ -12,7 +12,7 @@ public final class Stairs {
         w.shore = p; w.brum = p.brum; w.folk = p.folk; w.crowd = p.crowd; w.cars = p.cars;
         w.cars.w = w; w.crowd.w = w; w.tale.pup = p.pup; w.hunt.bring(p.runners, p.streets); w.folder.bring(p.runners);
         w.screen(1096, 2560); w.landing(); w.mood(World.DAY);
-        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.rink.been = w.rink.invited = true;
+        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.recital.done = w.rink.been = w.rink.invited = true;
         w.tale.pup.away = true; w.tale.step = Prologue.OVER;
         Lot l = Council.lot;
         w.put(l.wx(15f, -7f), l.wz(15f, -7f), l.yaw + 3.14159f);

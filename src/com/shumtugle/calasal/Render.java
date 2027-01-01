@@ -639,6 +639,46 @@ final class Render {
         }
     }
 
+    private final float[] edge = new float[6], crop = new float[16], doorVP = new float[16];
+
+    /** From within the concert hall nothing of the town is seen but through its doors: what is out of them is left out. */
+    private void doors(float[] m) {
+        Lot a = Odeon.lot;
+        float l = 1f, r = -1f, lo = 1f, hi = -1f;
+        for (float u : Odeon.DOORS) {
+            float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+            // round its four corners; where a side goes behind the eye, to where it does
+            for (int i = 0; i < 4; i++) {
+                for (int k = 0; k < 2; k++) {
+                    int n = i + k & 3;
+                    float e = u + (n == 0 || n == 3 ? -1.5f : 1.5f), x = a.wx(e, Odeon.PORCH), z = a.wz(e, Odeon.PORCH), y = a.floor + (n < 2 ? -0.1f : 5.8f);
+                    int o = k * 3;
+                    edge[o] = m[0] * x + m[4] * y + m[8] * z + m[12];
+                    edge[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+                    edge[o + 2] = m[3] * x + m[7] * y + m[11] * z + m[15];
+                }
+                float d0 = edge[2] - 0.1f, d1 = edge[5] - 0.1f;
+                if (d0 < 0f && d1 < 0f) continue;
+                for (int k = 0; k < 2; k++) {
+                    float t = k == 0 ? d0 < 0f ? d0 / (d0 - d1) : 0f : d1 < 0f ? d0 / (d0 - d1) : 1f, q = edge[2] + (edge[5] - edge[2]) * t;
+                    float px = (edge[0] + (edge[3] - edge[0]) * t) / q, py = (edge[1] + (edge[4] - edge[1]) * t) / q;
+                    x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+                }
+            }
+            if (x1 < x0) continue;
+            l = Math.min(l, x0); r = Math.max(r, x1); lo = Math.min(lo, y0); hi = Math.max(hi, y1);
+        }
+        l = Math.max(-1f, l); r = Math.min(1f, r); lo = Math.max(-1f, lo); hi = Math.min(1f, hi);
+        // none of them in view: a sliver far aside
+        if (r - l < 0.002f || hi - lo < 0.002f) { l = lo = 50f; r = hi = 50.01f; }
+        java.util.Arrays.fill(crop, 0f);
+        crop[0] = 2f / (r - l); crop[12] = -(r + l) / (r - l);
+        crop[5] = 2f / (hi - lo); crop[13] = -(hi + lo) / (hi - lo);
+        System.arraycopy(m, 0, doorVP, 0, 16);
+        for (int c = 0; c < 4; c++) { doorVP[c * 4] = crop[0] * m[c * 4] + crop[12] * m[c * 4 + 3]; doorVP[c * 4 + 1] = crop[5] * m[c * 4 + 1] + crop[13] * m[c * 4 + 3]; }
+        look(doorVP);
+    }
+
     private boolean seen(float[] b, int o) {
         for (int k = 0; k < 24; k += 4) {
             float x = sides[k] > 0f ? b[o + 3] : b[o], y = sides[k + 1] > 0f ? b[o + 4] : b[o + 1], z = sides[k + 2] > 0f ? b[o + 5] : b[o + 2];
@@ -706,7 +746,7 @@ final class Render {
             case 9: {
                 for (int i = 0; i < vGlass.length; i++) vGlass[i] = put(place.glass[i], null);
                 for (int i = 0; i < vWheel.length; i++) vWheel[i] = put(place.wheel[i], null);
-                for (int k = 0; k < 3; k++) vPanes[k] = put(place.panes[k], null);
+                for (int k = 0; k < 4; k++) vPanes[k] = put(place.panes[k], null);
                 for (int k = 0; k < 2; k++) vBoard[k] = put(place.board[k], null);
                 return true;
             }
@@ -762,6 +802,19 @@ final class Render {
                 vRim = put(place.rim, null);
                 vCabin = put(place.cabin, null);
                 vKey = put(place.key, null);
+                vOdeon = put(place.odeon, null);
+                vSocket = put(place.socket, null);
+                vFeed = put(place.feed, null);
+                vLever = put(place.lever, null);
+                vFuse = put(place.fuse, null);
+                for (int k = 0; k < 4; k++) for (int e = 0; e < 2; e++) vWire[k][e] = put(place.wire[k][e], null);
+                for (int e = 0; e < 2; e++) vSpark[e] = put(place.spark[e], null);
+                if (place.listeners != null) {
+                    vListeners = new int[place.listeners.length][2];
+                    for (int i = 0; i < vListeners.length; i++) for (int e = 0; e < 2; e++) vListeners[i][e] = put(place.listeners[i][e], null);
+                    vPlays = new int[place.plays.length];
+                    for (int i = 0; i < vPlays.length; i++) vPlays[i] = put(place.plays[i], null);
+                }
                 vRinkside = put(place.rinkside, null);
                 vIce = put(place.ice, null);
                 vPuck = put(place.puck, null);
@@ -1108,6 +1161,11 @@ final class Render {
     private static final float[] LIT = {0.35f, 0f, 0.35f, 0.55f, 0.15f};
 
     private void rider(Program p) {
+        ridden(p);
+        if (hall1) outdoors(p);
+    }
+
+    private void ridden(Program p) {
         inside(p, w.x, w.y, w.z);
         // at the wheel one sees the street, and nothing of oneself
         if (within() && p != pDepth) return;
@@ -1555,9 +1613,9 @@ final class Render {
     private void panes() {
         if (w.cars == null) return;
         Program p = null;
-        for (int k = 0; k < 3; k++) {
-            Lot a = k == 0 ? Home.lot : k == 1 ? Loft.lot : Council.lot;
-            if (a == null || Math.abs(w.eyeX - a.mx) + Math.abs(w.eyeZ - a.mz) > 150f || !seen((k == 1 ? Loft.base : a).box, 0)) continue;
+        for (int k = 0; k < 4; k++) {
+            Lot a = k == 0 ? Home.lot : k == 1 ? Loft.lot : k == 2 ? Council.lot : Odeon.lot;
+            if (a == null || Math.abs(w.eyeX - a.mx) + Math.abs(w.eyeZ - a.mz) > 150f || (k == 3 ? !seen(a.mx, a.floor + 5f, a.mz, 21f) : !seen((k == 1 ? Loft.base : a).box, 0))) continue;
             if (p == null) p = clear();
             draw(vPanes[k], place.panes[k].count);
         }
@@ -1795,12 +1853,20 @@ final class Render {
                 draw(vPane, place.lampPane.count);
                 p.set("uIn", 0f, 0f);
             }
+            if (w.recital.done) {
+                float x = House.x(Loft.RELIC4[0], Loft.RELIC4[2]), y = Loft.lot.floor + Loft.RELIC4[1], z = House.z(Loft.RELIC4[0], Loft.RELIC4[2]);
+                inside(p, x, y - 0.8f, z);
+                M4.place(turned, x, y + 0.012f, z, 0.4f, 0f, 0f);
+                p.matrix("uPut", turned);
+                draw(vFuse, place.fuse.count);
+                p.set("uIn", 0f, 0f);
+            }
         }
         p.matrix("uPut", ONE);
     }
 
     private int brow, vRead;
-    private final int[] vPanes = new int[3];
+    private final int[] vPanes = new int[4];
     private int[] vHost;
     private final int[] vOwn = new int[2], vPlate = new int[2];
 
@@ -1869,6 +1935,8 @@ final class Render {
     private void inside(Program p, float x, float y, float z) {
         Hall h = Hall.by(x, y, z);
         in[0] = in[1] = 0f;
+        if (Odeon.in(x, y, z)) { Odeon.light(x, y, z, in); hall(p, w.recital.shine(Odeon.inX(x, z))); p.set("uIn", in[0], in[1]); return; }
+        if (hall1) outdoors(p);
         if (h != null) h.light(x, z, in); else if (Loft.in(x, y, z)) Loft.light(x, y, z, in); else if (Arena.in(x, y, z)) Arena.light(x, y, z, in); else if (Council.in(x, y, z)) Council.light(x, y, z, in); else if (Home.in(x, y, z)) Home.light(x, y, z, in);
         p.set("uIn", in[0], in[1]);
     }
@@ -1893,6 +1961,123 @@ final class Render {
         p.matrix("uPut", ONE).set("uIn", 0f, 0f);
     }
 
+    /** Whether what is drawn now is lit as in the concert hall. */
+    private boolean hall1;
+
+    /** So much of the hall's lamps, none of the street's, and the one light that goes its own way there. */
+    private void hall(Program p, float much) {
+        Recital r = w.recital;
+        hall1 = true;
+        p.set("uRoom", room * 1.12f * much, room * 0.80f * much, room * 0.50f * much).set("uTorch", 1f).set("uHall", Odeon.lot.x, Odeon.lot.z, M4.cos(Odeon.lot.yaw), M4.sin(Odeon.lot.yaw)).set("uShaft", 0.62f, 0.30f, mood == World.MORNING ? 3.4f : 0f, Odeon.lot.floor).set("uLamp", 0f, Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT);
+        p.set("uHead", r.from[0], r.from[1], r.from[2], r.beam * (r.phase == Recital.SEAT ? 1.25f : 0.85f) / MOODS[mood][9]).set("uHeadWay", r.way[0], r.way[1], r.way[2]);
+    }
+
+    private void outdoors(Program p) {
+        hall1 = false;
+        p.set("uRoom", room, 0.70f * room, 0.42f * room).set("uTorch", 0f).set("uLamp", LAMPS[mood], Town.LAMPS, Town.LAMP_IN, Town.LAMP_OUT).set("uHead", 0f, 0f, 0f, 0f);
+    }
+
+    private int vOdeon, vSocket, vFeed, vLever, vFuse;
+    private final int[][] vWire = new int[4][2];
+    private final int[] vSpark = new int[2];
+    private int[][] vListeners;
+    private int[] vPlays;
+    private final float[] boardPut = new float[16], tilePut = new float[16], tileOwn = new float[16];
+
+    /** The concert hall: the room, those in its rows, she at the piano, what moves in the board. */
+    private void odeon(Program p) {
+        Lot a = Odeon.lot;
+        if (a == null || vOdeon == 0 || d2(a.mx, a.mz) > 260f * 260f) return;
+        Recital r = w.recital;
+        boolean in = Odeon.in(w.eyeX, w.eyeY, w.eyeZ);
+        // from behind it nothing of it is seen
+        if (!in && (Odeon.inZ(w.eyeX, w.eyeZ) > Odeon.PORCH || !seen(a.mx, a.floor + 5f, a.mz, 21f))) return;
+        // from the dark street its windows are bright
+        hall(p, r.level * (!in && mood == World.NIGHT ? 2.1f : 1f));
+        p.set("uGoes", M4.cos(a.yaw), M4.sin(a.yaw), a.x * M4.cos(a.yaw) + a.z * M4.sin(a.yaw) + (r.early() ? -40f : r.reach), r.early() ? 0.22f : r.low);
+        draw(vOdeon, place.odeon.count);
+        p.set("uGoes", 0f, 0f, 9f, 1f);
+        if (!in && d2(a.mx, a.mz) > 60f * 60f) { outdoors(p); return; }
+        if (r.full() && vListeners != null) {
+            for (int i = 0; i < Odeon.MANY; i++) {
+                if (!Odeon.taken(i)) continue;
+                Odeon.place(i, w.time, benchPut);
+                float x = benchPut[12], y = benchPut[13], z = benchPut[14];
+                if (!seen(x, y + 0.4f, z, 0.8f)) continue;
+                inside(p, x, y + 0.3f, z);
+                p.matrix("uPut", benchPut);
+                int k = Odeon.look(i), far = d2(x, z) > 6.5f * 6.5f ? 1 : 0;
+                draw(vListeners[k][far], place.listeners[k][far].count);
+            }
+            float x = a.wx(Odeon.PIANO_U, Odeon.BENCH_V), z = a.wz(Odeon.PIANO_U, Odeon.BENCH_V), y = a.floor + Odeon.UP + 0.50f;
+            if (seen(x, y + 0.4f, z, 1f)) {
+                inside(p, x, y, z);
+                M4.place(benchPut, x, y, z, a.yaw, 0f, 0f);
+                p.matrix("uPut", benchPut);
+                int k = r.hands();
+                draw(vPlays[k], place.plays[k].count);
+            }
+        }
+        board(p, a, r);
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f);
+        outdoors(p);
+    }
+
+    /** The pieces in the board, each turned as it is; what the current reaches, burning. */
+    private void board(Program p, Lot a, Recital r) {
+        float x = a.wx(Odeon.BOARD_U, Odeon.BOARD_V), y = a.floor + Odeon.BOARD_Y, z = a.wz(Odeon.BOARD_U, Odeon.BOARD_V);
+        if (d2(x, z) > 30f * 30f || !seen(x, y - 0.3f, z, 1.5f)) return;
+        // right, up, out, as whoever stands before it has them
+        float c = M4.cos(a.yaw), s = M4.sin(a.yaw);
+        java.util.Arrays.fill(boardPut, 0f);
+        boardPut[0] = -c; boardPut[2] = -s; boardPut[5] = 1f; boardPut[8] = s; boardPut[10] = -c; boardPut[12] = x; boardPut[13] = y; boardPut[14] = z; boardPut[15] = 1f;
+        float much = r.shine(Odeon.BOARD_U), flash = r.sparked < 0.25f && M4.sin(r.sparked * 130f) > 0f ? 1f : 0f;
+        hall(p, Math.max(much, flash * 1.5f));
+        p.set("uIn", 1f, 0.05f);
+        Panel q = r.panel;
+        for (int i = 0; i < Panel.SIDE * Panel.SIDE; i++) {
+            float px = (i % Panel.SIDE - Panel.SIDE / 2) * Odeon.CELL, py = (Panel.SIDE / 2 - i / Panel.SIDE) * Odeon.CELL;
+            tile(px, py, 0f, 0f);
+            p.matrix("uPut", tilePut);
+            draw(vSocket, place.socket.count);
+        }
+        tile(0f, Odeon.LEVER_Y - Odeon.BOARD_Y, 0f, 2.3f * (1f - r.lever) + 0.25f);
+        p.matrix("uPut", tilePut);
+        draw(vLever, place.lever.count);
+        if (q == null) return;
+        for (int pass = 0; pass < 2; pass++) {
+            float beat = q.nearly() ? 0.5f + 0.5f * M4.sin(w.time * 6f) : 0f;
+            if (pass == 0) hall(p, Math.max(much, flash * 1.5f) + 0.5f * beat);
+            else {
+                float glow = (0.46f + 0.03f * M4.sin(w.time * 31f)) / MOODS[mood][9];
+                p.set("uRoom", glow, glow, glow).set("uTorch", 0f);
+            }
+            for (int i = 0; i < Panel.SIDE * Panel.SIDE; i++) {
+                if (q.live[i] != (pass == 1)) continue;
+                float px = (i % Panel.SIDE - Panel.SIDE / 2) * Odeon.CELL, py = (Panel.SIDE / 2 - i / Panel.SIDE) * Odeon.CELL;
+                tile(px, py, q.seen[i] * 1.570796f, 0f);
+                p.matrix("uPut", tilePut);
+                draw(vWire[q.kind[i]][pass], place.wire[q.kind[i]][pass].count);
+                if (q.lamp[i]) draw(vSpark[pass], place.spark[pass].count);
+            }
+        }
+        hall(p, Math.max(much, 0.25f));
+        tile(0f, 0f, 0f, 0f);
+        p.matrix("uPut", tilePut);
+        draw(vFeed, place.feed.count);
+    }
+
+    /** A place on the board: so far right and up of its middle, turned as a clock goes, bent out toward the eye. */
+    private void tile(float px, float py, float turn, float out) {
+        float c = M4.cos(turn), s = M4.sin(turn), d = M4.cos(out), e = M4.sin(out);
+        java.util.Arrays.fill(tileOwn, 0f);
+        tileOwn[0] = c; tileOwn[1] = -s;
+        tileOwn[4] = s * d; tileOwn[5] = c * d; tileOwn[6] = e;
+        tileOwn[8] = -s * e; tileOwn[9] = -c * e; tileOwn[10] = d;
+        tileOwn[12] = px; tileOwn[13] = py; tileOwn[14] = 0f; tileOwn[15] = 1f;
+        M4.mul(tilePut, boardPut, tileOwn);
+    }
+
     private final float[] roomPut = new float[16];
     private final int[] vPup = new int[Pup.PARTS], vPupBare = new int[Pup.PARTS];
     private final float[] ballPut = new float[16];
@@ -1912,6 +2097,7 @@ final class Render {
     }
 
     private Program scene(Program p, float[] eyeVP, float clip) {
+        hall1 = false;
         float[] m = MOODS[mood];
         if (clip > 0f && p.cut != null) p = p.cut;
         p.use().matrix("uVP", eyeVP).matrix("uPut", ONE).set("uEye", w.eyeX, w.eyeY, w.eyeZ).set("uTime", w.time);
@@ -1938,6 +2124,7 @@ final class Render {
             if (c == null) p.set("uHead", 0f, 0f, 0f, 0f).set("uHeadWay", 0f, 0f, 1f);
             else p.set("uHead", c.x + M4.sin(c.yaw) * 2.3f, c.y + 0.65f, c.z - M4.cos(c.yaw) * 2.3f, (mood == World.NIGHT ? 0.9f : 0.5f) * (1f - Noise.step(40f, 68f, (float) Math.sqrt(best)))).set("uHeadWay", M4.sin(c.yaw), -0.12f + Cars.slope(c), -M4.cos(c.yaw));
         } else p.set("uHead", w.x + M4.sin(w.yaw) * 1.3f, w.y + 0.75f, w.z - M4.cos(w.yaw) * 1.3f, w.lamp).set("uHeadWay", M4.sin(w.yaw + 0.25f * w.steer), -0.10f + w.pitch, -M4.cos(w.yaw + 0.25f * w.steer));
+        p.set("uTorch", 0f).set("uGoes", 0f, 0f, 9f, 1f);
         Runaway fire = w.hunt.blaze();
         if (fire == null) p.set("uFire", 0f, 0f, 0f, 0f);
         else p.set("uFire", fire.x, fire.y + 1.5f, fire.z, 30f * fire.burning() * (0.90f + 0.07f * M4.sin(w.time * 11f) + 0.05f * M4.sin(w.time * 17.3f + 1f)));
@@ -1979,8 +2166,8 @@ final class Render {
     }
 
     private void still(float[] eyeVP, float clip) {
-        boolean mirror = clip == 1f;
-        look(eyeVP);
+        boolean mirror = clip == 1f, hall = clip == 0f && Odeon.in(w.eyeX, w.eyeY, w.eyeZ);
+        if (hall) doors(eyeVP); else look(eyeVP);
         glEnable(GL_CULL_FACE);
         // the houses first: they hide most of the hills behind them
         if ((without & Trial.TOWN) == 0) {
@@ -2051,12 +2238,15 @@ final class Render {
             glass(pSolid);
             town(pSolid);
             cars(pSolid);
+            if (hall) look(eyeVP);
+            odeon(pSolid);
         }
     }
 
     /** Whether any of the sea may be in the picture: from up in the town, only looking down toward it. */
     private boolean seaward() {
         if (w.eyeZ < 24f) return true;
+        if (Odeon.in(w.eyeX, w.eyeY, w.eyeZ)) return false;
         for (int k = 0; k < 4; k++) {
             float a = ((k & 1) == 0 ? -1f : 1f) * tanY * aspect, b = (k < 2 ? -1f : 1f) * tanY;
             if (-behind[2] + right[2] * a + up[2] * b < 0.02f) return true;
@@ -2127,6 +2317,9 @@ final class Render {
         System.arraycopy(vp, 0, wasVP, 0, 16);
         M4.mul(vp, proj, view);
         M4.invert(back, vp);
+        for (int i = 0; i < 3; i++) { w.sight[i] = right[i]; w.sight[3 + i] = up[i]; w.sight[6 + i] = behind[i]; }
+        w.sight[9] = tanY;
+        w.sight[10] = aspect;
         // a cut in the film is a cut: nothing smears across it
         float mx = w.eyeX - lastX, my = w.eyeY - lastY, mz = w.eyeZ - lastZ;
         boolean cut = tanY != wasOpen && w.tale.filmed();
@@ -2430,6 +2623,7 @@ final class Render {
                 Lot a = Quarter.workshop;
                 pRain.set("uDry", a.mx, a.mz, M4.cos(a.yaw), M4.sin(a.yaw)).set("uDryBy", a.wide * 0.5f, a.deep * 0.5f, a.floor + 9f);
             } else if (Arena.near(w.eyeX, w.eyeZ, 44f)) pRain.set("uDry", Arena.lot.mx, Arena.lot.mz, M4.cos(Arena.lot.yaw), M4.sin(Arena.lot.yaw)).set("uDryBy", Arena.WIDE * 0.5f, Arena.DEEP * 0.5f, Arena.lot.floor + 9f);
+            else if (Odeon.near(w.eyeX, w.eyeZ, 44f)) pRain.set("uDry", Odeon.lot.mx, Odeon.lot.mz, M4.cos(Odeon.lot.yaw), M4.sin(Odeon.lot.yaw)).set("uDryBy", Odeon.WIDE * 0.5f, Odeon.DEEP * 0.5f, Odeon.lot.floor + 10f);
             else if (Council.near(w.eyeX, w.eyeZ, 44f)) pRain.set("uDry", Council.lot.mx, Council.lot.mz, M4.cos(Council.lot.yaw), M4.sin(Council.lot.yaw)).set("uDryBy", Council.WIDE * 0.5f, Council.DEEP * 0.5f, Council.lot.floor + 14f);
             else if (h == null) pRain.set("uDryBy", 0f, 0f, 0f);
             else pRain.set("uDry", h.lot.mx, h.lot.mz, M4.cos(h.lot.yaw), M4.sin(h.lot.yaw)).set("uDryBy", h.lot.wide * 0.5f, h.lot.deep * 0.5f, h.lot.floor + h.lot.storeys * Town.STOREY + 1.5f);
@@ -2617,6 +2811,7 @@ final class Render {
                 sign(u);
                 bell(u);
             }
+            else if (w.recital.phase == Recital.BOARD) offer(u);
             if (w.hunt.phase == Hunt.ON) balls(u);
             if (w.folder.phase == Folder.RACE && w.tale.cam == null) papers(u);
             if (w.hunt.on() && w.hunt.phase != Hunt.CALL) for (int k = 0; k < Hunt.MANY; k++) {

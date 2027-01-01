@@ -26,6 +26,10 @@ uniform highp vec4 uDead;               // lamps along the shore that lie: where
 uniform highp vec4 uHead;              // the machine's headlamp: where, how bright
 uniform vec3 uHeadWay;
 uniform highp vec4 uFire;              // the nearest that burns: where, how bright
+uniform float uTorch;                    // 1: the headlamp is a light carried or hung within, and falls on what is indoors
+uniform highp vec4 uGoes;                // lamps within that go out one after another: which way, as far as where they burn, how much is left past it
+uniform highp vec4 uHall;                // that hall's frame: where its corner is, its turn
+uniform highp vec4 uShaft;               // the sun in at its doors: how far aside and down it goes for each meter in, how strong, its floor
 uniform vec3 uRoom;                      // the lamps' light in the passages of the houses
 uniform vec2 uIn;                       // what moves: how far indoors it is, how much of the day comes to it there
 
@@ -51,6 +55,7 @@ float lit(highp sampler2DShadow m, highp vec4 lp, float texel, float bias, float
     return s * 0.125;
 }
 float sunAt(highp vec3 p, vec3 n) {
+    if (uTorch > 0.5) return 0.0;
     vec3 q = p + n * 0.09;
     highp float away = distance(p, uEye);
     // soft edges are for what is near: far off one look is as good
@@ -77,6 +82,35 @@ vec3 lampOn(highp vec3 p, vec3 n, vec3 v, highp vec3 at, vec3 base, float r, flo
     float s = min(ggx(max(dot(n, h), 0.0), a), 30.0) * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * 0.8;
     return (base + s) * nl * w * w * down / (d2 + 1.2);
 }
+/** The morning that comes in by the five doors, as it falls on a face there: back along its way to the doors, and whether it goes through one of them. */
+vec3 shaftOn(highp vec3 p, vec3 n) {
+    highp vec2 q = p.xz - uHall.xy;
+    highp float u = q.x * uHall.z + q.y * uHall.w, in1 = q.y * uHall.z - q.x * uHall.w - 4.85;
+    float x = u - uShaft.x * in1, y = p.y - uShaft.w + uShaft.y * in1, k = clamp(floor((x - 5.8) / 5.1 + 0.5), 0.0, 4.0), soft = 0.03 + 0.012 * max(in1, 0.0);
+    x -= 5.8 + 5.1 * k;
+    float edge = y > 4.2 ? length(vec2(x, y - 4.2)) - 1.45 : abs(x) - 1.45, lit1 = smoothstep(soft, -soft, edge) * smoothstep(-soft, soft, k == 2.0 ? y : y - 0.9) * step(0.0, in1);
+    if (lit1 <= 0.0) return vec3(0.0);
+    // the bars in the glass
+    if (k != 2.0) {
+        float b = min(abs(abs(x) - 0.725), abs(x)), h = abs(fract((y - 0.9) / 1.1 + 0.5) - 0.5) * 1.1;
+        lit1 *= 1.0 - 0.75 * smoothstep(0.05 + soft, 0.02, min(b, h));
+    }
+    vec3 way = normalize(vec3(-uShaft.x * uHall.z + uHall.w, uShaft.y, -uShaft.x * uHall.w - uHall.z));
+    return max(dot(n, way), 0.0) * lit1 * uShaft.z * vec3(1.0, 0.74, 0.46);
+}
+/** What a light with a way of its own throws on a face indoors. */
+vec3 torchOn(highp vec3 p, vec3 n) {
+    vec3 sun1 = uShaft.z > 0.01 ? shaftOn(p, n) : vec3(0.0);
+    if (uHead.w < 0.01) return sun1;
+    highp vec3 l = uHead.xyz - p;
+    float d2 = dot(l, l);
+    l *= inversesqrt(d2);
+    float c = dot(-l, normalize(uHeadWay)), cone = smoothstep(0.76, 0.95, c) * (0.40 + 0.60 * smoothstep(0.90, 0.99, c)) + 0.05 * smoothstep(-0.2, 0.9, c);
+    return sun1 + (max(dot(n, l), 0.0) * 0.85 + 0.15) * cone * vec3(1.0, 0.89, 0.72) * 110.0 * uHead.w / (0.55 * d2 + 22.0);
+}
+/** How much of the lamps within there is at a place. */
+float burns(highp vec3 p) { return mix(uGoes.w, 1.0, smoothstep(1.6, -1.6, dot(p.xz, uGoes.xy) - uGoes.z)); }
+
 /** All that burns at night, on a face: the two or three lamps nearest, the shops' windows, the headlamp. */
 vec3 lampsOn(highp vec3 p, vec3 n, vec3 v, vec3 base, float r, float f0) {
     vec3 c = vec3(0.0);
@@ -118,7 +152,8 @@ vec3 lampsOn(highp vec3 p, vec3 n, vec3 v, vec3 base, float r, float f0) {
         // the night is never quite black: a little comes back off everything round about
         c += base * vec3(0.018, 0.026, 0.040) * uLamp.x * (0.6 + 0.4 * n.y);
     }
-    if (uHead.w > 0.01) {
+    if (uTorch > 0.5) c += base * torchOn(p, n) + f0 * 2.0 * torchOn(p, n);
+    else if (uHead.w > 0.01) {
         highp vec3 l = uHead.xyz - p;
         float d2 = dot(l, l);
         l *= inversesqrt(d2);

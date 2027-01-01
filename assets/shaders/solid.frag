@@ -260,7 +260,7 @@ void main() {
             base *= 0.08;
         } else if (flag == 11) {
             // a lamp in a house: it always burns
-            o = vec4(airTo(lin(vTint.rgb) * uRoom * 5.5, vPos), off(far));
+            o = vec4(airTo(lin(vTint.rgb) * uRoom * (uTorch > 0.5 ? 5.5 * burns(vPos) + 0.02 : 5.5), vPos), off(far));
             return;
         } else if (flag == 12) {
             // the river: ripples going down it, the sky in them, the bed through them; over a weir and under it, white
@@ -302,7 +302,9 @@ void main() {
             base *= mix(vec3(0.80), lin(a.rgb) * 1.25, worn) * (0.90 + 0.18 * vnoise(vPos * vec3(0.5, 0.35, 0.5)));
             vec3 rd = reflect(-v, n), day = skyAt(normalize((raw < 0.5 || layer == 3 && abs(vNormal.y) > 0.97 ? normalize(vNormal) : n) + vec3(0.0, 0.2, 0.0)), uSkyLod - 2.0) * vDay;
             float k = 0.86 + 0.28 * dot(n, normalize(vec3(0.3, 1.0, 0.2))) * (1.0 - abs(normalize(vNormal).y)), f = (0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0)) * (1.0 - rough);
-            c = base * (uRoom * vTint.a * k * 1.7 + day) * mix(1.0, r.z, worn) + (uRoom * vTint.a * 0.8 + skyAt(rd, 5.0) * vDay) * f;
+            vec3 lamps = uRoom * (uTorch > 0.5 ? burns(vPos) : 1.0);
+            c = base * (lamps * vTint.a * k * 1.7 + day) * mix(1.0, r.z, worn) + (lamps * vTint.a * 0.8 + skyAt(rd, 5.0) * vDay) * f;
+            if (uTorch > 0.5) c += torchOn(vPos, n) * (base + 0.25 * f);
             float sun = vDay > 0.02 ? sunAt(vPos, normalize(vNormal)) : 0.0;
             c += base * uSunCol * sun * max(dot(n, uSun), 0.0);
             if (uNear < 0.5) c = airTo(c, vPos);
@@ -452,7 +454,7 @@ void main() {
             c = mix(c, f * (0.55 + 0.45 * a.g), uBlaze * 0.88);
         }
         // the one who is filmed is picked out from the dark a little, along the edges
-        if (uNear > 0.5) c += (base * 0.030 + 0.030 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * vec3(0.72, 0.88, 1.15) * uLamp.x;
+        if (uNear > 0.5) c += (base * 0.030 + 0.030 * pow(1.0 - max(dot(n, v), 0.0), 3.0)) * vec3(0.72, 0.88, 1.15) * (uLamp.x + 0.9 * uTorch * step(0.01, uHead.w));
     }
     if (uNear < 0.5) c = airTo(c, vPos);
     o = vec4(c, uNear > 0.5 ? 0.0 : off(far));

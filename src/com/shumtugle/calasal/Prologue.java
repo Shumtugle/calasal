@@ -91,6 +91,8 @@ final class Prologue {
         w.folder.done = w.folder.found = false;
         w.glass.skip();
         w.glass.done = false;
+        w.recital.skip();
+        w.recital.done = false;
         if (w.cars != null) w.cars.truck.gone();
         w.house.slept = w.house.sits = false;
         shut = 0;
@@ -114,7 +116,7 @@ final class Prologue {
     }
 
     /** Whether the one who plays has the brum in hand now. */
-    boolean free() { return !reading && !w.book.open && !w.dream.on && !w.rink.called && !w.hunt.held() && !w.folder.held() && !w.glass.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
+    boolean free() { return !reading && !w.book.open && !w.dream.on && !w.rink.called && !w.hunt.held() && !w.folder.held() && !w.glass.held() && !w.recital.held() && shut == 0 && !hauls() && !w.room.open && (step == GO || step == BACK || step == WAY || step == OVER); }
 
     /** The name has been seen already, while things got ready: on to the film. */
     void titled() { if (step == TITLE) to(CHASE); }
@@ -197,6 +199,7 @@ final class Prologue {
         if (w.hunt.held()) { w.hunt.touch(); return; }
         if (w.folder.held()) { w.folder.touch(); return; }
         if (w.glass.held()) { w.glass.touch(); return; }
+        if (w.recital.held()) { w.recital.touch(); return; }
         if (t < 0.45f) return;
         if (step == TITLE) to(CHASE);
         else if (step == CHASE) { float d = dark; to(CALL); dark = Math.max(d, 0.6f); }
@@ -223,6 +226,7 @@ final class Prologue {
         if (w.hunt.on()) { w.hunt.skip(); return; }
         if (w.folder.on()) { w.folder.skip(); return; }
         if (w.glass.on()) { w.glass.skip(); return; }
+        if (w.recital.phase != Recital.NONE) { w.recital.skip(); return; }
         if (step == OVER) { begin(); return; }
         if (step < GO) { to(GO); dark = 0f; return; }
         if (step == HAND || step == GIVEN) { settle(); to(OVER); return; }
@@ -251,10 +255,10 @@ final class Prologue {
     private String heard;
 
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return reading ? back != null ? back : about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
+    String card() { return reading ? back != null ? back : about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : w.recital.held() ? w.recital.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
 
     /** What the slate has at its head. */
-    String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : icy() ? "rink.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
+    String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : w.recital.on() ? "hall.head" : icy() ? "rink.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }
 
     /** Whether the puppy is still to be brought to the vets': on the job, or after, on a walk. */
     private boolean leads() { return step == WAY || step == OVER && !home && w.folk != null; }
@@ -291,7 +295,7 @@ final class Prologue {
     private boolean icy() { return !w.rink.been && w.hunt.done && step == OVER && rode && !w.busy() && !w.folder.done; }
 
     /** What the job is now, by its text's name. */
-    String about() { return w.hunt.on() ? "hunt" : w.folder.on() ? "folder" : w.glass.on() ? "glass" : icy() ? "rink" : rode && !w.house.slept ? "there" : step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
+    String about() { return w.hunt.on() ? "hunt" : w.folder.on() ? "folder" : w.glass.on() ? "glass" : w.recital.on() ? "hall" : icy() ? "rink" : rode && !w.house.slept ? "there" : step >= CALLED || step == OVER && home ? "pickup" : step >= ASHORE ? "ashore" : "call"; }
 
     /** The sign over the goal touched: what the job is, once more. */
     /** On the machine, right by the landing. */
@@ -306,7 +310,7 @@ final class Prologue {
             w.release();
             return;
         }
-        if (step != GO && step != BACK && !leads() && !waits() && !homebound() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND && !w.folder.on() && !w.glass.on() || reading) return;
+        if (step != GO && step != BACK && !leads() && !waits() && !homebound() && w.hunt.phase != Hunt.ON && w.hunt.phase != Hunt.ERRAND && !w.folder.on() && !w.glass.on() && !w.recital.on() || reading) return;
         reading = true;
         written = 1f;
         w.release();
@@ -319,6 +323,7 @@ final class Prologue {
 
     private String line() {
         if (free() && coach.line() != null) return coach.line();
+        if (w.recital.phase == Recital.BOARD) return w.recital.hint();
         if (step != OVER) return null;
         if (w.wheeled()) return w.cars.truck.drives() && w.cars.truck.driven < 2.5f ? "hint.wheel" : null;
         if (homebound()) return null;
@@ -361,6 +366,7 @@ final class Prologue {
         if (step == OVER && w.hunt.phase == Hunt.ON) return -1;
         if (step == OVER && w.folder.on()) return w.folder.goal(o);
         if (step == OVER && w.glass.on()) return w.glass.goal(o);
+        if (step == OVER && w.recital.on()) return w.recital.goal(o);
         if (homing && step == OVER && w.wheeled()) {
             // home with it: up its own drive
             float gx = Garage.wx(Garage.BAY[0], -1f), gz = Garage.wz(Garage.BAY[0], -1f), ax = gx - w.x, az = gz - w.z;

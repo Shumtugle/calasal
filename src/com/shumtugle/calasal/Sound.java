@@ -72,10 +72,16 @@ final class Sound {
         boolean ice = !w.room.open && Arena.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
         // stone and a high ceiling: something of the ice hall's echo
         boolean stone = !w.room.open && Council.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
-        synth.hall = ice ? 1f : stone ? Council.papers(w.eyeX, w.eyeY - 1.5f, w.eyeZ) ? 0.12f : 0.5f : 0f;
-        synth.cold = stone ? 0.12f : 1f;
-        synth.people = ice && w.benches.there ? w.mood == World.NIGHT ? 0.5f : 1f : 0f;
-        synth.cheer = w.benches.cheer;
+        boolean odeon = !w.room.open && Odeon.in(w.eyeX, w.eyeY - 1.2f, w.eyeZ) || w.recital.phase == Recital.CALL && w.comic.live == 1;
+        if (odeon) Odeon.light(w.eyeX, w.eyeY, w.eyeZ, in);
+        synth.hall = odeon ? 0.62f : ice ? 1f : stone ? Council.papers(w.eyeX, w.eyeY - 1.5f, w.eyeZ) ? 0.12f : 0.5f : 0f;
+        synth.cold = odeon ? 0f : stone ? 0.12f : 1f;
+        synth.people = odeon ? w.recital.murmur() : ice && w.benches.there ? w.mood == World.NIGHT ? 0.5f : 1f : 0f;
+        synth.cheer = odeon ? w.recital.cheer() : w.benches.cheer;
+        synth.clicks = w.recital.clicks;
+        synth.clacks = w.recital.clacks;
+        synth.sparks = w.recital.sparks;
+        synth.mains = odeon ? w.recital.hum : 0f;
         synth.knock = w.rink.knock;
         synth.knocks = w.rink.knocks;
         synth.bump = w.rink.bump;

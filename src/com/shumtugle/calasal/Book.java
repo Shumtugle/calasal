@@ -8,7 +8,7 @@ package com.shumtugle.calasal;
 final class Book {
     /** Printed ones there are always. */
     static final int PRINTED = 3;
-    private static final String[] STORIES = {"book.puppy", "book.hunt", "book.rink", "book.folder", "book.leaf", "book.glass"};
+    private static final String[] STORIES = {"book.puppy", "book.hunt", "book.rink", "book.folder", "book.leaf", "book.glass", "book.hall"};
     private static final float COMES = 0.75f, TURNS = 0.34f;
     private final World w;
     boolean open;
@@ -49,7 +49,7 @@ final class Book {
         w.log.say("the book, " + pages() + " pages");
     }
 
-    private boolean over(int story) { return story == 0 ? w.tale.home : story == 1 ? w.hunt.done : story == 2 ? w.rink.been : story == 3 ? w.folder.done : story == 4 ? w.folder.found : w.glass.done; }
+    private boolean over(int story) { return story == 0 ? w.tale.home : story == 1 ? w.hunt.done : story == 2 ? w.rink.been : story == 3 ? w.folder.done : story == 4 ? w.folder.found : story == 5 ? w.glass.done : w.recital.done; }
 
     /** How many there are to be turned, the bare one with them. */
     int pages() {

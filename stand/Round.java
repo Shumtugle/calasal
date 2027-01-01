@@ -18,7 +18,7 @@ public final class Round {
         w.tale.pup = p.pup;
         w.screen(1096, 2560);
         w.landing();
-        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.rink.been = true;
+        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.recital.done = w.rink.been = true;
         w.tale.pup.away = true;
         w.tale.step = Prologue.OVER;
         Truck k = w.cars.truck;

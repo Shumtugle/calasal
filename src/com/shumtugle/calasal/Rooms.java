@@ -270,4 +270,64 @@ abstract class Rooms {
         m.open = 1f;
         m.day = 0f;
     }
+
+    /** In the plane v, looking that way along it: from u0 to u1, from y0 to y1. */
+    final void z(float v, int way, float u0, float u1, float y0, float y1) {
+        if (u1 - u0 < 0.005f || y1 - y0 < 0.005f) return;
+        if (way > 0) face(u0, y0, v, u1 - u0, 0f, 0f, 0f, y1 - y0, 0f, 0.9f); else face(u1, y0, v, u0 - u1, 0f, 0f, 0f, y1 - y0, 0f, 0.9f);
+    }
+
+    /** In the plane u, likewise. */
+    final void x(float u, int way, float v0, float v1, float y0, float y1) {
+        if (v1 - v0 < 0.005f || y1 - y0 < 0.005f) return;
+        if (way < 0) face(u, y0, v0, 0f, 0f, v1 - v0, 0f, y1 - y0, 0f, 0.9f); else face(u, y0, v1, 0f, 0f, v0 - v1, 0f, y1 - y0, 0f, 0.9f);
+    }
+
+    /** Level, looking up or down. */
+    final void y(float y, boolean up, float u0, float v0, float u1, float v1, float cell) {
+        if (up) face(u0, y, v1, u1 - u0, 0f, 0f, 0f, 0f, v0 - v1, cell); else face(u0, y, v0, u1 - u0, 0f, 0f, 0f, 0f, v1 - v0, cell);
+    }
+
+    /** Such a wall with holes in it, each from u to u, from y to y, in order. */
+    final void holed(boolean alongU, float at, int way, float a, float b, float y0, float y1, float[]... holes) {
+        float from = a;
+        for (int i = 0; i <= holes.length; i++) {
+            float to = i < holes.length ? holes[i][0] : b;
+            if (alongU) z(at, way, from, to, y0, y1); else x(at, way, from, to, y0, y1);
+            if (i == holes.length) return;
+            float[] h = holes[i];
+            if (alongU) { z(at, way, h[0], h[1], y0, Math.min(y1, h[2])); z(at, way, h[0], h[1], Math.max(y0, h[3]), y1); }
+            else { x(at, way, h[0], h[1], y0, Math.min(y1, h[2])); x(at, way, h[0], h[1], Math.max(y0, h[3]), y1); }
+            from = h[1];
+        }
+    }
+
+    /** The upper part of a wall with round-headed windows in it, its stuff in hand; how deep they are, their sides with them. */
+    final void rounds(float v, int way, float a, float b, float y0, float y1, float[] mid, float half, float foot, float spring, float out, int color) {
+        float[][] h = new float[mid.length][];
+        for (int i = 0; i < h.length; i++) h[i] = new float[]{mid[i] - half, mid[i] + half, foot, y1};
+        stuff(Mesh.PLASTER, color, 0.9f);
+        holed(true, v, way, a, b, y0, y1, h);
+        int n = 12;
+        for (float c : mid) {
+            for (int k = 0; k < n; k++) {
+                float p = 3.14159f * (1f - k / (float) n), q = 3.14159f * (1f - (k + 1) / (float) n);
+                float ax = c + half * M4.cos(p), ay = spring + half * M4.sin(p), bx = c + half * M4.cos(q), by = spring + half * M4.sin(q);
+                stuff(Mesh.PLASTER, color, 0.9f);
+                corners(way, ax, ay, v, bx, by, v, bx, y1, v, ax, y1, v);
+                stuff(Mesh.PLASTER, 0xF4EFE2, 0.8f);
+                // a moulding round it, and its depth
+                float r = half + 0.17f, cx = c + r * M4.cos(p), cy = spring + r * M4.sin(p), dx = c + r * M4.cos(q), dy = spring + r * M4.sin(q), o = v + way * 0.06f;
+                corners(way, ax, ay, o, bx, by, o, dx, dy, o, cx, cy, o);
+                if (way > 0) face(cx, cy, v, dx - cx, dy - cy, 0f, 0f, 0f, 0.06f, 1f); else face(dx, dy, v, cx - dx, cy - dy, 0f, 0f, 0f, -0.06f, 1f);
+                if (way > 0) face(bx, by, out, ax - bx, ay - by, 0f, 0f, 0f, o - out, 1f); else face(ax, ay, out, bx - ax, by - ay, 0f, 0f, 0f, o - out, 1f);
+            }
+            float n0 = Math.min(v, out), n1 = Math.max(v, out);
+            x(c - half, 1, n0, n1, foot, spring);
+            x(c + half, -1, n0, n1, foot, spring);
+            y(foot, true, c - half, n0, c + half, n1, 0.7f);
+            for (int s = -1; s <= 1; s += 2) box(Math.min(c + s * half, c + s * (half + 0.17f)), foot, Math.min(v, v + way * 0.06f), Math.max(c + s * half, c + s * (half + 0.17f)), spring, Math.max(v, v + way * 0.06f));
+            box(c - half - 0.25f, foot - 0.12f, Math.min(v, v + way * 0.16f), c + half + 0.25f, foot, Math.max(v, v + way * 0.16f));
+        }
+    }
 }

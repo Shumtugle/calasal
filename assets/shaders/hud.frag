@@ -274,6 +274,27 @@ void main() {
             d = min(d, max(abs(p.y) - 0.055, l - 0.42));
             d = min(d, max(max(abs(p.x) - 0.055, l - 0.42), p.y));
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 32 && uWhat == 6) {
+            // a lyre: two horns that bend out and in, a bar across, strings, a foot
+            vec2 q = vec2(abs(p.x), p.y);
+            float d = seg(q, vec2(0.08, -0.34), vec2(0.27, -0.20)) - 0.050;
+            d = min(d, seg(q, vec2(0.27, -0.20), vec2(0.34, 0.02)) - 0.050);
+            d = min(d, seg(q, vec2(0.34, 0.02), vec2(0.24, 0.24)) - 0.047);
+            d = min(d, seg(q, vec2(0.24, 0.24), vec2(0.34, 0.46)) - 0.044);
+            d = min(d, max(q.x - 0.30, abs(p.y - 0.25) - 0.036));
+            d = min(d, max(abs(q.x - 0.11) - 0.020, abs(p.y + 0.03) - 0.29));
+            d = min(d, max(q.x - 0.020, abs(p.y + 0.03) - 0.29));
+            d = min(d, max(q.x - 0.17, abs(p.y + 0.42) - 0.05));
+            a = smoothstep(e, 0.0, d);
+        } else if (uValue == 33 && uWhat == 6) {
+            // a board of fuses: a box, a flash in it
+            vec2 q = abs(p);
+            float d = abs(max(q.x - 0.34, q.y - 0.44)) - 0.045;
+            vec2 k = p.y > 0.0 ? p : -p;
+            float f = max(max(-k.y - 0.02, k.y - 0.31), abs(k.x - 0.02 - 0.30 * k.y) - 0.085 + 0.02 * k.y);
+            d = min(d, f);
+            d = min(d, max(abs(p.y) - 0.045, q.x - 0.13));
+            a = smoothstep(e, 0.0, d);
         } else if (uValue == 20 && uWhat == 6) {
             // a street lamp: a tall thin post, a small lantern under a pointed hood, its light to both sides
             float w = 0.12 + 0.10 * clamp((p.y - 0.02) / 0.28, 0.0, 1.0), d = abs(max(abs(p.x) - w, abs(p.y - 0.16) - 0.14)) - 0.028;

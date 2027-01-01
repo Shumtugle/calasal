@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.29.1";
+    static final String VERSION = "0.30";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -64,6 +64,9 @@ final class World {
     final Folder folder = new Folder(this);
     final Copter copter = new Copter(this);
     final Glass glass = new Glass(this);
+    final Recital recital = new Recital(this);
+    /** The picture as it was last drawn: right, up, behind; how wide open, how broad for its height. For what is touched in it. */
+    final float[] sight = new float[11];
     final Rink rink = new Rink(this);
     /** Those who look on there. */
     final Benches benches = new Benches(this);
@@ -75,7 +78,7 @@ final class World {
     final Lamps lamps = new Lamps(this);
 
     /** Whether there is a job on, whichever. */
-    boolean busy() { return hunt.on() || folder.on() || glass.on(); }
+    boolean busy() { return hunt.on() || folder.on() || glass.on() || recital.on(); }
 
     /** Whether the brum is in its own pickup. */
     boolean wheeled() { return cars != null && cars.truck.on(); }
@@ -138,6 +141,7 @@ final class World {
     float wide = 1096f, tall = 2560f;
 
     void press(float px, float py) {
+        if (recital.press(px, py)) return;
         if (!tale.free()) {
             tale.touch();
             return;
@@ -174,7 +178,8 @@ final class World {
 
     /** Up off the ground; the machine does not. */
     void jump() {
-        if (!foot || !tale.free() || rink.on) return;
+        // nobody leaps about in a full hall
+        if (!foot || !tale.free() || rink.on || recital.full() && Odeon.in(x, y, z)) return;
         if (wheeled()) { if (cars.truck.drives()) cars.truck.horn(); } else if (cars != null && cars.fare.on()) cars.fare.off(); else if (house.sits) house.rise(); else feet.jump();
     }
 
@@ -303,6 +308,7 @@ final class World {
         hunt.update(dt);
         folder.update(dt);
         glass.update(dt);
+        recital.update(dt);
         copter.update(dt);
         aloft.update(dt);
         gulls.update(dt);

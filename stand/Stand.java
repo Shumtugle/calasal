@@ -71,8 +71,8 @@ public final class Stand {
                 for (int i = 0; world.tale.step == Prologue.GO && i < 2000; i++) world.update(1f / 60f);
                 for (int i = 0; i < 60 * f(c[1]); i++) world.update(1f / 60f);
             } else if (c[0].equals("back")) {
-                // back HOME RODE SLEPT HUNT ICE FOLDER GLASS: come back to with so much of it done, each 0 or 1
-                boolean[] d = new boolean[8];
+                // back HOME RODE SLEPT HUNT ICE FOLDER GLASS HALL: come back to with so much of it done, each 0 or 1
+                boolean[] d = new boolean[9];
                 for (int i = 1; i < c.length; i++) d[i] = c[i].equals("1");
                 world.tale.step = Prologue.OVER;
                 world.tale.home = d[1];
@@ -82,6 +82,7 @@ public final class Stand {
                 world.rink.been = world.rink.invited = d[5];
                 world.folder.done = d[6];
                 world.glass.done = d[7];
+                world.recital.done = d[8];
                 if (d[3]) world.house.put(true);
                 world.tale.resume(null, true);
                 world.update(1f / 60f);
@@ -532,6 +533,57 @@ public final class Stand {
                 d.time = 0.4f;
                 r.frame(dt);
                 save(w, h, new File(out, c[7] + ".png"), "png");
+            } else if (c[0].equals("hall")) {
+                // hall call S: the fourth job called, so far into it; hall dark U V DEG: within, in the dark, there; hall board [N]: before the board, so many pieces right; hall light S: all of it alight; hall free; hall seat S: in the chair so long; hall eye U Y V TU TY TV; hall in U V DEG: there, nothing on
+                Recital rec = world.recital;
+                Lot at = Odeon.lot;
+                if (c[1].equals("eye")) {
+                    float ex = at.wx(f(c[2]), f(c[4])), ez = at.wz(f(c[2]), f(c[4])), qx = at.wx(f(c[5]), f(c[7])) - ex, qz = at.wz(f(c[5]), f(c[7])) - ez;
+                    world.held5 = new float[]{ex, at.floor + f(c[3]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[6]) - f(c[3]), Math.sqrt(qx * qx + qz * qz))};
+                    world.look5();
+                    continue;
+                }
+                world.held5 = null;
+                world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = world.glass.done = world.rink.been = true;
+                world.tale.pup.away = true;
+                world.tale.step = Prologue.OVER;
+                world.house.sits = false;
+                world.foot = true;
+                if (c[1].equals("in")) {
+                    world.put(at.wx(f(c[2]), f(c[3])), at.wz(f(c[2]), f(c[3])), at.yaw + (float) Math.toRadians(f(c[4])));
+                    world.y = at.floor + 0.02f;
+                    world.feet.place();
+                    world.eye.cut();
+                    for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                    continue;
+                }
+                rec.begin();
+                if (c[1].equals("call")) { world.recital.end(); rec.begin(); for (int i = 0; i < f(c[2]) * 60; i++) { world.update(1f / 60f); if (world.comic.take || i % 20 == 0) r.frame(1f / 60f); } continue; }
+                for (int i = 0; i < 3000 && rec.phase == Recital.CALL; i++) { world.update(1f / 60f); if (i % 40 == 39) world.tale.touch(); }
+                float du = c[1].equals("dark") ? f(c[2]) : Odeon.BOARD_U, dv = c[1].equals("dark") ? f(c[3]) : Odeon.AT_BOARD;
+                world.put(at.wx(du, dv), at.wz(du, dv), at.yaw + (c[1].equals("dark") ? (float) Math.toRadians(f(c[4])) : 3.14159f));
+                world.y = at.floor + 0.02f;
+                world.feet.place();
+                world.eye.cut();
+                for (int i = 0; i < 70; i++) world.update(1f / 60f);
+                if (c[1].equals("dark")) continue;
+                if (rec.phase == Recital.DARK) rec.open();
+                for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                if (c[1].equals("board")) {
+                    for (int i = 0; c.length > 2 && i < f(c[2]); i++) for (int n = rec.panel.wants(i); n > 0; n--) rec.panel.turn(i);
+                    for (int i = 0; i < 40; i++) world.update(1f / 60f);
+                    continue;
+                }
+                rec.take(Offer.MALLET);
+                for (int i = 0; i < 300 && rec.phase == Recital.BOARD; i++) world.update(1f / 60f);
+                if (c[1].equals("light")) { for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f); continue; }
+                for (int i = 0; i < 600 && rec.phase == Recital.LIGHT; i++) world.update(1f / 60f);
+                for (int i = 0; i < 60; i++) world.update(1f / 60f);
+                if (c[1].equals("free")) continue;
+                rec.take(Offer.SOFA);
+                for (int i = 0; i < 2400 && rec.phase == Recital.FREE; i++) world.update(1f / 60f);
+                System.out.println("  in the chair " + rec.sits);
+                for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f);
             } else if (c[0].equals("glass")) {
                 // glass SECONDS: the third job called, so far into the call; glass load: at the crates; glass drive S: at the wheel on the boulevard, so far along it
                 world.tale.home = world.tale.rode = world.house.slept = world.hunt.done = world.folder.done = true;

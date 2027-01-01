@@ -33,7 +33,7 @@ final class Place {
     final Mesh[] leaf = {Town.leaf(1f), Town.leaf(-1f)};
     /** Freedie's own door, two leaves of it; the panes of that house. */
     final Mesh[] own = {Home.leaf(1f), Home.leaf(-1f)};
-    final Mesh[] panes = new Mesh[3];
+    final Mesh[] panes = new Mesh[4];
     /** The green one at home; its book. */
     Brum host;
     /** The black one that plays on the ice. */
@@ -57,6 +57,12 @@ final class Place {
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
+    /** The concert hall within; what moves in its board: pieces of wire, dead and alive, the plate under them, a lamp, the feed, the handle; a fuse. Who sits there, by their looks, near and far; she who plays. */
+    Mesh odeon, socket, feed, lever, fuse;
+    final Mesh[][] wire = new Mesh[4][2];
+    final Mesh[] spark = new Mesh[2];
+    Mesh[][] listeners;
+    Mesh[] plays;
     /** Those on the benches of the ice hall, by their looks: sitting, and up; the same two from afar. */
     Mesh[][] onlookers;
     Mesh[] gulls;
@@ -191,6 +197,12 @@ final class Place {
                 puck = Arena.puck();
                 rinkGate = Arena.leaf();
                 boards = Folder.boards();
+                for (int k = 0; k < 4; k++) for (int e = 0; e < 2; e++) wire[k][e] = Odeon.piece(k, e == 1);
+                socket = Odeon.plate();
+                feed = Odeon.feed();
+                lever = Odeon.lever();
+                fuse = Odeon.fuse();
+                for (int e = 0; e < 2; e++) spark[e] = Odeon.lamp(e == 1);
                 ground();
                 water();
                 ready(0.15f);
@@ -296,11 +308,18 @@ final class Place {
         panes[0] = Home.panes();
         panes[1] = Loft.panes();
         panes[2] = Council.panes();
+        panes[3] = Odeon.panes();
+        odeon = Odeon.build();
         gulls = Gulls.build();
         tile = Aloft.tile();
         if (crowd != null) {
             onlookers = new Mesh[Benches.LOOKS.length][];
             for (int i = 0; i < onlookers.length; i++) onlookers[i] = Benches.both(new Folk(moves, Folk.TOWN, Benches.LOOKS[i]), moves, i % 3);
+        }
+        if (crowd != null) {
+            listeners = new Mesh[Odeon.LOOKS.length][];
+            for (int i = 0; i < listeners.length; i++) listeners[i] = Odeon.sits(new Folk(moves, Folk.TOWN, Odeon.LOOKS[i]), moves);
+            plays = Odeon.plays(moves);
         }
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {

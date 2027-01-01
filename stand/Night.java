@@ -8,7 +8,7 @@ public final class Night {
         World w = new World();
         w.shore = p; w.brum = p.brum; w.folk = p.folk; w.crowd = p.crowd; w.crowd.w = w; w.cars = p.cars; w.cars.w = w; w.tale.pup = p.pup;
         w.hunt.bring(p.runners, p.streets); w.folder.bring(p.runners); w.screen(1096, 2560); w.landing();
-        w.tale.step = Prologue.OVER; w.tale.rode = w.tale.home = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = true; w.tale.pup.away = true;
+        w.tale.step = Prologue.OVER; w.tale.rode = w.tale.home = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.recital.done = true; w.tale.pup.away = true;
         for (int night = 0; night < 3; night++) {
             w.mood(World.NIGHT); w.house.put(true);
             int n = 0;

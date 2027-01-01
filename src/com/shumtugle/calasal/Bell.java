@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * as long as one likes: whatever there is to be done is never lost, and never forced on anybody.
  */
 final class Bell {
-    static final int NONE = -1, HUNT = 0, ICE = 1, FOLDER = 2, GLASS = 3;
+    static final int NONE = -1, HUNT = 0, ICE = 1, FOLDER = 2, GLASS = 3, HALL = 4;
     /** How long one is left alone first; how long it swings then. */
     private static final float WAITS = 5f, SWINGS = 2.6f;
 
@@ -22,14 +22,14 @@ final class Bell {
     Bell(World w) { this.w = w; }
 
     /** What has not been done yet, in its order; or nothing any more. */
-    int next() { return !w.hunt.done ? HUNT : !w.rink.been ? ICE : !w.folder.done ? FOLDER : !w.glass.done ? GLASS : NONE; }
+    int next() { return !w.hunt.done ? HUNT : !w.rink.been ? ICE : !w.folder.done ? FOLDER : !w.glass.done ? GLASS : !w.recital.done ? HALL : NONE; }
 
     private boolean idle() {
         return w.tale.step == Prologue.OVER && w.tale.home && w.tale.free() && w.tale.cam == null && w.foot && !w.busy() && !w.rink.on && !w.comic.open && !w.wheeled() && !(w.cars != null && w.cars.fare.on());
     }
 
     void update(float dt) {
-        int done = (w.hunt.done ? 1 : 0) + (w.rink.been ? 2 : 0) + (w.folder.done ? 4 : 0) + (w.glass.done ? 8 : 0);
+        int done = (w.hunt.done ? 1 : 0) + (w.rink.been ? 2 : 0) + (w.folder.done ? 4 : 0) + (w.glass.done ? 8 : 0) + (w.recital.done ? 16 : 0);
         if (did >= 0 && done > did) flows = true;
         did = done;
         boolean was = quiet > WAITS;
@@ -56,6 +56,7 @@ final class Bell {
         if (k == HUNT) w.hunt.begin();
         else if (k == ICE) { if (w.rink.invited) w.rink.visit(); else w.rink.call(); }
         else if (k == FOLDER) w.folder.begin();
-        else w.glass.begin();
+        else if (k == GLASS) w.glass.begin();
+        else w.recital.begin();
     }
 }

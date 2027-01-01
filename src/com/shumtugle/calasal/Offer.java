@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * climbed, entered, ridden or sat on shows itself this way.
  */
 final class Offer {
-    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21, PUCK = 22, TILE = 30, GATE = 23;
+    static final int NONE = -1, LADDER = 3, PICKUP = 4, LIFT = 5, SOFA = 6, HOUR = 7, HOUSE = 8, WINDOW = 9, MALLET = 11, AGAIN = 12, BOOK = 18, WHEEL = 19, LAMP = 20, CRATE = 21, PUCK = 22, TILE = 30, GATE = 23, LYRE = 32, FUSE = 33;
     private final World w;
     /** What it is, by the number of its sign; where the sign floats. */
     int what = NONE;
@@ -76,6 +76,8 @@ final class Offer {
         what = NONE;
         best = 99f;
         raise();
+        int h = w.recital.phase == Recital.BOARD ? w.recital.offered(o) : NONE;
+        if (h >= 0) { nearer(h, o[0], o[1], o[2], 0f); return; }
         if (w.foot && w.tale.free()) {
             // the mallet before all else, from the bed of a pickup or in the middle of a leap too
             Runaway a = w.hunt.target();
@@ -108,6 +110,8 @@ final class Offer {
         }
         bit = w.aloft.near(o);
         if (bit != null) nearer(TILE, o[0], o[1], o[2], 1.6f);
+        int hall = w.recital.offered(o);
+        if (hall >= 0) nearer(hall, o[0], o[1], o[2], 0.1f);
         if (w.rink.offered(o)) nearer(PUCK, o[0], o[1], o[2], 0.1f);
         if (w.glass.phase == Glass.LOAD) {
             int k = w.glass.next();
@@ -134,7 +138,7 @@ final class Offer {
                 else if (w.hunt.done && !w.busy() && (u - Loft.AT_SHELF[0]) * (u - Loft.AT_SHELF[0]) + (v - Loft.AT_SHELF[1]) * (v - Loft.AT_SHELF[1]) < 1.9f * 1.9f) {
                     // which of the things on the shelf one stands before
                     kept = w.house.kept(v);
-                    float[] r = kept == 1 ? Loft.RELIC2 : kept == 2 ? Loft.RELIC3 : Loft.RELIC;
+                    float[] r = kept == 1 ? Loft.RELIC2 : kept == 2 ? Loft.RELIC3 : kept == 3 ? Loft.RELIC4 : Loft.RELIC;
                     nearer(AGAIN, House.x(r[0], r[2]), Loft.lot.floor + r[1] + 0.85f, House.z(r[0], r[2]), 0.5f);
                 }
                 else if (!w.busy() && (u - Loft.AT_TABLE[0]) * (u - Loft.AT_TABLE[0]) + (v - Loft.AT_TABLE[1]) * (v - Loft.AT_TABLE[1]) < 1.9f * 1.9f) nearer(BOOK, House.x(Loft.TABLE_X - 0.3f, Loft.TABLE_Z + 0.17f), Loft.lot.floor + 1.85f, House.z(Loft.TABLE_X - 0.3f, Loft.TABLE_Z + 0.17f), 0.5f);
@@ -155,6 +159,7 @@ final class Offer {
 
     /** Its sign was touched. */
     void take() {
+        if (w.recital.phase == Recital.BOARD || what == FUSE || what == SOFA && w.recital.phase == Recital.FREE) { w.recital.take(what); what = NONE; return; }
         if (what == GATE) w.rink.leave();
         else if (what == PUCK) w.rink.go();
         else if (what == TILE) w.aloft.toward(bit);
@@ -162,7 +167,7 @@ final class Offer {
         else if (what == LIFT) w.feet.lead(w.lift.way());
         else if (what == PICKUP) w.cars.fare.hail(car);
         else if (what == MALLET) w.hunt.toss();
-        else if (what == AGAIN) { if (kept == 1) w.folder.begin(); else if (kept == 2) w.glass.begin(); else w.hunt.begin(); }
+        else if (what == AGAIN) { if (kept == 1) w.folder.begin(); else if (kept == 2) w.glass.begin(); else if (kept == 3) w.recital.begin(); else w.hunt.begin(); }
         else if (what == WHEEL) w.cars.truck.call();
         else if (what == LAMP) { up = lamp; w.feet.lead(new float[][]{{lamp.x - 0.9f * M4.sin(lamp.way), lamp.z + 0.9f * M4.cos(lamp.way)}}); }
         else if (what == CRATE) { if (w.glass.carries()) w.glass.bear(); else w.glass.take(); }

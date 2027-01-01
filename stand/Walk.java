@@ -14,7 +14,7 @@ public final class Walk {
         w.shore = p; w.brum = p.brum; w.folk = p.folk; w.crowd = p.crowd; w.cars = p.cars;
         w.cars.w = w; w.crowd.w = w; w.tale.pup = p.pup; w.hunt.bring(p.runners, p.streets); w.folder.bring(p.runners);
         w.screen(1096, 2560); w.landing(); w.mood(World.DAY);
-        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = true; w.tale.pup.away = true; w.tale.step = Prologue.OVER; w.house.put(false);
+        w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.recital.done = true; w.tale.pup.away = true; w.tale.step = Prologue.OVER; w.house.put(false);
         // set down in a hundred yards; led to the workshop, the town hall, home; no leaps
         float[][] to = {{Quarter.workshop.wx(17f, -4f), Quarter.workshop.wz(17f, -4f)}, {Quarter.hall.wx(14f, -6f), Quarter.hall.wz(14f, -6f)}, {Loft.base.mx + 6f, Loft.base.mz}};
         Random r = new Random(3); int there = 0, lost = 0; float[] o = new float[3]; double all = 0;

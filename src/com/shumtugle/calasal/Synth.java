@@ -142,6 +142,47 @@ final class Synth {
         return o + pv2 * 0.72f * Math.min(1f, cl2) * pl;
     }
 
+    /** A board of fuses: how many pieces were turned, how many switches fell, how many sparks jumped; how loud it hums. */
+    volatile int clicks, clacks, sparks;
+    volatile float mains;
+    private int clicked, clacked, sparked;
+    private float qt = 9f, lt = 9f, st9 = 9f, mn, q1, l1, s9, hz;
+
+    private float board(float w, float w2) {
+        if (clicks != clicked) { clicked = clicks; qt = 0f; }
+        if (clacks != clacked) { clacked = clacks; lt = 0f; }
+        if (sparks != sparked) { sparked = sparks; st9 = 0f; }
+        mn += (mains - mn) * 0.0002f;
+        float o = 0f;
+        if (mn > 0.003f) {
+            hz += 50f / RATE;
+            hz -= (int) hz;
+            float a = 6.2831853f * hz;
+            o += mn * (0.020f * M4.sin(2f * a) + 0.012f * M4.sin(4f * a + 0.7f) + 0.007f * M4.sin(6f * a + 1.9f));
+        }
+        if (qt < 0.12f) {
+            // clay on brass: a small dry tick, and its second half
+            qt += 1f / RATE;
+            q1 += (w - q1) * 0.6f;
+            float b = qt - 0.045f;
+            o += 0.30f * (float) Math.exp(-qt * 190f) * (q1 + 0.8f * M4.sin(qt * 6.2832f * 2150f));
+            if (b > 0f) o += 0.22f * (float) Math.exp(-b * 150f) * (q1 * 0.7f + 0.9f * M4.sin(b * 6.2832f * 1420f));
+        }
+        if (lt < 0.9f) {
+            // a great switch goes home: iron on iron, and the steel of the box after it
+            lt += 1f / RATE;
+            l1 += (w2 - l1) * 0.22f;
+            float t = lt * 6.2832f;
+            o += Math.min(1f, lt / 0.0008f) * (1.0f * l1 * (float) Math.exp(-lt * 55f) + 0.50f * M4.sin(t * 118f) * (float) Math.exp(-lt * 17f) + 0.26f * M4.sin(t * 463f) * (float) Math.exp(-lt * 24f) + 0.12f * M4.sin(t * 1287f) * (float) Math.exp(-lt * 31f));
+        }
+        if (st9 < 0.35f) {
+            st9 += 1f / RATE;
+            s9 = Math.abs(w) > 0.93f ? w : s9 * 0.80f;
+            o += 0.42f * s9 * (float) Math.exp(-st9 * 14f) * (0.55f + 0.45f * M4.sin(st9 * 6.2832f * 100f));
+        }
+        return o;
+    }
+
     private float ice(float w, float w2) {
         if (knocks != knocked) { knocked = knocks; pt = 0f; kh = knock; }
         if (bumps != bumped) { bumped = bumps; mt = 0f; mh = bump; }
@@ -507,7 +548,7 @@ final class Synth {
                 hum1 += 50f / RATE;
                 hum1 -= (int) hum1;
                 hum2 += (w - hum2) * 0.006f;
-                float dry = (ice(w, w2) + benches(w, w2)) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * cold * hl * l;
+                float dry = (ice(w, w2) + board(w, w2) + benches(w, w2)) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * cold * hl * l;
                 echo.feed(dry + 0.10f * (a1 + a2) * hl);
                 o1 = o1 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.left * 0.55f * hl;
                 o2 = o2 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.right * 0.55f * hl;

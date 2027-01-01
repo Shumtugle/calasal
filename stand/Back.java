@@ -16,11 +16,11 @@ public final class Back {
         p.moves = Moves.read(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("assets/moves.bin")));
         p.build();
         int good = 0, runs = 0;
-        // home, rode, slept, hunt, ice, folder, glass
-        int[][] was = {{0, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0}, {1, 1, 0, 1, 0, 0, 0}, {1, 1, 0, 1, 1, 0, 0}, {1, 1, 1, 0, 0, 0, 0}, {1, 1, 1, 1, 0, 0, 0}, {1, 1, 1, 1, 1, 0, 0}, {1, 1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 1, 1}};
+        // home, rode, slept, hunt, ice, folder, glass, hall
+        int[][] was = {{0, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0}, {1, 1, 0, 1, 0, 0, 0}, {1, 1, 0, 1, 1, 0, 0}, {1, 1, 1, 0, 0, 0, 0}, {1, 1, 1, 1, 0, 0, 0}, {1, 1, 1, 1, 1, 0, 0}, {1, 1, 1, 1, 1, 1, 0}, {1, 1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 1, 1, 1, 1}};
         for (int[] d : was) for (int ring = 0; ring < 2; ring++) {
             World w = world(p);
-            w.tale.home = d[0] == 1; w.tale.rode = d[1] == 1; w.house.slept = d[2] == 1; w.hunt.done = d[3] == 1; w.rink.been = w.rink.invited = d[4] == 1; w.folder.done = d[5] == 1; w.glass.done = d[6] == 1;
+            w.tale.home = d[0] == 1; w.tale.rode = d[1] == 1; w.house.slept = d[2] == 1; w.hunt.done = d[3] == 1; w.rink.been = w.rink.invited = d[4] == 1; w.folder.done = d[5] == 1; w.glass.done = d[6] == 1; w.recital.done = d.length > 7;
             if (w.house.slept) w.house.put(true);
             w.update(1f / 60f);
             w.cars.duty.stand();
@@ -47,13 +47,13 @@ public final class Back {
             if (ring == 1 && bell > 0f) {
                 w.bell.take();
                 w.update(1f / 60f);
-                boolean on = next == 0 ? w.hunt.phase == Hunt.CALL : next == 1 ? w.rink.called || Arena.in(w.x, w.y, w.z) : next == 2 ? w.folder.phase == Folder.CALL : w.glass.phase == Glass.CALL;
+                boolean on = next == 0 ? w.hunt.phase == Hunt.CALL : next == 1 ? w.rink.called || Arena.in(w.x, w.y, w.z) : next == 2 ? w.folder.phase == Folder.CALL : next == 3 ? w.glass.phase == Glass.CALL : w.recital.phase == Recital.CALL;
                 // through its page, to where it is one's own to play
                 float t = 0f;
                 while (!w.tale.free() && t < 200f) { for (int i = 0; i < 48; i++) w.update(1f / 60f); t += 0.8f; if (!w.tale.free()) w.tale.touch(); }
                 for (int i = 0; i < 30; i++) w.update(1f / 60f);
                 int g = w.tale.goal(o);
-                began = "called " + on + ", in hand after " + Math.round(t) + " s, phase " + (next == 0 ? w.hunt.phase : next == 2 ? w.folder.phase : next == 3 ? w.glass.phase : -1) + ", sign " + g + (g < 0 ? "" : " " + Math.round(Math.hypot(o[0] - w.x, o[2] - w.z) + w.tale.further) + " m off") + ", bell again " + (w.bell.shown > 0.5f);
+                began = "called " + on + ", in hand after " + Math.round(t) + " s, phase " + (next == 0 ? w.hunt.phase : next == 2 ? w.folder.phase : next == 3 ? w.glass.phase : next == 4 ? w.recital.phase : -1) + ", sign " + g + (g < 0 ? "" : " " + Math.round(Math.hypot(o[0] - w.x, o[2] - w.z) + w.tale.further) + " m off") + ", bell again " + (w.bell.shown > 0.5f);
                 ok &= on && w.tale.free() && (next == 1 || w.busy());
                 if (next == 0) {
                     // and as far as the workshop, and all of them out
@@ -72,7 +72,7 @@ public final class Back {
         for (int k = 0; k < at.length + 3; k++) {
             World w = world(p);
             boolean sea = k == at.length, sofa = k == at.length + 1, wheels = k == at.length + 2;
-            { World q = w; q.tale.home = q.tale.rode = q.house.slept = q.hunt.done = q.rink.been = q.rink.invited = q.folder.done = q.glass.done = true; q.update(1f / 60f); }
+            { World q = w; q.tale.home = q.tale.rode = q.house.slept = q.hunt.done = q.rink.been = q.rink.invited = q.folder.done = q.glass.done = q.recital.done = true; q.update(1f / 60f); }
             if (sea) { w.landing(); w.update(1f / 60f); w.onFoot(false); w.put(40f, -150f, 2f); }
             else if (sofa) w.house.put(true);
             else if (wheels) { w.cars.truck.put(0f, 0f, 0f); float[] o = new float[4]; Ways.at(Ways.BOULEVARD, 120f, o); w.cars.truck.put(o[0], o[1], 0.4f); w.put(o[0] + 2.6f, o[1], 0f); w.update(1f / 60f); w.cars.truck.call(); for (int i = 0; i < 60 * 8 && !w.cars.truck.drives(); i++) w.update(1f / 60f); }
@@ -83,7 +83,7 @@ public final class Back {
             // the cars are one and the same: whoever comes back finds his own in the garage
             if (w.cars.truck.on()) w.cars.truck.gone();
             World v = world(p);
-            v.tale.home = v.tale.rode = v.house.slept = v.hunt.done = v.rink.been = v.rink.invited = v.folder.done = v.glass.done = true;
+            v.tale.home = v.tale.rode = v.house.slept = v.hunt.done = v.rink.been = v.rink.invited = v.folder.done = v.glass.done = v.recital.done = true;
             v.update(1f / 60f);
             v.cars.truck.garage();
             float wx = w.x, wy = w.y, wz = w.z;

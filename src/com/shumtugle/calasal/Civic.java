@@ -22,6 +22,7 @@ final class Civic {
         Council.lot = Quarter.hall;
         c.put(Quarter.hall);
         c.hall(Quarter.hall);
+        Odeon.lot = Quarter.concert;
         c.put(Quarter.concert);
         c.concert(Quarter.concert);
         c.put(Quarter.workshop);
@@ -401,7 +402,12 @@ final class Civic {
         // the front behind the columns: five tall round-headed doors of glass
         arches(0f, w, 0f, top, porch, 0.5f, five, 1.45f, 0f, 4.2f, false);
         for (int i = 0; i < 5; i++) {
-            pane(five[i], 1.45f, 0f, 4.2f, porch + 0.42f, 100 + i);
+            // the one in the middle stands open; the others are glass from the knee up (the room behind: see there)
+            if (i != 2) {
+                lattice(five[i], 1.45f, 0.9f, 4.2f, porch + 0.25f);
+                m.box(five[i] - 1.45f, 0f, porch + 0.2f, five[i] + 1.45f, 0.9f, porch + 0.3f);
+                m.box(five[i] - 0.05f, 0.9f, porch + 0.2f, five[i] + 0.05f, 4.2f, porch + 0.3f);
+            } else lattice(five[i], 1.45f, 4.2f, 4.2f, porch + 0.25f);
             ring(five[i], 1.45f, 0f, 4.2f, porch, 0xF3E9D6);
         }
         m.of(Mesh.PLASTER, red, 0.88f, Mesh.DULL);
@@ -485,8 +491,7 @@ final class Civic {
             }
             Solid.post(x, z, 0.72f, g - 0.3f, g + 3f);
         }
-        Solid.block(0f, porch, w, d, low, top + 0.4f);
-        Solid.block(0f, 0f, w, porch, low, 0f);
+        Odeon.solid(low, top + 0.4f);
         Solid.block(0f, 0f, w, porch, col, y + 0.2f);
         Solid.block(mid - hx, hz0, mid + hx, hz1, top, hy + 0.4f);
         Solid.block(mid - hx * 0.72f, hz0, mid + hx * 0.72f, hz1, hy, hy + 3.4f);

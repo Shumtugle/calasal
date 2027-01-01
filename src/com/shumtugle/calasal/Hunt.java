@@ -346,7 +346,7 @@ final class Hunt {
             // the first call comes as soon as one is in one's own house
             idle = w.house.in() ? Math.max(0f, idle) + dt : 0f;
             if (idle > ENTERS) { idle = 0f; begin(); }
-        } else if (phase == NONE && !done && walk && w.house.slept && !w.folder.on() && !w.glass.on() && w.tale.free()) {
+        } else if (phase == NONE && !done && walk && w.house.slept && !w.folder.on() && !w.glass.on() && !w.recital.on() && w.tale.free()) {
             // put off till another day, it comes once one has had a look about
             if (w.bell.flows && !w.rink.on && !(w.cars != null && w.cars.fare.on())) idle += dt * (w.house.in() || w.house.sits ? 1f : 2f);
             if (idle > WAIT) { idle = 0f; begin(); }

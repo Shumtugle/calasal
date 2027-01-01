@@ -38,7 +38,7 @@ final class Loft extends Rooms {
     /** Where on the shelf the first thing stands: out from the wall, how high, how far along; which way it is turned. */
     private static final float SHELF0 = 2.6f, SHELF1 = 7.0f, SHELF_TOP = 3.75f, CELL = (SHELF1 - SHELF0) / 4f;
     static final float RELIC_Y = 0.10f + (SHELF_TOP - 0.17f) * 0.5f + 0.07f, RELIC_TURN = 1.5708f;
-    static final float[] RELIC = {LONG + THIN + 0.34f, RELIC_Y, SHELF0 + CELL * 0.5f}, RELIC3 = {LONG + THIN + 0.32f, RELIC_Y, SHELF0 + CELL * 1.5f}, RELIC2 = {LONG + THIN + 0.32f, RELIC_Y, SHELF0 + CELL * 2.5f};
+    static final float[] RELIC = {LONG + THIN + 0.34f, RELIC_Y, SHELF0 + CELL * 0.5f}, RELIC3 = {LONG + THIN + 0.32f, RELIC_Y, SHELF0 + CELL * 1.5f}, RELIC2 = {LONG + THIN + 0.32f, RELIC_Y, SHELF0 + CELL * 2.5f}, RELIC4 = {LONG + THIN + 0.32f, RELIC_Y, SHELF0 + CELL * 3.5f};
     private static final float[][] LAMPS = {{8.9f, 3.3f, 5.0f, 3.4f, HALL}, {6.2f, 2.35f, 1.0f, 0.8f, HALL}, {5.9f, 2.9f, 4.8f, 0.6f, HALL}, {9.4f, 2.5f, 12.7f, 2.4f, KITCHEN}, {10.2f, 2.2f, 15.0f, 0.9f, KITCHEN}, {6.4f, 3.2f, 13.6f, 1.0f, KITCHEN},
             {2.5f, 3.2f, 3.3f, 1.7f, BED}, {0.8f, 1.5f, 4.9f, 0.5f, BED}, {2.55f, 2.95f, 6.6f, 1.6f, BATH}, {1.1f, 3.4f, 9.2f, 0.9f, BATH}, {2.4f, 3.2f, 12.9f, 1.8f, SPARE}};
     private static final int CREAM = 0xF4EDDF, STONE = 0xDCCFB6, CORAL = 0xE2735A, WHITE = 0xF3EEE2, OAK = 0xB98A58, DARK = 0x5A3D28, SAGE = 0x9DB3A6, IRON = 0x2A3432, BRASS = 0xC79A48;

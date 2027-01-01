@@ -168,17 +168,18 @@ final class House {
     String tells() {
         if (sits || !in() || w.speed > 0.4f) return null;
         float u = u(), v = v();
-        if (by(u, v, Loft.AT_SHELF, 1.7f)) { int k = kept(v); return k == 1 ? "hint.boards" : k == 2 ? "hint.pane" : w.hunt.done ? "hint.relic" : "hint.shelf"; }
+        if (by(u, v, Loft.AT_SHELF, 1.7f)) { int k = kept(v); return k == 1 ? "hint.boards" : k == 2 ? "hint.pane" : k == 3 ? "hint.fuse" : w.hunt.done ? "hint.relic" : "hint.shelf"; }
         if (by(u, v, Loft.AT_HEARTH, 1.3f)) return "hint.hearth";
         return null;
     }
 
-    /** Which of the things on the shelf stands nearest there: 0 the board, 1 the folder, 2 the glass. */
+    /** Which of the things on the shelf stands nearest there: 0 the board, 1 the folder, 2 the glass, 3 the fuse. */
     int kept(float v) {
         int n = 0;
         float best = Math.abs(v - Loft.RELIC[2]);
         if (w.folder.done && Math.abs(v - Loft.RELIC2[2]) < best) { best = Math.abs(v - Loft.RELIC2[2]); n = 1; }
-        if (w.glass.done && Math.abs(v - Loft.RELIC3[2]) < best) n = 2;
+        if (w.glass.done && Math.abs(v - Loft.RELIC3[2]) < best) { best = Math.abs(v - Loft.RELIC3[2]); n = 2; }
+        if (w.recital.done && Math.abs(v - Loft.RELIC4[2]) < best) n = 3;
         return n;
     }
 
