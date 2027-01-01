@@ -145,6 +145,8 @@ final class House {
         if (Loft.lot == null) return;
         // one's own is put in its place while one is indoors
         if (in() && door < 0.05f && w.cars != null && w.cars.truck.there && !w.cars.truck.on() && !w.glass.on() && !w.cars.truck.kept()) w.cars.truck.garage();
+        // whoever sits where there is nothing to sit on gets up
+        if (w.feet.state == Foot.SITS && !sits && !w.rink.on && w.recital.phase != Recital.SEAT && w.foot && w.tale.step == Prologue.OVER) { w.log.say("sat on nothing: up"); w.feet.place(); }
         float dx = w.x - x(Loft.DOOR, 0f), dz = w.z - z(Loft.DOOR, 0f);
         boolean near = w.foot && dx * dx + dz * dz < 4.6f * 4.6f && Math.abs(w.y - Loft.lot.floor) < 2.2f;
         door += Math.max(-1.6f * dt, Math.min(2.2f * dt, (near ? 1f : 0f) - door));

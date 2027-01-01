@@ -158,7 +158,7 @@ final class Folder {
         for (Racer r : racers) r.stand();
         page = 0;
         phase = CALL;
-        w.house.sits = false;
+        w.house.rise();
         if (w.cars != null && w.cars.fare.on()) w.cars.fare.off();
         w.comic.begin("folder", LONG_ONES, SOUNDS);
         w.tale.bells++;

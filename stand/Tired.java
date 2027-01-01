@@ -31,14 +31,14 @@ public final class Tired {
         float[] o = new float[3];
         int good = 0, all = 0;
         String[] name = {"hunt", "ice", "folder", "glass", "hall"};
-        for (int job = Bell.FOLDER; job <= Bell.HALL; job++) for (int from = 0; from < 2; from++) {
+        for (int job = Bell.FOLDER; job <= Bell.HALL; job++) for (int from = 0; from < 3; from++) {
             w.folder.done = job > Bell.FOLDER; w.glass.done = job > Bell.GLASS; w.recital.done = false;
             w.house.slept = w.tale.homing = w.house.sits = false;
-            // on the terrace; down in the street before the house
-            if (from == 0) { w.put(Loft.base.wx(1.6f, 4.6f), Loft.base.wz(1.6f, 4.6f), 0f); w.y = Loft.lot.floor + 0.02f; } else { w.put(Loft.base.wx(Loft.base.wide * 0.5f, -5f), Loft.base.wz(Loft.base.wide * 0.5f, -5f), 0f); w.y = Solid.floor(w.x, w.z, Loft.base.floor + 2f) + 0.02f; }
-            w.feet.place();
+            // on the terrace; down in the street before the house; on the sofa
+            if (from == 2) { w.house.slept = true; w.house.put(true); } else if (from == 0) { w.put(Loft.base.wx(1.6f, 4.6f), Loft.base.wz(1.6f, 4.6f), 0f); w.y = Loft.lot.floor + 0.02f; } else { w.put(Loft.base.wx(Loft.base.wide * 0.5f, -5f), Loft.base.wz(Loft.base.wide * 0.5f, -5f), 0f); w.y = Solid.floor(w.x, w.z, Loft.base.floor + 2f) + 0.02f; }
+            if (from < 2) w.feet.place();
             for (int i = 0; i < 30; i++) w.update(1 / 60f);
-            boolean home = w.tale.homebound();
+            boolean home = from == 2 ? w.house.sits : w.tale.homebound();
             for (int i = 0; i < 60 * 20 && !w.busy(); i++) { w.update(1 / 60f); if (w.bell.shown > 0.9f) w.bell.take(); }
             boolean called = w.busy();
             int f = 0, wrong = 0, signs = 0, held = 0;
@@ -52,7 +52,7 @@ public final class Tired {
             }
             w.lift();
             boolean there = job == Bell.FOLDER ? w.folder.brought() > 0 : job == Bell.GLASS ? w.glass.phase == Glass.LOAD : w.recital.phase == Recital.DARK, ok = home && called && wrong == 0 && there;
-            System.out.printf("%s from the %s: the house wanted before %s, called %s, home's sign in it %d, its own %d, there %s after %.0f s%n", name[job], from == 0 ? "terrace" : "street", home, called, wrong, signs, there, (f - held) / 60f);
+            System.out.printf("%s from the %s: so before %s, called %s, home's sign in it %d, its own %d, there %s after %.0f s%n", name[job], from == 0 ? "terrace" : from == 1 ? "street" : "sofa", home, called, wrong, signs, there, (f - held) / 60f);
             if (!there) System.out.printf("  stood at %.0f %.1f %.0f, the hall %.0f, goal %d at %.0f %.1f %.0f%n", w.x, w.y, w.z, Math.hypot(Odeon.lot.mx - w.x, Odeon.lot.mz - w.z), w.tale.goal(o), o[0], o[1], o[2]);
             all++;
             if (ok) good++;

@@ -70,7 +70,7 @@ final class Recital {
         if (Odeon.lot == null) return;
         w.release();
         w.tale.homing = false;
-        w.house.sits = false;
+        w.house.rise();
         if (w.cars != null && w.cars.fare.on()) w.cars.fare.off();
         if (w.wheeled()) w.cars.truck.off();
         phase = CALL;

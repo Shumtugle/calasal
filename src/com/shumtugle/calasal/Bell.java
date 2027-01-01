@@ -49,7 +49,8 @@ final class Bell {
         if (k == NONE || !idle()) return;
         quiet = 0f;
         w.release();
-        w.house.sits = false;
+        // up from the sofa on one's own feet, not in name only
+        w.house.rise();
         // who goes straight out to work needs no drive home first
         w.tale.rode = true;
         w.log.say("the bell touched: " + k);
