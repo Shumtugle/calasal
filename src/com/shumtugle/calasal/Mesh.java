@@ -333,6 +333,37 @@ final class Mesh {
         return o;
     }
 
+    /** The same made out from afar: what lies in one small cube becomes one corner there, and what then has no breadth is left out. */
+    Mesh coarse(float cell) {
+        java.util.HashMap<Long, Integer> spot = new java.util.HashMap<Long, Integer>(), same = new java.util.HashMap<Long, Integer>();
+        int[] to = new int[verts];
+        Mesh o = new Mesh();
+        o.v = ByteBuffer.allocate(verts * BYTES).order(ByteOrder.nativeOrder());
+        byte[] one = new byte[BYTES];
+        for (int i = 0, a = 0; i < verts; i++, a += BYTES) {
+            long x = Math.round(v.getFloat(a) / cell) + 512, y = Math.round(v.getFloat(a + 4) / cell) + 512, z = Math.round(v.getFloat(a + 8) / cell) + 512, at = x << 40 | y << 20 | z;
+            Integer first = spot.get(at);
+            if (first == null) spot.put(at, first = i);
+            // of one colour, and looking about the same way
+            long way = (v.get(a + 12) > 40 ? 2 : v.get(a + 12) < -40 ? 1 : 0) * 9 + (v.get(a + 13) > 40 ? 2 : v.get(a + 13) < -40 ? 1 : 0) * 3 + (v.get(a + 14) > 40 ? 2 : v.get(a + 14) < -40 ? 1 : 0);
+            long key = (long) first << 34 | (long) ((v.get(a + 16) & 0xF8) << 7 | (v.get(a + 17) & 0xF8) << 2 | (v.get(a + 18) & 0xF8) >> 3) << 8 | way;
+            Integer k = same.get(key);
+            if (k == null) {
+                for (int b = 0; b < BYTES; b++) one[b] = b < 12 ? v.get(first * BYTES + b) : v.get(a + b);
+                o.v.put(one);
+                same.put(key, k = o.verts++);
+            }
+            to[i] = k;
+        }
+        for (int i = 0; i < count; i += 3) {
+            int a = to[idx[i]] * BYTES, b = to[idx[i + 1]] * BYTES, c = to[idx[i + 2]] * BYTES;
+            if (!o.met(a, b) && !o.met(b, c) && !o.met(a, c)) o.tri(a / BYTES, b / BYTES, c / BYTES);
+        }
+        return o.trim();
+    }
+
+    private boolean met(int a, int b) { return v.getFloat(a) == v.getFloat(b) && v.getFloat(a + 4) == v.getFloat(b + 4) && v.getFloat(a + 8) == v.getFloat(b + 8); }
+
     /** All of it put where a matrix says. */
     Mesh put(float[] m) {
         Mesh o = new Mesh();

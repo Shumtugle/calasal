@@ -57,6 +57,10 @@ final class Place {
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
+    /** Those on the benches of the ice hall, by their looks: sitting, and up; the same two from afar. */
+    Mesh[][] onlookers;
+    /** Those of the club from afar. */
+    Mesh[][] runnersFar;
     /** The traffic: how it goes, the bodies from near and from afar, the wheels of each kind for either side, a barrier's arm. */
     Cars cars;
     final Mesh[] car = new Mesh[Cars.KINDS.length], carFar = new Mesh[Cars.KINDS.length], glass = new Mesh[Carriage.DIMS.length], wheel = new Mesh[Carriage.DIMS.length * 2];
@@ -212,6 +216,11 @@ final class Place {
             void work() {
                 Brum[] b = new Brum[Hunt.MANY];
                 for (int i = 0; i < b.length; i++) b[i] = new Brum(moves, 0.17f, Brum.SIZE, Hunt.CLAY[i]);
+                runnersFar = new Mesh[b.length][];
+                for (int i = 0; i < b.length; i++) {
+                    runnersFar[i] = new Mesh[b[i].on.length];
+                    for (int k = 0; k < b[i].on.length; k++) if (b[i].on[k] != null) runnersFar[i][k] = b[i].on[k].coarse(0.055f);
+                }
                 runners = b;
             }
         };
@@ -285,6 +294,10 @@ final class Place {
         panes[0] = Home.panes();
         panes[1] = Loft.panes();
         panes[2] = Council.panes();
+        if (crowd != null) {
+            onlookers = new Mesh[Benches.LOOKS.length][];
+            for (int i = 0; i < onlookers.length; i++) onlookers[i] = Benches.both(new Folk(moves, Folk.TOWN, Benches.LOOKS[i]), moves, i % 3);
+        }
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {
             car[i] = Mesh.join(new Mesh[]{car[i], atWheel[i][0]});

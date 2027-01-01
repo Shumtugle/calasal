@@ -712,8 +712,11 @@ final class Render {
             case 10: {
                 if (place.runners != null) {
                     brow = place.moves.bone("Head");
+                    vRunnerFar = new int[place.runners.length][];
                     vRunner = new int[place.runners.length][];
                     for (int k = 0; k < vRunner.length; k++) {
+                        vRunnerFar[k] = new int[place.runners[k].on.length];
+                        for (int i = 0; i < vRunnerFar[k].length; i++) if (place.runnersFar[k][i] != null) vRunnerFar[k][i] = put(place.runnersFar[k][i], null);
                         vRunner[k] = new int[place.runners[k].on.length];
                         for (int i = 0; i < vRunner[k].length; i++) if (place.runners[k].on[i] != null) vRunner[k][i] = put(place.runners[k].on[i], null);
                     }
@@ -802,6 +805,10 @@ final class Render {
                     w.folk = place.folk;
                     w.cars = place.cars;
                     w.cars.w = w;
+                    if (place.onlookers != null) {
+                        vOnlookers = new int[place.onlookers.length][4];
+                        for (int i = 0; i < vOnlookers.length; i++) for (int k = 0; k < 4; k++) vOnlookers[i][k] = put(place.onlookers[i][k], null);
+                    }
                     w.crowd = place.crowd;
                     w.crowd.w = w;
                     int n = w.crowd.all.size();
@@ -1258,6 +1265,32 @@ final class Render {
         glBindVertexArray(vNone);
     }
 
+    // how bright the lamps within are
+    private float room;
+    private int[][] vOnlookers;
+    private final float[] benchPut = new float[16];
+
+    private float d2(float x, float z) { return (x - w.eyeX) * (x - w.eyeX) + (z - w.eyeZ) * (z - w.eyeZ); }
+
+    /** The people on the benches round the ice. */
+    private void onlookers(Program p) {
+        if (Arena.lot == null || vOnlookers == null || !w.benches.there) return;
+        // right under lamps of their own, and whiter ones
+        p.set("uRoom", 1.75f * room, 1.42f * room, 1.05f * room);
+        for (int i = 0; i < Benches.MANY; i++) {
+            int up = w.benches.place(i, benchPut);
+            if (up < 0) continue;
+            float x = benchPut[12], y = benchPut[13], z = benchPut[14];
+            if (!seen(x, y + 0.7f, z, 1.0f)) continue;
+            inside(p, x, y + 0.5f, z);
+            p.matrix("uPut", benchPut);
+            int k = Benches.look(i);
+            if (d2(x, z) > 11f * 11f || w.eyeY > y + 6f) up += 2;
+            draw(vOnlookers[k][up], place.onlookers[k][up].count);
+        }
+        p.matrix("uPut", ONE).set("uIn", 0f, 0f).set("uRoom", room, 0.70f * room, 0.42f * room);
+    }
+
     /** The one who plays the far half. */
     private void rival(Program p) {
         Rival r = w.rink.rival;
@@ -1523,7 +1556,7 @@ final class Render {
         return p;
     }
 
-    private int[][] vRunner;
+    private int[][] vRunner, vRunnerFar;
     private final int[] vBoard = new int[2];
     private final float[] relic = new float[16];
 
@@ -1537,19 +1570,22 @@ final class Render {
             float dx = a.x - w.eyeX, dz = a.z - w.eyeZ, d = dx * dx + dz * dz;
             if (d < (shade ? 1000f : 185f * 185f) && (shade || seen(a.x, a.y + 1.2f, a.z, 1.8f))) {
                 inside(p, a.x, a.y, a.z);
+                if (!shade && a.guest) p.set("uRoom", 1.75f * room, 1.42f * room, 1.05f * room);
                 if (!shade) p.set("uBlaze", a.burning());
                 if (!shade) p.set("uHot", Math.min(1f, a.hot * 1.15f) * (0.88f + 0.12f * M4.sin(w.time * 5.3f + k)));
+                boolean far = a.guest && (d > 11f * 11f || w.eyeY > a.y + 6f);
                 for (int i = 0; i < vRunner[k].length; i++) if (a.b.on[i] != null) {
                     p.matrix("uPut", a.b.put[i]);
-                    draw(vRunner[k][i], a.b.on[i].count);
+                    if (far) draw(vRunnerFar[k][i], place.runnersFar[k][i].count); else draw(vRunner[k][i], a.b.on[i].count);
                 }
                 if (!shade) p.set("uHot", 0f).set("uBlaze", 0f);
+                if (!shade && a.guest) p.set("uRoom", room, 0.70f * room, 0.42f * room);
                 if (!a.bare && !shade) {
                     p.matrix("uPut", a.b.put[brow]);
                     draw(vBoard[0], place.board[0].count);
                 }
             }
-            if (a.bare && !shade && d < 60f * 60f) {
+            if (a.bare && !a.guest && !shade && d < 60f * 60f) {
                 p.matrix("uPut", a.plate);
                 draw(vBoard[1], place.board[1].count);
             }
@@ -1878,6 +1914,7 @@ final class Render {
         // lamps in the houses: against a bright day, dim; the later, the more they are seen
         float in = ROOMS[mood] / m[9];
         p.set("uRoom", 1.0f * in, 0.70f * in, 0.42f * in).set("uIn", 0f, 0f);
+        room = in;
         p.set("uWind", m[10]).set("uEve", m[12]).set("uNear", 0f).set("uSpeed", Math.abs(w.speed) * 3.6f);
         p.set("uSky", 0).set("uShadow", 1).set("uClose", 2).set("uStuff", 3).set("uRelief", 4).set("uGround", 5).set("uTrail", 6).set("uRipple", 7).set("uMirror", 8).set("uLamps", 10);
         if (p == pSolid) {
@@ -1978,6 +2015,7 @@ final class Render {
             cage(pSolid);
             rink(pSolid, true);
             rival(pSolid);
+            onlookers(pSolid);
             lamps(pSolid);
             glass(pSolid);
             town(pSolid);
@@ -2903,6 +2941,7 @@ final class Render {
             case Room.GO_ON: return "slate.on";
             case Room.ABOUT: return "slate.about";
             case Room.HOUSE: return "slate.house";
+            case Room.RINK: return "slate.rink";
             case Room.JOURNAL: return "slate.journal";
             case Room.SKIP: return "slate.skip";
             case Room.AGAIN: return "slate.again";

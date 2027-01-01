@@ -391,6 +391,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             case Room.GO_ON: world.room.leave(); break;
             case Room.ABOUT: world.room.about = true; break;
             case Room.HOUSE: world.room.leave(); world.tale.homeward(); break;
+            case Room.RINK: world.room.leave(); world.rink.visit(); break;
             case Room.SKIP: case Room.AGAIN: world.room.leave(); world.tale.button(); break;
             case Room.JOURNAL: write(); home.send(); break;
             case Room.WEATHER: world.mood(World.AFTER[world.mood]); break;

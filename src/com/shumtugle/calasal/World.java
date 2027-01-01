@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.26";
+    static final String VERSION = "0.27";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -65,6 +65,8 @@ final class World {
     final Copter copter = new Copter(this);
     final Glass glass = new Glass(this);
     final Rink rink = new Rink(this);
+    /** Those who look on there. */
+    final Benches benches = new Benches(this);
     final Dream dream = new Dream(this);
     final Lamps lamps = new Lamps(this);
 
@@ -284,6 +286,7 @@ final class World {
         turnOf++;
         heat.update(dt);
         rink.update(dt);
+        benches.update(dt);
         spray.update(dt);
         look(dt);
         tale.update(dt);

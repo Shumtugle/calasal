@@ -240,7 +240,7 @@ final class Runaway {
                 x += sideX * Math.min(dt / 0.8f, Math.max(0f, 0.8f - t + dt) / 0.8f);
                 z += sideZ * Math.min(dt / 0.8f, Math.max(0f, 0.8f - t + dt) / 0.8f);
                 if (t > 0.95f) { state = SITS; t = 0f; b.part(0.5f); }
-            } else if (state == SITS && t > 15f && d > 6f) { state = RISES; t = 0f; b.part(0.7f); }
+            } else if (state == SITS && t > 15f && d > 6f && !guest) { state = RISES; t = 0f; b.part(0.7f); }
             else if (state == RISES && t > 1.6f) {
                 state = WALKS;
                 t = 0f;
@@ -286,11 +286,11 @@ final class Runaway {
             }
         }
         smoke(dt, d);
-        if (bare) flies(dt);
+        if (bare && !guest) flies(dt);
     }
 
     private void smoke(float dt, float d) {
-        if (d > 120f) return;
+        if (d > 120f || guest && state == SITS) return;
         float much = state == SITS || state == LIES ? 9f * Math.max(0f, 1f - t / 9f) + 0.8f : state == STANDS ? 12f * lit : state == RUNS ? 4f + 14f * hot : state == STRUCK || state == FALLS ? 14f : 0.3f;
         puff += much * dt;
         while (puff > 1f) { puff -= 1f; w.spray.steam(x, y, z, M4.sin(yaw) * speed, -M4.cos(yaw) * speed, 0.4f + 0.6f * hot, state == LIES ? 0.4f : state == SITS ? 0.8f : 1.2f); }
@@ -326,26 +326,24 @@ final class Runaway {
     /** Where it goes, for the stand. */
     String told() { return String.format("%.1f %.1f from %d to %d", goX, goZ, from, to); }
 
-    /** The figure as it is now. */
-    /** On a bench, to cool down there. */
+    /** One of the club, on a bench in the ice hall: it sits there as anybody would. How loud it is, which way the puck is. */
+    boolean guest;
+    private float joy, gaze;
+
     void rests(float x, float y, float z, float yaw) {
         state = SITS;
-        bare = true;
+        bare = guest = true;
         this.x = x;
         this.y = y;
         this.z = z;
         this.yaw = yaw;
-        speed = lit = 0f;
-        hot = 0.9f;
-        t = RESTS;
+        speed = lit = hot = joy = 0f;
+        t = 0f;
     }
 
-    private static final float RESTS = 4f;
-
-    /** It stays there, so hot yet. */
-    void stays(float still) {
-        t = RESTS;
-        hot = Math.max(hot, still);
+    void looks(float cheer, float to) {
+        joy = Math.min(1f, cheer);
+        gaze = to;
     }
 
     /** Only to be looked at: stood there, alight. */
@@ -389,6 +387,14 @@ final class Runaway {
         } else if (state == STRUCK) {
             int k = v.motion("knockback");
             b.stand(k, Math.min(t, v.length(k) - 0.02f), v.motion("idle"), w.time, 0f);
+        } else if (state == SITS && guest) {
+            // the hands on the knees; at a goal over the head, and down again, and up
+            float much = joy > 0.3f ? joy * (0.75f + 0.25f * M4.sin(w.time * 9f + pace)) : 0f;
+            lifts += (much - lifts) * Math.min(1f, dt * 9f);
+            for (int i = 0; i < 3; i++) { handL[i] = KNEE_L[i] + (HIGH_L[i] - KNEE_L[i]) * lifts; handR[i] = KNEE_R[i] + (HIGH_R[i] - KNEE_R[i]) * lifts; }
+            Poses.sit(v, 0.22f - 0.24f * lifts, 1.50f, 1.50f, gaze, 0.10f - 0.25f * lifts, handL, handR, b.q, b.p);
+            b.done(x, y + 0.26f + 0.10f * lifts * Math.abs(M4.sin(w.time * 6f + pace)), z, yaw, dt);
+            return;
         } else if (state == SITS) {
             Poses.sit(v, 0.30f, 1.95f, 1.75f, 0.10f * M4.sin(w.time * 0.7f), 0.42f * Math.max(0.2f, 1f - t / 14f), LEFT, RIGHT, b.q, b.p);
             b.done(x, y + 0.30f, z, yaw, dt);
@@ -405,5 +411,8 @@ final class Runaway {
         b.done(x, y, z, yaw, dt);
     }
 
+    private static final float[] KNEE_L = {-0.24f, 0.16f, -0.42f}, KNEE_R = {0.24f, 0.16f, -0.42f}, HIGH_L = {-0.46f, 0.98f, -0.16f}, HIGH_R = {0.46f, 0.98f, -0.16f};
+    private final float[] handL = new float[3], handR = new float[3];
+    private float lifts;
     private static final float[] LEFT = {-0.30f, 0.20f, -0.42f}, RIGHT = {0.30f, 0.20f, -0.42f};
 }

@@ -4,7 +4,7 @@ package com.shumtugle.calasal;
  * A robot against the black one: hands of four kinds, from one that only pokes at the puck to one
  * that is quick and uses the boards, each for ten minutes. It says how the goals fell, how the
  * games ended, how long one lasted, how long the puck ever lay dead, and whether anybody left
- * their half or anything the ice.
+ * their half or anything the ice. The whole of it once for each of the black one's moods.
  */
 public final class Match {
     // how late a hand sees, how fast it goes (the ice's units a second), how far off it is, whether it waits before its goal and plays off the boards
@@ -14,7 +14,8 @@ public final class Match {
         Place p = new Place();
         p.moves = Moves.read(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("assets/moves.bin")));
         p.build();
-        for (int hand = 0; hand < HANDS.length; hand++) {
+        float[] levels = {0.08f, 0.27f, 0.46f, 0.65f, 0.92f};
+        for (int level = a.length > 0 ? Integer.parseInt(a[0]) : 0; level < (a.length > 1 ? Integer.parseInt(a[1]) : levels.length); level++) for (int hand = 0; hand < HANDS.length; hand++) {
             World w = new World();
             w.shore = p;
             w.brum = p.brum;
@@ -38,7 +39,7 @@ public final class Match {
             w.y = Arena.lot.floor;
             w.feet.place();
             for (int i = 0; i < 240; i++) w.update(1f / 60f);
-            System.out.printf("hand %d: it is there %b, waits at %.2f %.2f; sign %d%n", hand, r.rival.here(), r.rival.x, r.rival.z, w.offer.what);
+            System.out.printf("level " + levels[level] + ", hand %d: it is there %b, waits at %.2f %.2f; sign %d%n", hand, r.rival.here(), r.rival.x, r.rival.z, w.offer.what);
             w.offer.take();
             for (int n = 0; n < 900 && !r.on; n++) w.update(1f / 60f);
             float late = HANDS[hand][0], swift = HANDS[hand][1], off = HANDS[hand][2], tx = r.mx, tz = r.mz, dead = 0f, longest = 0f, over = 0f, mineOver = -9f, hisOver = 9f, out = 0f, aim = 0f, wx = 0f, last = 0f, games = 0f, worst = 1e9f, best = 0f, fast = 0f;
@@ -48,7 +49,7 @@ public final class Match {
             StringBuilder s = new StringBuilder();
             boolean ending = false;
             int m0 = 0, t0 = 0;
-            for (int i = 0; i < 60 * 600; i++) {
+            for (int i = 0; i < 60 * 420; i++) {
                 float[] q = was[i % 90];
                 q[0] = r.px; q[1] = r.pz; q[2] = r.vx; q[3] = r.vz;
                 q = was[(i - Math.min(i, Math.round(late * 60f)) + 90) % 90];
@@ -70,6 +71,7 @@ public final class Match {
                 float dx = goalX - tx, dz = goalZ - tz, d = (float) Math.hypot(dx, dz), k = Math.min(1f, swift / 60f / Math.max(d, 1e-4f));
                 tx += dx * k;
                 tz += dz * k;
+                r.rival.level = levels[level];
                 r.to(tx, tz);
                 w.update(1f / 60f);
                 if (!r.on) { System.out.println("  thrown off at " + i / 60f); break; }

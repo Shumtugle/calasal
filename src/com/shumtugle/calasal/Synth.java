@@ -100,12 +100,48 @@ final class Synth {
     volatile float hall, knock, bump, glide, slip;
     /** Whether a machine runs under the floor of that hall. */
     volatile float cold = 1f;
+    /** Those on the benches there: how many of them, 0 to 1, how loud. */
+    volatile float people, cheer;
     volatile int knocks, bumps, falls, goals;
     private int knocked, bumped, dropped, netted;
     private float hl, pt = 9f, kh, mt = 9f, mh, nt = 9f, gl, sl, g1, g2, g3, s1, s2, k1, k2, hum1, hum2;
     private Echo echo;
 
     /** All that sounds on the ice, dry, as it is close by. */
+    private float pl, cl2, m1, m2, m3, m4, mw, palms, pv1, pv2, pd1, pd2, roar1, roar2, palmAt;
+
+    /** People on benches: a murmur without words that swells and sinks; at a goal hands, many and not together, and a breath of voices. */
+    private float benches(float w, float w2) {
+        pl += (people - pl) * 0.00005f;
+        cl2 += (Math.min(1.3f, cheer) - cl2) * (cheer > cl2 ? 0.0009f : 0.00008f);
+        if (pl < 0.01f) return 0f;
+        // voices lie between 250 and 900: noise through two soft bands that wander
+        mw += 0.37f / RATE;
+        if (mw > 1f) mw -= 1f;
+        float wander = M4.sin(6.2831853f * mw), f1 = 0.055f + 0.012f * wander, f2 = 0.10f - 0.02f * wander;
+        m1 += f1 * m2;
+        m2 += f1 * (w - m1 - 0.55f * m2);
+        m3 += f2 * m4;
+        m4 += f2 * (w2 - m3 - 0.60f * m4);
+        float o = (m2 * 0.080f + m4 * 0.050f) * pl * (0.75f + 0.25f * M4.sin(6.2831853f * mw * 3f));
+        if (cl2 < 0.02f) return o;
+        // a breath: the same, higher and wide open
+        roar1 += 0.085f * roar2;
+        roar2 += 0.085f * (w - roar1 - 0.38f * roar2);
+        o += roar2 * 0.19f * cl2 * cl2 * pl;
+        // hands: each clap a short knock of air, no two alike
+        palmAt -= 1f / RATE;
+        if (palmAt <= 0f) {
+            palmAt = (0.006f + 0.030f * Math.abs(w2)) / Math.max(0.15f, cl2 * pl);
+            palms = 0.35f + 0.65f * Math.abs(w);
+            pd1 = 0.13f + 0.09f * Math.abs(w2);
+        }
+        palms *= 0.9945f;
+        pv1 += pd1 * pv2;
+        pv2 += pd1 * (w * palms - pv1 - 0.5f * pv2);
+        return o + pv2 * 0.72f * Math.min(1f, cl2) * pl;
+    }
+
     private float ice(float w, float w2) {
         if (knocks != knocked) { knocked = knocks; pt = 0f; kh = knock; }
         if (bumps != bumped) { bumped = bumps; mt = 0f; mh = bump; }
@@ -408,7 +444,7 @@ final class Synth {
                 hum1 += 50f / RATE;
                 hum1 -= (int) hum1;
                 hum2 += (w - hum2) * 0.006f;
-                float dry = ice(w, w2) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * cold * hl * l;
+                float dry = (ice(w, w2) + benches(w, w2)) * hl * l, bed = (0.010f * M4.sin(6.2831853f * hum1) + 0.006f * M4.sin(12.566371f * hum1) + 0.05f * hum2) * cold * hl * l;
                 echo.feed(dry + 0.10f * (a1 + a2) * hl);
                 o1 = o1 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.left * 0.55f * hl;
                 o2 = o2 * (1f - 0.55f * hl) + dry * 0.80f + bed + echo.right * 0.55f * hl;

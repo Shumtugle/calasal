@@ -203,6 +203,10 @@ public final class Stand {
                     world.feet.place();
                     world.eye.cut();
                     for (int i = 0; i < f(c[2]) * 60; i++) world.update(1f / 60f);
+                } else if (c[1].equals("cheer")) {
+                    // rink cheer MUCH LONG S: they are up, so much, for so long; so long after
+                    world.benches.up(f(c[2]), f(c[3]));
+                    for (int i = 0; i < f(c[4]) * 60; i++) world.update(1f / 60f);
                 } else if (c[1].equals("puck")) {
                     // rink puck A B VA VB: the puck there, that fast
                     k.px = f(c[2]); k.pz = f(c[3]); k.vx = f(c[4]); k.vz = f(c[5]);

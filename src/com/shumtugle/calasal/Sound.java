@@ -67,6 +67,8 @@ final class Sound {
         boolean stone = !w.room.open && Council.in(w.eyeX, w.eyeY - 1.5f, w.eyeZ);
         synth.hall = ice ? 1f : stone ? Council.papers(w.eyeX, w.eyeY - 1.5f, w.eyeZ) ? 0.12f : 0.5f : 0f;
         synth.cold = stone ? 0.12f : 1f;
+        synth.people = ice && w.benches.there ? w.mood == World.NIGHT ? 0.5f : 1f : 0f;
+        synth.cheer = w.benches.cheer;
         synth.knock = w.rink.knock;
         synth.knocks = w.rink.knocks;
         synth.bump = w.rink.bump;

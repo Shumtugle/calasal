@@ -3,7 +3,7 @@ package com.shumtugle.calasal;
 /**
  * The black one, on the ice whenever the town wants nothing. Alone it goes round and round; when
  * somebody comes up to the gate it draws back to the far half and waits there, facing them. It is
- * large, calm and none too quick: it sees the puck as late as a hand of flesh would, holds its
+ * large and calm, and not the same from one game to the next: now half asleep, now wide awake; it sees the puck as late as a hand of flesh would, holds its
  * mallet up a moment before it strikes, and does not reckon with the boards, so that a puck off
  * them finds it on the wrong foot. Behind, it wakes up a little; ahead, it takes its time.
  */
@@ -19,8 +19,12 @@ final class Rival {
     // where it means to go, how fast; when it looks again; how far wrong it is this time, where it aims, how long it has held its mallet up
     private float tx, tz = HOME, haste, think, wrong, aim, held, stuck;
     private boolean bank;
-    /** How easy it takes it, 0 to 1, by who is ahead; and from game to game. */
-    private float ease = 0.68f, mood = 0.68f;
+    /** How easy it takes it, 0 to 1: for this game, by lot; and now, by who is ahead. */
+    float level = 0.50f;
+    private float ease = 0.50f;
+    private static final float[] LEVELS = {0.08f, 0.27f, 0.46f, 0.65f, 0.92f};
+    /** The lot; the robots bring their own. */
+    java.util.Random lot = new java.util.Random();
     // the puck as it was, a frame each
     private static final int N = 64;
     private final float[][] was = new float[N][5];
@@ -31,6 +35,7 @@ final class Rival {
     Rival(World w, Rink r) {
         this.w = w;
         this.r = r;
+        draws();
     }
 
     /** Whether it is on the ice: not before it was caught and has cooled down, and not while there is work. */
@@ -43,8 +48,11 @@ final class Rival {
         round = 0.5f;
     }
 
-    /** A game is over: a lost one it takes to heart a little. */
-    void after(boolean lost) { mood = Math.max(0.35f, Math.min(1f, mood + (lost ? -0.10f : 0.15f))); }
+    /** Another game: as it will be this time, never as it just was. */
+    void draws() {
+        float was = level;
+        while (level == was) level = LEVELS[lot.nextInt(LEVELS.length)];
+    }
 
     /** The puck comes down anew. */
     void fresh() {
@@ -56,7 +64,7 @@ final class Rival {
     private void aim() {
         aim = (chance.nextFloat() - 0.5f) * 2f * Rink.GOAL * (0.55f + 0.75f * ease);
         bank = chance.nextFloat() < 0.25f;
-        wrong = (chance.nextFloat() - 0.5f) * 2f * (0.03f + 0.11f * ease);
+        wrong = (chance.nextFloat() - 0.5f) * 2f * (0.045f + 0.095f * ease);
     }
 
     private static float mix(float a, float b, float k) { return a + (b - a) * k; }
@@ -65,7 +73,7 @@ final class Rival {
     void mind(float dt) {
         now += dt;
         stroke += dt;
-        ease = Math.max(0.08f, Math.min(1f, mood + 0.20f * (r.theirs - r.mine)));
+        ease = Math.max(0f, Math.min(1f, level + 0.10f * (r.theirs - r.mine)));
         if (!r.on) {
             float gx = Rink.x(Rink.GATE_X, -L) - w.x, gz = Rink.z(Rink.GATE_X, -L) - w.z;
             if (w.foot && Arena.in(w.x, w.y, w.z) && !(r.called && w.comic.live == 2) && gx * gx + gz * gz < 7f * 7f) { tx = 0f; tz = HOME; haste = 0.55f; }
@@ -108,7 +116,7 @@ final class Rival {
 
     private void play() {
         // the puck as it was a moment ago
-        float late = mix(0.17f, 0.38f, ease);
+        float late = mix(0.07f, 0.38f, ease);
         float[] q = null;
         for (int i = 0; i < N; i++) {
             float[] a = was[(head - i + N) % N];
@@ -117,20 +125,22 @@ final class Rival {
             if (now - a[4] >= late) break;
         }
         lifted = 0f;
-        haste = mix(1.75f, 1.05f, ease);
+        haste = mix(2.9f, 1.0f, ease);
         if (q == null) { home(0f); return; }
         float px = q[0], pz = q[1], pvx = q[2], pvz = q[3], v = (float) Math.sqrt(pvx * pvx + pvz * pvz);
         stuck = pz > 0f && v < 0.12f ? stuck + think : 0f;
         if (pz > -0.01f && (v < 0.75f || pvz < -0.2f)) {
             // its own to play: round behind it, the mallet up, and through it
+            // wide awake, it looks where the other one stands, and plays beside that
+            if (ease < 0.45f && held < 0.1f) aim = (r.mx > 0f ? -1f : 1f) * Rink.GOAL * (0.45f + 0.35f * ease);
             float gx = bank ? (px > 0f ? -1f : 1f) * 2f * (B - PR) - aim : aim, ux = px - gx, uz = pz + L, l = (float) Math.sqrt(ux * ux + uz * uz);
             ux /= l;
             uz /= l;
             float behind = (x - px) * ux + (z - pz) * uz, off = Math.abs((x - px) * uz - (z - pz) * ux);
             if (stuck > 2.6f) { to(px, pz); return; }
             if (behind > 0f && off < MR * 0.7f) {
-                if (held < mix(0.10f, 0.42f, ease) && v < 0.5f) { lifted = 1f; to(px + ux * (PR + MR + 0.05f), pz + uz * (PR + MR + 0.05f)); return; }
-                haste = mix(1.35f, 0.70f, ease);
+                if (held < mix(0.03f, 0.42f, ease) && v < 0.5f) { lifted = 1f; to(px + ux * (PR + MR + 0.05f), pz + uz * (PR + MR + 0.05f)); return; }
+                haste = mix(2.7f, 0.65f, ease);
                 to(px - ux * 0.16f, pz - uz * 0.16f);
                 return;
             }
@@ -140,7 +150,7 @@ final class Rival {
         } else if (pvz > 0.05f) {
             // it comes: to where it would cross, were there no boards; awake, it knows of them
             float t = Math.max(0f, (HOME - pz) / pvz), c = px + pvx * t, m = B - PR;
-            c = ease < 0.25f ? fold(c) : Math.max(-m, Math.min(m, c));
+            c = ease < 0.42f ? fold(c) : Math.max(-m, Math.min(m, c));
             if (pz > 0f && t < 0.22f) to(px + wrong, Math.max(pz + 0.02f, MR)); else to(Math.max(-0.30f, Math.min(0.30f, c + wrong)), HOME);
         } else {
             home(px);

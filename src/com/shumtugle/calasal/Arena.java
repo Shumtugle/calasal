@@ -24,9 +24,11 @@ final class Arena extends Rooms {
     static Lot lot;
 
     private static float[][] bulbs() {
-        float[][] o = new float[LAMP_Z.length * 2 + 1][];
+        float[][] o = new float[LAMP_Z.length * 2 + 4][];
         for (int i = 0; i < LAMP_Z.length; i++) for (int s = 0; s < 2; s++) o[i * 2 + s] = new float[]{ICE_U + (s == 0 ? -LAMP_X : LAMP_X), LAMP - 0.2f, ICE_V + LAMP_Z[i], 5.2f};
         o[LAMP_Z.length * 2] = new float[]{DOOR, 4.6f, 3.2f, 1.6f};
+        // over the far stand, on the wall behind it
+        for (int i = 0; i < 3; i++) o[LAMP_Z.length * 2 + 1 + i] = new float[]{DOOR - 4.2f + 4.2f * i, 4.1f, DEEP - 1.1f, 3.6f};
         return o;
     }
 
@@ -71,6 +73,7 @@ final class Arena extends Rooms {
         h.outside(t);
         h.inside();
         h.stands();
+        h.farStand();
         h.lamps();
         h.m = null;
     }
@@ -101,6 +104,7 @@ final class Arena extends Rooms {
         for (int s = 0; s < 2; s++) for (int k = 0; k < 3; k++) {
             float u0 = WALL, u1 = WALL + 1.35f * (3 - k);
             block(s == 0 ? u0 : WIDE - u1, 7.6f, s == 0 ? u1 : WIDE - u0, 24.2f, 0f, 0.46f * (k + 1));
+            if (s == 0) block(Benches.LEFT, Benches.FAR + Benches.ROW * k, Benches.RIGHT, DEEP, 0f, Benches.STEP * (k + 1));
         }
         t.steps(DOOR - 2.6f, DOOR + 2.6f, W, F);
     }
@@ -362,6 +366,20 @@ final class Arena extends Rooms {
         m.day = 0f;
     }
 
+    /** At the far end, over the goal, three rows more, across. */
+    private void farStand() {
+        for (int k = 0; k < Benches.ROWS; k++) {
+            float d0 = Benches.FAR + Benches.ROW * k, y = Benches.STEP * (k + 1);
+            stuff(Mesh.WOOD, 0xB8925F, 0.7f);
+            box(Benches.LEFT, 0f, d0, Benches.RIGHT, y - 0.07f, k == Benches.ROWS - 1 ? DEEP - WALL : d0 + Benches.ROW);
+            for (int b = 0; b < 3; b++) {
+                stuff(Mesh.WOOD, b == 1 ? 0xEBCB94 : 0xDDB67C, 0.55f);
+                float in = d0 + 0.17f * b + 0.02f * b;
+                box(Benches.LEFT - 0.04f, y - 0.06f, in, Benches.RIGHT + 0.04f, y, in + 0.17f);
+            }
+        }
+    }
+
     /** Three rows of benches down each side; of boards, on boxes. */
     private void stands() {
         for (int s = 0; s < 2; s++) for (int k = 0; k < 3; k++) {
@@ -381,6 +399,13 @@ final class Arena extends Rooms {
     private void lamps() {
         for (int i = 0; i < bulbs.length; i++) {
             float x = bulbs[i][0], z = bulbs[i][2], y = bulbs[i][1] + 0.2f, r = 0.52f;
+            if (z > DEEP - 2f) {
+                m.of(Mesh.PLASTER, IRON, 0.5f, Mesh.METAL);
+                m.pipe(new float[]{x, W + y - 0.55f, F + DEEP - WALL, 0.03f, x, W + y - 0.52f, F + z + 0.2f, 0.03f, x, W + y - 0.34f, F + z, 0.03f}, 6);
+                m.of(Mesh.PLASTER, 0xFFF1DC, 0.3f, Mesh.BULB);
+                m.lathe(x, F + z, new float[]{0f, W + y - 0.36f, 0.12f, W + y - 0.32f, 0.19f, W + y - 0.18f, 0.15f, W + y - 0.05f, 0f, W + y + 0.01f}, 14);
+                continue;
+            }
             float a = (x - 11f) / (11f - WALL), top = SPRING + RISE * (float) Math.sqrt(1f - a * a);
             m.of(Mesh.PLASTER, IRON, 0.5f, Mesh.METAL);
             m.pipe(new float[]{x, W + y + 0.3f, F + z, 0.018f, x, W + top, F + z, 0.018f}, 5);

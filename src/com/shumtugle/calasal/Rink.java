@@ -89,15 +89,14 @@ final class Rink {
     private float idle;
     private int shown;
     private float into;
-    /** How hot those on the bench are yet; under 0, nobody sits there. */
-    private float warm = -1f;
-    private static final int BLACK = 3;
-    private static final float[] LONG_ONES = {3.6f, 3.0f, 3.2f, 2.8f};
-    private static final float[][] SOUNDS = {{0.76f, 0.24f, -0.08f, 0.7f, 1.15f, 0f, 0.98f, 0.62f, 0.24f}, {0.50f, 0.88f, 0.08f, 0.6f, 0.80f, 1f, 0.95f, 0.72f, 0.16f},
+    /** Which of the five plays. */
+    static final int BLACK = 3;
+    private static final float[] LONG_ONES = {3.2f, 3.4f, 3.2f, 2.8f};
+    private static final float[][] SOUNDS = {{0.74f, 0.84f, -0.08f, 0.6f, 1.15f, 1f, 0.95f, 0.72f, 0.16f}, {0.52f, 0.86f, 0.08f, 0.6f, 0.72f, 0f, 0.98f, 0.62f, 0.24f},
             {0.52f, 0.86f, -0.10f, 0.6f, 0.95f, 0f, 0.62f, 0.86f, 0.98f}, {0.76f, 0.30f, 0.07f, 0.7f, 1.15f, 0f, 0.90f, 0.28f, 0.20f}};
     private final float[] film = new float[5];
 
-    /** The five are caught and glow yet: here is ice. On a page, and its last picture is where one is then. */
+    /** The morning after: those who were run after yesterday have a club, on the ice, and somebody new has come to town. On a page, and its last picture is where one is then. */
     void call() {
         if (been || called || Arena.lot == null || w.hunt.all == null || !w.foot) return;
         called = invited = true;
@@ -119,13 +118,6 @@ final class Rink {
         w.feet.place();
     }
 
-    private void bench() {
-        warm = 1f;
-        for (int i = 0; i < Hunt.MANY; i++) w.hunt.all[i].rests(Arena.lot.wx(BENCH_U, 11.0f + 1.55f * i), Arena.lot.floor + BENCH_Y, Arena.lot.wz(BENCH_U, 11.0f + 1.55f * i), Arena.lot.yaw + 1.5708f + 0.25f * M4.sin(i * 2.1f));
-    }
-
-    static final float BENCH_U = 4.05f, BENCH_Y = 0.30f;
-
     private void calls(float dt) {
         boolean next = w.comic.update(dt);
         if (!w.comic.open) {
@@ -140,14 +132,17 @@ final class Rink {
             shown = w.comic.live;
             into = 0f;
             w.tale.dark = 0.5f;
-            if (shown == 0) { stand(17.5f, 2.4f); bench(); }
-            if (shown == 1) w.tale.bells++;
-            if (shown == 2) { w.hunt.all[BLACK].state = Runaway.AWAY; rival.sets(0.30f, 0.35f); }
+            if (shown == 0) { stand(17.5f, 2.4f); w.mood(World.MORNING); w.tale.bells++; }
+            if (shown == 1) w.benches.up(1f, 3.6f);
+            if (shown == 2) rival.sets(0.30f, 0.35f);
             if (shown == 3) { stand(13.0f, 5.2f); rival.sets(0f, 0.55f); }
         }
         float was = into, k = ease((into += dt) / 4f);
-        if (shown == 0) look(6.75f, 1.75f, 9.0f + 0.5f * k, 3.9f, 0.95f, 14.2f, 0.78f);
-        else if (shown == 1) look(14.2f - 0.8f * k, 1.6f, -10.5f + 0.8f * k, 11f, 4.9f, 0f, 0.92f);
+        if (shown == 0) look(14.2f - 0.8f * k, 1.6f, -10.5f + 0.8f * k, 11f, 4.9f, 0f, 0.92f);
+        else if (shown == 1) {
+            look(13.2f - 0.5f * k, 2.1f, 19.3f + 0.2f * k, 14.6f, 1.45f, 24.2f, 0.74f);
+            for (int i = 0; i < 3; i++) if (was < 0.55f + 0.30f * i && into >= 0.55f + 0.30f * i) { knock = 0.5f; knocks++; }
+        }
         else if (shown == 2) { look(7.7f, 1.95f, 9.2f, Arena.ICE_U + rival.x * S, 1.25f, Arena.ICE_V + rival.z * S, 0.72f); glide = 0.8f; }
         else {
             look(12.2f - 0.5f * k, 2.0f, 7.0f + 0.5f * k, 11f, 1.35f, 19.8f, 0.72f);
@@ -160,8 +155,7 @@ final class Rink {
         if (!called) return;
         w.comic.shut();
         stand(13.0f, 5.2f);
-        if (warm < 0f) bench();
-        w.hunt.all[BLACK].state = Runaway.AWAY;
+        if (shown < 0) w.mood(World.MORNING);
         rival.sets(0f, 0.55f);
         called = false;
         w.tale.cam = null;
@@ -181,20 +175,20 @@ final class Rink {
         w.tale.lens = lens;
     }
 
-    /** Those on the bench look on and cool, for three minutes or so, sooner with every goal; whoever goes away does not find them again. */
-    private void benched(float dt) {
-        if (warm < 0f) return;
-        boolean gone = w.busy() || !Arena.near(w.x, w.z, 70f);
-        if (!called) warm = Math.max(0f, warm - dt / 180f);
-        for (int i = 0; i < Hunt.MANY; i++) {
-            Runaway a = w.hunt.all[i];
-            if (a.state != Runaway.SITS) continue;
-            if (gone) a.state = Runaway.AWAY; else a.stays(0.85f * warm);
-        }
-        if (gone) warm = -1f;
-    }
-
     // ---- on and off ----
+
+    /** By the slate: into the hall, to the gate, from wherever one is. */
+    void visit() {
+        if (Arena.lot == null || on || called || w.busy()) return;
+        w.house.sits = false;
+        if (w.cars != null && w.cars.fare.on()) w.cars.fare.off();
+        if (w.wheeled()) w.cars.truck.off();
+        w.foot = true;
+        w.release();
+        stand(13.0f, 5.2f);
+        w.eye.cut();
+        w.log.say("to the ice by the slate");
+    }
 
     /** Been on it once; how long it has gone on asking in vain, how near one has come meanwhile. */
     boolean been;
@@ -207,7 +201,7 @@ final class Rink {
     private void ask(float dt) {
         if (!asks() || w.house.sits) return;
         if (!invited) {
-            // the five were caught before anybody spoke of ice
+            // the five were caught before anybody spoke of a club
             if (w.feet.state == Foot.GROUND && !Arena.in(w.x, w.y, w.z) && (idle += dt) > 2.5f) call();
             return;
         }
@@ -264,6 +258,7 @@ final class Rink {
     }
 
     void begin() {
+        boolean first = !been;
         on = been = true;
         t = 0f;
         mx = Math.max(-B + MR, Math.min(B - MR, inX(w.x, w.z)));
@@ -283,7 +278,9 @@ final class Rink {
         from[2] = w.eyeZ;
         from[3] = w.eyeYaw;
         from[4] = w.eyePitch;
-        w.log.say("onto the ice");
+        // they are glad of anybody who comes on, and the more of one who is there for the first time
+        w.benches.up(first ? 1.1f : 0.7f, first ? 2f : 0.9f);
+        w.log.say("onto the ice, the other at " + Math.round(100f * rival.level));
     }
 
     /** Off by the gate, there and then, whatever goes on. */
@@ -386,7 +383,6 @@ final class Rink {
 
     void update(float dt) {
         if (Arena.lot == null) return;
-        benched(dt);
         if (Arena.near(w.x, w.z, 60f)) gate += Math.max(-2.2f * dt, Math.min(2.2f * dt, (on ? leaves > 0f || t < 0.35f ? 0.55f : 0f : 1f) - gate));
         boolean two = rival.here() && Arena.near(w.x, w.z, 60f);
         if (!on) {
@@ -496,7 +492,8 @@ final class Rink {
         if (before < SINKS && goal >= SINKS) { bump = 0.5f; bumps++; }
         if (goal > ANEW) {
             goal = -1f;
-            rival.after(mine >= GAME);
+            rival.draws();
+            w.log.say("anew, the other at " + Math.round(100f * rival.level));
             mine = theirs = 0;
             serve(0f);
         }
@@ -584,9 +581,9 @@ final class Rink {
         goals++;
         if (pz > 0f) mine++; else theirs++;
         toward = pz > 0f ? 1f : -1f;
-        if (warm > 0f) warm = Math.max(0f, warm - 0.12f);
         boolean two = rival.here(), over = Math.max(mine, theirs) >= GAME;
         taps = !two ? 0 : over ? 3 : pz > 0f ? 2 : 1;
+        w.benches.up(over ? 1.3f : pz > 0f ? 1f : 0.75f, over ? 3.2f : pz > 0f ? 1.5f : 0.9f);
         w.hearts.add(over && two && !played ? 25000 : 0, over ? 40 : 8);
         if (over && two) played = true;
         // against the net, and there it lies
