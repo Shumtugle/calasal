@@ -21,6 +21,8 @@ import java.nio.file.Files;
  *   film seconds sx sy     as run, every frame at 24 a second saved as film-0000.jpg and on
  */
 public final class Stand {
+    private static boolean housed;
+
     public static void main(String[] a) throws Exception {
         int w = Integer.parseInt(a[0]), h = Integer.parseInt(a[1]);
         final String assets = a[2];
@@ -537,6 +539,11 @@ public final class Stand {
                 // hall call S: the fourth job called, so far into it; hall dark U V DEG: within, in the dark, there; hall board [N]: before the board, so many pieces right; hall light S: all of it alight; hall free; hall seat S: in the chair so long; hall eye U Y V TU TY TV; hall in U V DEG: there, nothing on
                 Recital rec = world.recital;
                 Lot at = Odeon.lot;
+                // the house is made on the side: here it is waited for
+                if (place.audience != null) place.audience.begin();
+                for (int i = 0; i < 600 && place.audience != null && !place.audience.done; i++) Thread.sleep(100);
+                for (int i = 0; i < 20 && !housed; i++) r.frame(1f / 60f);
+                housed = true;
                 if (c[1].equals("eye")) {
                     float ex = at.wx(f(c[2]), f(c[4])), ez = at.wz(f(c[2]), f(c[4])), qx = at.wx(f(c[5]), f(c[7])) - ex, qz = at.wz(f(c[5]), f(c[7])) - ez;
                     world.held5 = new float[]{ex, at.floor + f(c[3]), ez, (float) Math.atan2(qx, -qz), (float) Math.atan2(f(c[6]) - f(c[3]), Math.sqrt(qx * qx + qz * qz))};

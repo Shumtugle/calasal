@@ -57,12 +57,12 @@ final class Place {
     Pup pup;
     /** Those who live here. */
     Crowd crowd;
-    /** The concert hall within; what moves in its board: pieces of wire, dead and alive, the plate under them, a lamp, the feed, the handle; a fuse. Who sits there, by their looks, near and far; she who plays. */
+    /** The concert hall within; what moves in its board: pieces of wire, dead and alive, the plate under them, a lamp, the feed, the handle; a fuse. The grand piano, and all who sit there. */
     Mesh odeon, socket, feed, lever, fuse;
     final Mesh[][] wire = new Mesh[4][2];
     final Mesh[] spark = new Mesh[2];
-    Mesh[][] listeners;
-    Mesh[] plays;
+    Mesh grand;
+    Audience audience;
     /** Those on the benches of the ice hall, by their looks: sitting, and up; the same two from afar. */
     Mesh[][] onlookers;
     Mesh[] gulls;
@@ -317,9 +317,8 @@ final class Place {
             for (int i = 0; i < onlookers.length; i++) onlookers[i] = Benches.both(new Folk(moves, Folk.TOWN, Benches.LOOKS[i]), moves, i % 3);
         }
         if (crowd != null) {
-            listeners = new Mesh[Odeon.LOOKS.length][];
-            for (int i = 0; i < listeners.length; i++) listeners[i] = Odeon.sits(new Folk(moves, Folk.TOWN, Odeon.LOOKS[i]), moves);
-            plays = Odeon.plays(moves);
+            grand = Odeon.grand();
+            audience = new Audience();
         }
         if (crowd != null) for (int i = 0; i < Cars.PEOPLE.length; i++) atWheel[i] = crowd.driving(moves, Cars.PEOPLE[i], Carriage.seat(Cars.KINDS[i][0]));
         for (int i = 0; i < atWheel.length; i++) if (atWheel[i] != null) {

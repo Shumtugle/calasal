@@ -10,8 +10,7 @@ package com.shumtugle.calasal;
 final class Recital {
     static final int NONE = 0, CALL = 1, ERRAND = 2, DARK = 3, BOARD = 4, LIGHT = 5, FREE = 6, SEAT = 7;
     /** Her hands; in her lap, up, on the keys. */
-    static final int LAP = 0, LIFTED = 1, KEYS = 2;
-    private static final float WAIT = 28f, WAVE = 2.5f, SHOWN = 4.4f, FIRST = 3.6f, SECOND = 7.4f, MORNING = 7.9f, NEARER = 13.2f, WAKES = 15.6f, CARD = 16.4f, FAR = Odeon.WIDE + 2f;
+    private static final float WAIT = 28f, WAVE = 2.5f, SHOWN = 4.4f, FIRST = 3.4f, FACE = 6.5f, HANDS = 8.7f, SECOND = 11.4f, MORNING = 11.9f, NEARER = 17.2f, WAKES = 19.6f, CARD = 20.4f, FAR = Odeon.WIDE + 2f;
     private static final float[] LONG_ONES = {3.0f, 4.0f, 3.0f, 3.2f};
     private static final float[][] SOUNDS = {null, {0.50f, 0.84f, -0.09f, 0.9f, 0.70f, 1f, 0.95f, 0.72f, 0.16f}, null, {0.74f, 0.24f, 0.07f, 0.6f, 1.15f, 0f, 0.62f, 0.86f, 0.98f}};
     private final World w;
@@ -50,7 +49,9 @@ final class Recital {
     /** Whether the rows are full. */
     boolean full() { return !play && (phase == CALL && w.comic.live >= 1 || phase >= DARK && phase <= FREE || phase == SEAT && !morning); }
 
-    int hands() { return phase != SEAT || t < SECOND - 1.5f ? LAP : t < SECOND - 0.25f ? LIFTED : KEYS; }
+    /** How far her hands are up from the lap, and then down toward the keys. */
+    float lift() { return phase != SEAT ? 0f : ease((t - SECOND + 2.6f) / 1.7f); }
+    float down() { return phase != SEAT ? 0f : ease((t - SECOND + 0.42f) / 0.42f); }
 
     private static float ease(float u) { u = Math.max(0f, Math.min(1f, u)); return u * u * (3f - 2f * u); }
 
@@ -461,18 +462,23 @@ final class Recital {
     }
 
     private void seat(float dt) {
-        int shot = morning ? t < NEARER ? 2 : 3 : t < FIRST ? 0 : 1;
-        if (shot != shown) { w.tale.dark = shown < 0 ? 0.4f : shot == 2 ? 1f : 0.35f; shown = shot; }
+        int shot = morning ? t < NEARER ? 2 : 3 : t < FIRST ? 0 : t < FACE ? 1 : t < HANDS ? 4 : 5;
+        if (shot != shown) { w.tale.dark = shown < 0 ? 0.4f : shot == 2 ? 1f : shot > 3 ? 0.12f : 0.35f; shown = shot; }
         if (!morning) {
             level = 1f - 0.72f * ease((t - 0.6f) / 1.8f);
-            spot(8.6f, 8.0f, 15.4f, from);
+            spot(Odeon.SPOT[0], Odeon.SPOT[1], Odeon.SPOT[2], from);
             Lot a = Odeon.lot;
             float x = a.wx(Odeon.PIANO_U, 15.4f) - from[0], y = a.floor + 1.5f - from[1], z = a.wz(Odeon.PIANO_U, 15.4f) - from[2], l = (float) Math.sqrt(x * x + y * y + z * z);
             way[0] = x / l;
             way[1] = y / l;
             way[2] = z / l;
+            // a narrow one: its length says so
+            for (int k = 0; k < 3; k++) way[k] *= 1.55f;
             if (shot == 0) { float k = ease(t / FIRST); look(30.3f - 0.3f * k, 4.0f - 0.15f * k, Odeon.MID + 0.8f - 0.2f * k, 11f, 0.9f, Odeon.MID + 0.1f, 0.90f); }
-            else { float k = ease((t - FIRST) / (SECOND - FIRST)); look(9.4f - 0.9f * k, 2.35f, 17.9f - 0.3f * k, 4.0f, 1.95f, 15.9f, 0.62f); }
+            // she and the instrument; her face over it, under the lid; her hands
+            else if (shot == 1) { float k = (t - FIRST) / (FACE - FIRST); look(8.5f - 0.5f * k, 2.15f, 16.8f - 0.2f * k, 4.1f, 1.95f, 15.85f, 0.54f); }
+            else if (shot == 4) { float k = (t - FACE) / (HANDS - FACE); look(5.25f + 0.10f * k, 2.42f, 14.35f + 0.12f * k, 4.10f, 2.26f, 16.15f, 0.42f); }
+            else { float k = (t - HANDS) / (SECOND - HANDS); look(5.15f - 0.10f * k, 2.34f - 0.06f * k, 16.28f - 0.06f * k, 4.02f, 1.86f, 15.60f, 0.50f); }
             if (t >= SECOND) w.tale.dark = Math.max(w.tale.dark, ease((t - SECOND) / 0.12f));
             if (t < MORNING) return;
             morning = true;

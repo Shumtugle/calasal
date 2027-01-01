@@ -15,7 +15,7 @@ public final class Recitals {
         w.screen(1096, 2560); w.landing();
         w.tale.home = w.tale.rode = w.house.slept = w.hunt.done = w.folder.done = w.glass.done = w.rink.been = w.rink.invited = true;
         w.tale.pup.away = true; w.tale.step = Prologue.OVER;
-        System.out.println("the hall: " + p.odeon.count / 3 + " triangles, a listener " + p.listeners[0][0].count / 3 + "/" + p.listeners[0][1].count / 3);
+        System.out.println("the hall: " + p.odeon.count / 3 + " triangles");
         int good = 0, runs = 0;
         // the boards: how many turns they want; whether the blow mends them
         int least = 99, most = 0, all = 0, bad = 0;

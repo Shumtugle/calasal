@@ -22,7 +22,7 @@ final class Odeon extends Rooms {
     static final float[] SEATS = {8.75f, 9.57f, 10.39f, 11.21f, 12.03f, 12.85f, 15.75f, 16.57f, 17.39f, 18.21f, 19.03f, 19.85f};
     static final float SEAT = 0.47f;
     /** The chair: where, how high its seat is. Where one comes up to it from; the instrument; she who plays it. */
-    static final float CHAIR_U = 27.0f, CHAIR_SEAT = 0.62f, CHAIR_FROM = 25.4f, PIANO_U = 4.1f, PIANO_V = 14.0f, BENCH_V = 16.27f;
+    static final float CHAIR_U = 27.0f, CHAIR_SEAT = 0.62f, CHAIR_FROM = 25.4f, PIANO_U = 4.1f, PIANO_V = 14.0f, BENCH_V = 16.27f, GLOSS_V = PIANO_V + 1.55f;
     /** The board on the back wall: its middle, how high that is, one of its pieces; where one stands before it; its handle. */
     static final float BOARD_U = 9.9f, BOARD_Y = 1.98f, CELL = 0.27f, BOARD_V = END - 0.20f, AT_BOARD = END - 1.5f, LEVER_Y = 0.98f;
     private static final float[][] OPEN = new float[5][], LAMPS = new float[11][];
@@ -107,7 +107,6 @@ final class Odeon extends Rooms {
         h.above();
         h.seats();
         h.stage();
-        h.piano();
         h.chair();
         h.box();
         h.lamps();
@@ -308,7 +307,7 @@ final class Odeon extends Rooms {
             stuff(Mesh.PLASTER, BLACK, 0.10f);
             face(a + p[0], y0, b + p[1], q[0] - p[0], 0f, q[1] - p[1], 0f, y1 - y0, 0f, 0.5f);
         }
-        flat(GRAND, y1 - 0.10f, 0xA8803A, 0.35f, 0f);
+        flat(GRAND, y1 - 0.10f, 0x8C6830, 0.38f, 0f);
         flat(GRAND, y0, BLACK, 0.3f, 0f);
         for (int k = 0; k < 15; k++) {
             float u = -0.62f + 0.085f * k, end = k < 6 ? -1.15f : -1.15f + 0.155f * (k - 5);
@@ -317,7 +316,9 @@ final class Odeon extends Rooms {
         }
         // the lid: held up, its hinge on the far side from the rows
         flat(GRAND, y1 + 0.02f, BLACK, 0.07f, 0.66f);
-        rod(a + 0.52f, y1 - 0.05f, b + 0.35f, 0.014f, a + 0.16f, y1 + 0.66f, b + 0.30f, 0.014f);
+        stuff(Mesh.PLASTER, BLACK, 0.12f);
+        box(a + 0.655f, y1 - 0.02f, b + 0.43f, a + 0.70f, y1 + 0.02f, b + 0.47f);
+        m.pipe(new float[]{a + 0.68f, W + y1, F + b + 0.45f, 0.013f, a + 0.52f, W + y1 + 0.46f, F + b + 0.42f, 0.016f, a + 0.36f, W + y1 + 0.90f, F + b + 0.39f, 0.011f}, 10);
         // where the keys are
         stuff(Mesh.PLASTER, BLACK, 0.10f);
         box(a - 0.76f, y0, b + 1.55f, a + 0.76f, y0 + 0.07f, b + 1.86f);
@@ -333,11 +334,19 @@ final class Odeon extends Rooms {
             stuff(Mesh.PLASTER, BLACK, 0.3f);
             box(u - 0.007f, y0 + 0.095f, b + 1.56f, u + 0.007f, y0 + 0.108f, b + 1.69f);
         }
-        // the stand for the notes, and some
-        stuff(Mesh.PLASTER, BLACK, 0.15f);
-        face(a + 0.36f, y1 + 0.02f, b + 1.38f, -0.72f, 0f, 0f, 0f, 0.27f, -0.10f, 0.5f);
-        stuff(Mesh.PLASTER, 0xF4EEDC, 0.9f);
-        for (int s = 0; s < 2; s++) face(a + 0.23f - 0.235f * s, y1 + 0.03f, b + 1.385f, -0.225f, 0f, 0f, 0f, 0.29f, -0.105f, 0.5f);
+        // she plays by heart: no notes. Red felt, and the pins the strings are wound on
+        stuff(Mesh.PLASTER, 0x6E1F22, 0.95f);
+        box(a - 0.70f, y1 - 0.10f, b + 1.02f, a + 0.70f, y1 - 0.082f, b + 1.10f);
+        for (int k = 0; k < 126; k++) {
+            float u = -0.66f + 1.32f * (k + 0.5f) / 126f, v = 1.18f + 0.045f * (k % 3) + 0.02f * M4.sin(k * 0.05f);
+            stuff(Mesh.PLASTER, 0xB9B4AA, 0.2f);
+            box(a + u - 0.0028f, y1 - 0.10f, b + v - 0.0028f, a + u + 0.0028f, y1 - 0.078f, b + v + 0.0028f);
+        }
+        // the edge the lid lies on, the felt and the gilt line over the keys
+        stuff(Mesh.PLASTER, BLACK, 0.10f);
+        box(a - 0.66f, y1 - 0.02f, b + 1.42f, a + 0.66f, y1 + 0.004f, b + 1.55f);
+        stuff(Mesh.PLASTER, 0x7A1E22, 0.95f);
+        box(a - 0.65f, y0 + 0.094f, b + 1.552f, a + 0.65f, y0 + 0.106f, b + 1.560f);
         // three legs on wheels, the pedals
         for (float[] p : new float[][]{{-0.62f, 1.30f}, {0.62f, 1.30f}, {-0.40f, -1.05f}}) {
             stuff(Mesh.PLASTER, BLACK, 0.12f);
@@ -539,52 +548,24 @@ final class Odeon extends Rooms {
         return m.trim();
     }
 
-    // ---- who is there ----
-
-    /** Whether there is somebody in a seat: about three of five, and the same ones all evening. */
-    static boolean taken(int i) { return Noise.hash(i, 11, 77) < 0.58f; }
-
     static final int MANY = ROWS * 12;
+    /** Whence the light over the stage comes, and whither: in, up, across. */
+    static final float[] SPOT = {8.6f, 8.0f, 15.4f}, LIT = {PIANO_U, 1.5f, 15.4f};
 
-    /** Where the i-th of them sits, into m: the feet to the stage. */
-    static void place(int i, float time, float[] m) {
-        float u = ROW + STEP * (i / 12) - 0.03f, v = SEATS[i % 12], r = Noise.hash(i, 3, 41);
-        M4.place(m, lot.wx(u, v), lot.floor + SEAT, lot.wz(u, v), lot.yaw - 1.5708f + 0.10f * (r - 0.5f) + 0.05f * M4.sin(time * 0.31f + 20f * r), 0.03f * M4.sin(time * 0.6f + 9f * r), 0.03f * M4.sin(time * 0.37f + 14f * r));
-    }
-
-    static int look(int i) { return (int) (Noise.hash(i, 7, 79) * LOOKS.length) % LOOKS.length; }
-
-    /** For an evening out. */
-    static final Folk.Look[] LOOKS = {
-            new Folk.Look(0.97f, 0.98f, 0f, 0.96f).face(0xE0B090, 0x4A2A1C, Folk.BUN, 0.97f, 0.4f, 1.0f).coat(0x2E5E78, 0.60f, 0f, false).legs(0xEDE6D4, 0x2B2D33, 1.0f, false, 0x1E1818, 0.13f),
-            new Folk.Look(1.03f, 1.06f, 0.3f, 1.04f).face(0xC08A66, 0x8E8A86, Folk.SHORT, 1.05f, 0.8f, 1.2f).coat(0x23252C, 0.84f, 0.45f, false).legs(0xF0EAE0, 0x23252C, 1.05f, false, 0x1A1614, 0.13f),
-            new Folk.Look(0.94f, 0.95f, 0f, 0.94f).face(0xD9AE92, 0x2A1C16, Folk.BOB, 0.97f, 0.2f, 0.95f).coat(0xB8862E, 0.58f, 0f, false).legs(0xEDE6D4, 0x2B2D33, 1.0f, false, 0x3E2A22, 0.13f),
-            new Folk.Look(1.02f, 1.10f, 0.5f, 1.08f).face(0x5A3A2A, 0x16110F, Folk.SHAVED, 1.06f, 0.4f, 1.2f).coat(0x4A3A56, 0.84f, 0.40f, false).legs(0xE9DFC6, 0x2A2730, 1.05f, false, 0x1A1614, 0.13f),
-            new Folk.Look(0.95f, 1.00f, 0.3f, 1.05f).face(0xE6BC9E, 0xB8B2AA, Folk.BUN, 1.03f, 0.9f, 1.1f).coat(0x6E3A5A, 0.56f, 0f, false).legs(0x38383A, 0x2B2D33, 1.0f, false, 0x2A2022, 0.13f),
-            new Folk.Look(1.00f, 1.02f, 0.1f, 1.0f).face(0x9A6444, 0x1E1412, Folk.CURLY, 0.98f, 0.3f, 1.05f).coat(0x35614E, 0.84f, 0.35f, false).legs(0xF0EAE0, 0x2F3030, 1.05f, false, 0x241C18, 0.13f),
-            new Folk.Look(0.98f, 1.04f, 0.6f, 1.06f).face(0xCF9A78, 0x5A4434, Folk.SHORT, 1.10f, 0.6f, 1.25f).coat(0x6B4630, 0.82f, 0.50f, false).legs(0xE9DFC6, 0x3A332C, 1.06f, false, 0x2A211B, 0.13f).beard()};
-    /** She who plays: a gown the colour of old gold, down to the boards. */
-    static final Folk.Look PLAYS = new Folk.Look(0.97f, 0.94f, 0f, 0.92f).face(0xE3B592, 0x1B1214, Folk.BUN, 0.95f, 0.35f, 1.0f).coat(0x8C6A2C, 0.42f, 0f, false).legs(0x8C6A2C, 0x7A5B26, 1.5f, false, 0x1A1414, 0.12f);
-
-    private static final float[] LAP_L = {-0.10f, 0.12f, -0.30f}, LAP_R = {0.08f, 0.13f, -0.31f};
-
-    /** One who looks so, sitting still with its hands in its lap, the seat at the origin; the same from afar. */
-    static Mesh[] sits(Folk f, Moves v) {
-        Mesh a = posed(f, v, 0.02f, 0f, LAP_L, LAP_R);
-        return new Mesh[]{a.coarse(0.020f), a.coarse(0.062f)};
-    }
-
-    /** She on the bench: waiting; the hands up; the hands on their way down to the keys. */
-    static Mesh[] plays(Moves v) {
-        Folk f = new Folk(v, Folk.TOWN, PLAYS);
-        return new Mesh[]{posed(f, v, 0.02f, 0.10f, LAP_L, LAP_R), posed(f, v, 0.10f, -0.06f, new float[]{-0.24f, 0.44f, -0.46f}, new float[]{0.24f, 0.46f, -0.46f}), posed(f, v, 0.16f, 0.12f, new float[]{-0.22f, 0.25f, -0.52f}, new float[]{0.22f, 0.25f, -0.52f})};
-    }
-
-    private static Mesh posed(Folk f, Moves v, float lean, float nod, float[] left, float[] right) {
-        Folk a = new Folk(f);
-        Poses.sit(v, lean, 1.45f, 1.42f, 0f, nod, left, right, a.q, a.p);
-        a.set(0f, 0.10f, 0f, 0f);
-        a.cloth.lay(a.put);
-        return f.cloth.mesh.as(a.cloth.now);
+    /** The instrument and its bench, apart: lacquer, as those are seen who sit by it. Where it is in the world. */
+    static Mesh grand() {
+        Odeon h = new Odeon();
+        h.m = new Mesh();
+        h.m.at = placed();
+        h.piano();
+        h.m.at = null;
+        Mesh m = h.m.trim();
+        for (int i = 0; i < m.verts; i++) {
+            int o = i * Mesh.BYTES;
+            m.v.put(o + 21, (byte) ((m.v.get(o + 22) & 255) < 105 ? Mesh.GLOSS : Mesh.LINEN));
+        }
+        float x = SPOT[0] - LIT[0], z = SPOT[2] - LIT[2], c = M4.cos(lot.yaw), s = M4.sin(lot.yaw);
+        Clay.shade(m, null, 28, x * c - z * s, SPOT[1] - LIT[1], x * s + z * c);
+        return m;
     }
 }

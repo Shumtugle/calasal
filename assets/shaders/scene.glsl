@@ -105,7 +105,8 @@ vec3 torchOn(highp vec3 p, vec3 n) {
     highp vec3 l = uHead.xyz - p;
     float d2 = dot(l, l);
     l *= inversesqrt(d2);
-    float c = dot(-l, normalize(uHeadWay)), cone = smoothstep(0.76, 0.95, c) * (0.40 + 0.60 * smoothstep(0.90, 0.99, c)) + 0.05 * smoothstep(-0.2, 0.9, c);
+    // how narrow it is, the length of its way says
+    float c = 1.0 - (1.0 - dot(-l, normalize(uHeadWay))) * dot(uHeadWay, uHeadWay), cone = smoothstep(0.76, 0.95, c) * (0.40 + 0.60 * smoothstep(0.90, 0.99, c)) + 0.05 * smoothstep(-0.2, 0.9, c);
     return sun1 + (max(dot(n, l), 0.0) * 0.85 + 0.15) * cone * vec3(1.0, 0.89, 0.72) * 110.0 * uHead.w / (0.55 * d2 + 22.0);
 }
 /** How much of the lamps within there is at a place. */

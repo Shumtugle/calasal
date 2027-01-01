@@ -27,7 +27,7 @@ boulevard's lamps, broken by the storm: crates loaded at the workshop, a pickup 
 alight behind it; the pickup stays, in the garage of that house.
 The fourth is the concert hall: its windows go out one by one, the rows sit full in the dark, and with a light on
 one's brow one finds the board of fuses, puts its wires together and throws the switch. The chair in the last row
-bears a ton; one wakes in it in the morning, the hall empty and the sun in at the doors.
+bears a ton; a pianist lifts her hands, and one wakes in it in the morning, the hall empty and the sun in at the doors.
 
 - Java and OpenGL ES 3 on the platform alone: no engine, no libraries, no picture files but the
   icon's. Every surface, plant, house, cloud, wave and hair is made by code when the app starts.

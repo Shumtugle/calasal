@@ -19,6 +19,11 @@ out vec4 vTint;
 flat out vec3 vStuff;                    // its layer, how it takes the light, how rough
 out vec2 vUv;
 out float vDay;                          // how much of the day comes to it, indoors
+#ifdef PEOPLE
+uniform highp vec3 uEye;
+uniform highp vec4 uBoard;              // the polished board over the keys: which way it faces, how far that way it is
+uniform float uCast;
+#endif
 out vec3 vOwn;                           // where on the thing itself
 
 void main() {
@@ -68,4 +73,12 @@ void main() {
     vDay = aStuff.w / 255.0;
     vOwn = aPos;
     gl_Position = uVP * vec4(vPos, 1.0);
+#ifdef PEOPLE
+    if (uCast > 1.5) {
+        // what is seen in the lacquer over the keys: drawn close before it, what is farther in a little farther
+        highp vec3 d = vPos - uEye;
+        highp float t = (uBoard.w - dot(uBoard.xyz, uEye)) / dot(uBoard.xyz, d);
+        gl_Position = uVP * vec4(uEye + d * clamp(t, 0.01, 1.0) * (0.974 + 0.014 * clamp(1.0 - t, 0.0, 1.0)), 1.0);
+    }
+#endif
 }

@@ -13,6 +13,8 @@ final class Mesh {
     static final int SAND = 0, ROCK = 1, PAVING = 2, PLASTER = 3, ASPHALT = 4, GRASS = 5, WOOD = 6, TILES = 7, BARK = 8, GRANITE = 9;
     // how a face takes the light
     static final int DULL = 0, GLASS = 1, LAMP = 2, DIAL = 3, PAINT = 4, LEAF = 5, METAL = 6, CLOTH = 7, ROOM = 10, BULB = 11, RIVER = 12, ICE = 13;
+    // and for people seen from close by, drawn by a program of their own (people.frag)
+    static final int SKIN = 14, HAIR = 15, EYE = 16, WOOL = 17, SILK = 18, SEQUIN = 19, GLOSS = 20, LINEN = 21;
 
     interface Surf {
         /** The point at (u, v), both 0 to 1, into p. */
