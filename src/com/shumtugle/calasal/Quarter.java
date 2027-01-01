@@ -1315,7 +1315,7 @@ final class Quarter {
                     a.deep = 10f;
                     if (keep > Ways.EAST - 6f - w && keep < Ways.WEST + 4f && z < Ways.NORTH + 4f || !fits(a, null, 0.6f, 0.6f)) continue;
                 }
-                if (Ways.beside(at, z) < 30f || Ways.open(at, z) > -9f && z > 60f || !fits(kept(keep, z, yaw, w), null, 0.6f, 0.6f)) continue;
+                if (Ways.beside(at, z) < 30f || Ways.open(at, z) > -9f && z > 60f && Ways.yard(at, z) < 0f || !fits(kept(keep, z, yaw, w), null, 0.6f, 0.6f)) continue;
                 if (Land.inHead(at, z) > -14f || at > 100f && z < 70f || h.nextFloat() > 1.25f - Math.max(0f, z - 330f) / 300f) continue;
                 far(keep, z, yaw, w, 9f + 3.3f * h.nextInt(3), h.nextInt(Town.WALLS.length), h);
             }
@@ -1363,6 +1363,14 @@ final class Quarter {
         a.wall = wall;
         a.tiles = h.nextInt(2);
         a.seed = 1000 + crowd.size();
+        if (Ways.yard(a.x + w * 0.5f, z) > 0f && z > 47f) {
+            // one walks there: no mere block, but a plain house, on the ground as it is laid
+            a.kind = Lot.YARD;
+            a.storeys = Math.max(2, Math.round((high - 0.2f) / Town.STOREY));
+            a.floor = Ways.hill(a.wx(w * 0.5f, 5f), a.wz(w * 0.5f, 5f));
+            a.low = a.floor;
+            for (int k = 0; k < 6; k++) a.low = Math.min(a.low, Ways.hill(a.wx(w * 0.5f * (k % 3), 10f * (k / 3)), a.wz(w * 0.5f * (k % 3), 10f * (k / 3))));
+        }
         crowd.add(a.boxed());
     }
 

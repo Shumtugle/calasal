@@ -6,7 +6,7 @@ package com.shumtugle.calasal;
  * brakes, then backs. Knows nothing of the platform.
  */
 final class World {
-    static final String VERSION = "0.28.3";
+    static final String VERSION = "0.29";
     static final int EVENING = 0, DAY = 1, STORM = 2, NIGHT = 3, MORNING = 4, MOODS = 5;
     /** What comes after each: evening, night, morning, day, storm. */
     static final int[] AFTER = {NIGHT, STORM, EVENING, MORNING, DAY};
@@ -70,6 +70,7 @@ final class World {
     final Dream dream = new Dream(this);
     final Aloft aloft = new Aloft(this);
     final Gulls gulls = new Gulls(this);
+    final Bell bell = new Bell(this);
     final Lamps lamps = new Lamps(this);
 
     /** Whether there is a job on, whichever. */
@@ -306,6 +307,7 @@ final class World {
         gulls.update(dt);
         dream.update(dt);
         offer.update();
+        bell.update(dt);
         if (tale.cam != null) seat(tale.cam);
         else if (held5 != null) seat(held5);
     }

@@ -300,7 +300,7 @@ final class Glass {
         boolean walk = w.tale.step == Prologue.OVER;
         if (phase == NONE) {
             if (walk && !done && w.folder.done && !w.busy() && w.house.slept && !w.tale.homing && w.tale.free()) {
-                if (!w.rink.on && !w.cars.fare.on() && !w.cars.truck.on()) idle += dt * (w.house.in() || w.house.sits ? 1f : 0.6f);
+                if (w.bell.flows && !w.rink.on && !w.cars.fare.on() && !w.cars.truck.on()) idle += dt * (w.house.in() || w.house.sits ? 1f : 0.6f);
                 if (idle > WAIT) { idle = 0f; begin(); }
             }
             return;

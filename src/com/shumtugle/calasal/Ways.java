@@ -326,8 +326,11 @@ final class Ways {
         float a = Math.min(Math.min(x - EAST + SEAM * Noise.step(128f, 142f, z), WEST - x), NORTH - z);
         if (a > 9f) return a;
         if (z > 150f) a = Math.max(a, Math.max(upper(x, z), middle(x, z)));
-        return x > EAST + 40f || a > 9f ? a : Math.max(a, east(x, z));
+        return x > EAST + 40f || a > 9f ? a : Math.max(a, Math.max(east(x, z), yard(x, z)));
     }
+
+    /** The same of the yards behind the houses by the sea, as far as the river's farther bank. */
+    static float yard(float x, float z) { return Math.min(Math.min(x + 300f, EAST + 8f - x), 136f - z); }
 
     /** The same of the fourth piece: how far within its corners. */
     static float middle(float x, float z) {
@@ -371,7 +374,7 @@ final class Ways {
         if (z > 530f || x < -442f || x > 212f || Land.cape(x, z)) return false;
         if (upper(x, z) > -LAID || middle(x, z) > -LAID || z > 470f && from(BOULEVARD, x, z, null) < 18f) return true;
         if (z > 344f) return false;
-        if (x > -196f && x < 100f && z < 214f || z < 52f) return true;
+        if (x > -196f && x < 100f && z < 214f || z < 52f || z < 150f && yard(x, z) > -LAID) return true;
         return east(x, z) > -LAID || x < -278f && x > -360f && z < 194f && from(DOWN, x, z, null) < 15f || river(x, z) < 21f;
     }
 

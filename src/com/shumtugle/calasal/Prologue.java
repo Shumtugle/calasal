@@ -51,7 +51,34 @@ final class Prologue {
 
     Prologue(World w) { this.w = w; coach = new Coach(w); }
 
+    // on coming back to it: which card tells where one is
+    private String back;
+
+    /** Come back to after a while: there, where the next thing to do is, and a word on what that is. */
+    void resume() {
+        if (step != OVER) return;
+        w.bell.flows = false;
+        boolean house = home && rode && Loft.lot != null;
+        if (!w.house.slept && house) {
+            // on the pavement before one's own door
+            Lot a = Loft.base;
+            float u = a.hall.cx + 1.2f, v = -4.6f;
+            w.put(a.wx(u, v), a.wz(u, v), a.yaw + 3.14159f);
+        } else if (home && !rode && Quarter.vetsX != 0f) {
+            Quarter.before(9.5f, 3.2f, o2);
+            w.put(o2[0], o2[1], Quarter.vetsYaw + 3.14159f);
+        }
+        w.eye.cut();
+        int n = w.bell.next();
+        back = "back." + (!home ? "vets" : !rode ? "pickup" : !w.house.slept && !w.hunt.done ? "there" : n < 0 ? "free" : String.valueOf(n));
+        reading = true;
+        written = 1f;
+        w.log.say("come back: " + back);
+    }
+
     void begin() {
+        back = null;
+        reading = false;
         w.mood(World.STORM);
         w.release();
         coach.begin();
@@ -155,6 +182,7 @@ final class Prologue {
         if (w.book.open) { w.book.touch(1); return; }
         if (reading) {
             reading = false;
+            back = null;
             return;
         }
         if (hauls()) {
@@ -222,7 +250,7 @@ final class Prologue {
     private String heard;
 
     /** The text on the screen now, by its name; null, none. And the line at the foot of it. */
-    String card() { return reading ? about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
+    String card() { return reading ? back != null ? back : about() : w.hunt.held() ? w.hunt.card() : w.folder.held() ? w.folder.card() : w.glass.held() ? w.glass.card() : step == CALL && t > LOOK ? "call" : step == ASHORE ? "ashore" : step == CALLED && t > HORN ? "pickup" : step == MORNING && t > LIGHT ? "morning" : step == HOME && !round && t > GAZE ? "there" : null; }
 
     /** What the slate has at its head. */
     String head() { return w.hunt.on() ? "hunt.head" : w.folder.on() ? "folder.head" : w.glass.on() ? "glass.head" : icy() ? "rink.head" : step == OVER ? "slate.walk" : step >= CALLED ? "pickup.head" : "call.head"; }

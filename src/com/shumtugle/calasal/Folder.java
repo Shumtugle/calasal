@@ -349,7 +349,7 @@ final class Folder {
         if (racers == null) return;
         boolean walk = w.tale.step == Prologue.OVER;
         if (phase == NONE && walk && !done && w.hunt.done && !w.hunt.on() && w.house.slept && !w.tale.homing && w.tale.free()) {
-            if (!w.rink.on && !(w.cars != null && w.cars.fare.on())) idle += dt * (w.rink.been && !Arena.in(w.x, w.y, w.z) ? 4f : w.house.in() || w.house.sits ? 1f : 0.6f);
+            if (w.bell.flows && !w.rink.on && !(w.cars != null && w.cars.fare.on())) idle += dt * (w.rink.been && !Arena.in(w.x, w.y, w.z) ? 4f : w.house.in() || w.house.sits ? 1f : 0.6f);
             if (idle > WAIT) { idle = 0f; begin(); }
         }
         for (int i = 0; i < ALL; i++) if (has[i] > 0) taken[i] += dt;

@@ -2615,6 +2615,7 @@ final class Render {
                 steering(u);
                 offer(u);
                 sign(u);
+                bell(u);
             }
             if (w.hunt.phase == Hunt.ON) balls(u);
             if (w.folder.phase == Folder.RACE && w.tale.cam == null) papers(u);
@@ -2750,6 +2751,35 @@ final class Render {
         offerS = r;
         offerX = (x * 0.5f + 0.5f) * sw;
         offerY = (0.5f - y * 0.5f) * sh;
+    }
+
+    private float bellX, bellY, bellS;
+
+    /** The town's bell, at the left side: clear of the buttons, of the line at the top, of the sign over where to go. */
+    private void bell(float u) {
+        float k = w.bell.shown;
+        bellS = 0f;
+        if (k < 0.02f || w.bell.what < 0) return;
+        bellX = u * (1.95f - 3.6f * (1f - k) * (1f - k));
+        bellY = u * (aspect < 1f ? 9.2f : 5.4f);
+        bellS = u * (0.98f + 0.05f * M4.sin(w.time * 3.1f));
+        pHud.use().set("uWhat", 6).set("uValue", 31).set("uTone", 1).set("uTurn", w.bell.swing).set("uPx", bellS).set("uRect", bellX / sw * 2f - 1f, 1f - bellY / sh * 2f, 2f * bellS / sw, 2f * bellS / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    /** What it calls to, under it. */
+    private void called(float u) {
+        String n = "bell." + w.bell.what;
+        int[] p = page(n, u * 0.62f, Math.round(u * 9f), Letters.BOLD, true);
+        float half = letters(n, p) * 0.5f + u * 0.35f, x = Math.max(half + u * 0.3f, bellX), y = bellY + u * 1.25f + p[2] * 0.5f, a = w.bell.shown;
+        pText.set("uInkCol", 0.030f, 0.036f, 0.044f, 0.55f * a).set("uRound", u * 0.4f);
+        lay(1, x, y, half * 2f, p[2] + u * 0.25f);
+        ink(p, x, y, 1f, 99f, 0.98f, 0.93f, 0.80f, a);
+    }
+
+    boolean bell(float x, float y) {
+        float dx = x - bellX, dy = y - bellY;
+        return bellS > 0f && w.bell.shown > 0.5f && !w.room.open && !w.book.open && !w.comic.open && w.tale.cam == null && w.tale.card() == null && dx * dx + dy * dy < bellS * bellS * 1.9f;
     }
 
     /** Whether a place on the screen is that sign. */
@@ -3068,6 +3098,7 @@ final class Render {
         int wide = Math.round(Math.min(sw * 0.80f, u * 15f));
         cardTop = 1e9f;
         if (q.said != null && !w.book.open && !w.comic.open) aloud(u);
+        if (card == null && bellS > 0f) called(u);
         if (w.book.open) { book(u); hint = null; hinted = 0f; return; }
         if (w.comic.open) { over(u); hint = null; hinted = 0f; return; }
         if ("brief".equals(card) || "dark".equals(card)) {

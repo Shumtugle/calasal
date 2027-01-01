@@ -70,6 +70,23 @@ public final class Stand {
                 world.put(u.x + 3f, u.z + 2f, -0.6f);
                 for (int i = 0; world.tale.step == Prologue.GO && i < 2000; i++) world.update(1f / 60f);
                 for (int i = 0; i < 60 * f(c[1]); i++) world.update(1f / 60f);
+            } else if (c[0].equals("back")) {
+                // back HOME RODE SLEPT HUNT ICE FOLDER GLASS: come back to with so much of it done, each 0 or 1
+                boolean[] d = new boolean[8];
+                for (int i = 1; i < c.length; i++) d[i] = c[i].equals("1");
+                world.tale.step = Prologue.OVER;
+                world.tale.home = d[1];
+                world.tale.rode = d[2];
+                world.house.slept = d[3];
+                world.hunt.done = d[4];
+                world.rink.been = world.rink.invited = d[5];
+                world.folder.done = d[6];
+                world.glass.done = d[7];
+                if (d[3]) world.house.put(true);
+                world.tale.resume();
+                world.update(1f / 60f);
+            } else if (c[0].equals("bell")) {
+                world.bell.take();
             } else if (c[0].equals("off")) {
                 world.onFoot(true);
             } else if (c[0].equals("aloft")) {

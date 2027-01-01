@@ -174,7 +174,7 @@ final class Gulls {
         }
 
         /** How high is clear of everything there. */
-        private float free(float px, float pz) { return Math.max(Math.max(Ways.hill(px, pz), 0f) + Aloft.CLEAR, Solid.floor(px, pz, 300f) + 6f); }
+        private float free(float px, float pz) { return Math.max(Math.max(Ways.hill(px, pz), 0f) + Aloft.CLEAR, Solid.floor(px, pz, 300f) + 9f); }
 
         /** The next place on its way. */
         private void next() {

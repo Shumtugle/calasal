@@ -229,6 +229,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
                 if (world.glass.done && world.cars != null) { world.cars.truck.cabin = kept.getBoolean("cabin", true); world.cars.truck.garage(); }
                 world.tale.dark = 0f;
+                if (told) world.tale.resume();
                 world.tale.titled();
                 render.dawn = 1f;
             }
@@ -271,7 +272,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             dt = Math.min(dt, 0.05f);
             world.update(dt);
             render.frame(dt);
-            if (!told && world.tale.step == Prologue.OVER) {
+            if (!told && (world.tale.step == Prologue.OVER || world.tale.home)) {
                 told = true;
                 kept.edit().putBoolean("told", true).apply();
             }
@@ -279,7 +280,8 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 keptHome = world.tale.home;
                 kept.edit().putBoolean("home", keptHome).apply();
             }
-            if (world.tale.rode != keptRode) {
+            // shown the house to the end, not only driven up to it
+            if (world.tale.rode != keptRode && (!world.tale.rode || world.tale.step == Prologue.OVER)) {
                 keptRode = world.tale.rode;
                 kept.edit().putBoolean("rode", keptRode).putInt("mood", world.mood).putFloat("rain", world.rain).putBoolean("thrown", render.thrown).apply();
             }
@@ -336,7 +338,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             final boolean drives = b < 0 && finger == id, second = b < 0 && finger >= 0 && finger != id;
             queueEvent(new Runnable() {
                 public void run() {
-                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (world.book.open) world.book.touch(render.leaf(x, y)); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (second && render.offer(x, y)) world.offer.take(); else if (drives) world.press(x, y); else if (second) world.second();
+                    if (world.room.open) slate(x, y); else if (b >= 0) button(b); else if (render.bell(x, y)) world.bell.take(); else if (world.book.open) world.book.touch(render.leaf(x, y)); else if (drives && render.line(x, y)) world.heat.enough(); else if (drives && render.offer(x, y)) world.offer.take(); else if (drives && render.sign(x, y)) world.tale.again(); else if (second && render.offer(x, y)) world.offer.take(); else if (drives) world.press(x, y); else if (second) world.second();
                 }
             });
         } else if (what == MotionEvent.ACTION_MOVE) {

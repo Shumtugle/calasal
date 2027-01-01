@@ -199,7 +199,7 @@ final class Rink {
     boolean asks() { return !been && !on && !called && Arena.lot != null && asked < ASKS && w.hunt.done && w.tale.step == Prologue.OVER && w.tale.rode && w.tale.free() && !w.busy() && !w.wheeled(); }
 
     private void ask(float dt) {
-        if (!asks() || w.house.sits) return;
+        if (!asks() || w.house.sits || !invited && !w.bell.flows) return;
         if (!invited) {
             // the five were caught before anybody spoke of a club
             if (w.feet.state == Foot.GROUND && !Arena.in(w.x, w.y, w.z) && (idle += dt) > 2.5f) call();

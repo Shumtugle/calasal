@@ -231,6 +231,18 @@ void main() {
             d = abs(d + 0.035) - 0.035;
             for (int i = 0; i < 3; i++) d = min(d, max(abs(p.x + 0.02) - 0.17, abs(p.y + 0.22 - 0.17 * float(i)) - 0.026));
             a = smoothstep(e, 0.0, d);
+        } else if (uValue == 31 && uWhat == 6) {
+            // a bell, swung about where it hangs, its tongue a little behind it
+            vec2 q = p - vec2(0.0, 0.46);
+            float c = cos(uTurn), s = sin(uTurn), c2 = cos(uTurn * 0.4), s2 = sin(uTurn * 0.4);
+            vec2 t = vec2(q.x * c2 - q.y * s2, q.x * s2 + q.y * c2);
+            q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+            float y = clamp((-q.y - 0.06) / 0.66, 0.0, 1.0), wide = 0.13 + 0.14 * smoothstep(0.0, 0.22, y) + 0.14 * y * y * y;
+            float d = max(abs(q.x) - wide, abs(q.y + 0.39) - 0.33);
+            d = min(d, max(abs(q.x) - 0.43, abs(q.y + 0.72) - 0.045));
+            d = min(d, abs(length(q - vec2(0.0, -0.02)) - 0.065) - 0.028);
+            d = min(d, length(t - vec2(0.0, -0.84)) - 0.085);
+            a = smoothstep(e, 0.0, d - 0.01);
         } else if (uValue == 30 && uWhat == 6) {
             // an edge, a bit of tile over it, two strokes of a fall
             float d = max(abs(p.x + 0.26) - 0.24, abs(p.y + 0.02) - 0.055);
