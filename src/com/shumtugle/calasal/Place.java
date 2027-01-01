@@ -23,7 +23,7 @@ final class Place {
     static final float LX = -440f, LZ = 0f, LC = 4f;
     static final int LW = 164, LH = 134;
     FloatBuffer ground, water;
-    int waterRound = 256, waterOut, waterIn = 12;
+    int waterRound = 256, waterOut, waterIn = 13;
     /** The skeleton's motions, given before the building; and the figure on it. */
     Moves moves;
     Brum brum, brumFar;
@@ -523,7 +523,9 @@ final class Place {
     /** Rings round the eye, close together near it, far apart far off. */
     private void water() {
         float[] r = new float[400], gap = new float[400];
-        int n = 0;
+        // the first of them is a point: waves lean aside, and with them whatever is left open in the middle
+        int n = 1;
+        gap[0] = 0.34f;
         float at = 0.25f;
         while (at < 8000f) {
             float g = Math.max(0.34f, at * 0.034f);

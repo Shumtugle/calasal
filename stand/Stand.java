@@ -58,7 +58,21 @@ public final class Stand {
         for (String line : Files.readAllLines(new File(a[3]).toPath())) {
             String[] c = line.trim().split("\\s+");
             if (c[0].isEmpty() || c[0].startsWith("#")) continue;
-            if (c[0].equals("aloft")) {
+            if (c[0].equals("haul")) {
+                // haul S [WAIT]: on the machine in the storm, the puppy taken aboard, so far into that; before it, so many seconds more of weather
+                world.tale.begin();
+                while (world.tale.step < Prologue.GO) { if (world.tale.step >= Prologue.CALL) world.tale.touch(); world.update(1f / 60f); }
+                for (int i = 0; c.length > 2 && i < 60 * f(c[2]); i++) world.update(1f / 60f);
+                world.landing();
+                world.update(1f / 60f);
+                world.onFoot(false);
+                Pup u = world.tale.pup;
+                world.put(u.x + 3f, u.z + 2f, -0.6f);
+                for (int i = 0; world.tale.step == Prologue.GO && i < 2000; i++) world.update(1f / 60f);
+                for (int i = 0; i < 60 * f(c[1]); i++) world.update(1f / 60f);
+            } else if (c[0].equals("off")) {
+                world.onFoot(true);
+            } else if (c[0].equals("aloft")) {
                 // aloft on|off: what tells of height; aloft bit K [FAR]: on a roof behind a loose bit; aloft push K; aloft gull K D UP TURN: an eye by one
                 if (c[1].equals("on") || c[1].equals("off")) Aloft.on = c[1].equals("on");
                 else if (c[1].equals("gull")) {

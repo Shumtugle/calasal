@@ -2150,8 +2150,8 @@ final class Render {
         p.set("uSize", (float) W, (float) H).set("uMirrored", mirrored ? 1f : 0f).set("uRough", m[11]).set("uDeepCol", m[13], m[14], m[15]);
         p.set("uFall", Rocks.fallX, Rocks.fallZ, 3.6f, 0f);
         // no water in the hull, however the waves stand
-        float a = w.foot ? w.leftYaw : w.yaw;
-        p.set("uHull", w.foot ? w.leftX : w.x, w.foot ? w.leftZ : w.z, w.tale.filmed() ? 9f : M4.sin(a), M4.cos(a)).set("uHullLie", (w.foot ? w.leftY : w.y) + 0.40f, w.foot ? w.leftPitch : w.pitch);
+        // from the saddle it is kept out however high it stands; from elsewhere a wave may go over it
+        p.matrix("uHullAt", w.place).set("uHull", w.tale.filmed() ? -9f : w.foot ? 0.10f : 9f);
         float[] swims = place.pup == null || place.pup.away ? null : place.pup.put[0];
         p.set("uPup", swims == null ? 0f : swims[12], swims == null ? 0f : swims[14], Pup.STROKE, swims == null ? 0f : place.pup.swim);
     }
@@ -2208,7 +2208,7 @@ final class Render {
         glDisable(GL_CULL_FACE);
         water(scene(pWater, seenVP, 2f), false);
         sea();
-        scene(pBack, seenVP, 2f).matrix("uBack", seenBack).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
+        scene(pBack, seenVP, 2f).matrix("uBack", seenBack).set("uDeepCol", MOODS[mood][13], MOODS[mood][14], MOODS[mood][15]).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
         full();
         glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, new int[]{GL_DEPTH_ATTACHMENT}, 0);
         w.eyeX = x;
@@ -2407,7 +2407,7 @@ final class Render {
         still(vp, 0f);
         seaFirst = 0;
         if (!by) waves(mirrored);
-        scene(pBack, vp, 0f).matrix("uBack", back).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
+        scene(pBack, vp, 0f).matrix("uBack", back).set("uDeepCol", MOODS[mood][13], MOODS[mood][14], MOODS[mood][15]).set("uDisc", mood == World.STORM ? 0f : mood == World.NIGHT ? 2f : 1f);
         full();
         panes();
         glEnable(GL_BLEND);

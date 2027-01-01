@@ -2,6 +2,7 @@
 in vec2 vUv;
 uniform mat4 uBack;
 uniform float uDisc;
+uniform vec3 uDeepCol;       // the sea's own
 out vec4 o;
 void main() {
     vec4 q = uBack * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
@@ -33,5 +34,8 @@ void main() {
         }
     } else
     c += uSunCol * uDisc * s.a * (smoothstep(0.99986, 0.99993, mu) * 26.0 + 0.10 * pow(max(mu, 0.0), 900.0));
+    // under the horizon there is no sky: whatever gap the sea has, there is sea in it
+    vec3 sea = mix(uDeepCol, textureLod(uSky, skyUv(normalize(vec3(d.x, abs(d.y) + 0.05, d.z))), 3.0).rgb, 0.02 + 0.98 * pow(1.0 - clamp(-d.y, 0.0, 1.0), 5.0));
+    c = mix(c, sea, smoothstep(0.03, 0.10, -d.y));
     o = vec4(c, 9000.0);
 }

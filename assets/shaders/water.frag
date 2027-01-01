@@ -12,15 +12,19 @@ uniform vec3 uDeepCol;
 uniform vec4 uFall;                      // where the falling water strikes: x, z, how wide, spare
 out vec4 o;
 
-uniform highp vec4 uHull;                // the machine: where it floats, its yaw's sine and cosine; a sine of 9, none
+uniform highp mat4 uHullAt;              // the machine: where it floats and how it lies
+uniform float uHull;                     // how far over its sides water is still kept out; under 0, there is none
 uniform highp vec4 uPup;                 // a small one that swims: x, z, its stroke, how much of it swims
-uniform highp vec2 uHullLie;             // how high its sides are there; its nose's lean
 void main() {
-    if (uHull.z < 2.0) {
-        highp vec2 q = vPos.xz - uHull.xy;
-        q = vec2(q.x * uHull.w + q.y * uHull.z, -q.x * uHull.z + q.y * uHull.w);
-        float along = (1.25 - q.y) / 3.05, nose = pow(max((along - 0.35) / 0.65, 0.0), 2.3);
-        if (along > 0.0 && along < 1.0 && vPos.y > uHullLie.x - q.y * uHullLie.y && abs(q.x) < 0.57 * sqrt(max(0.0, 1.0 - nose * nose))) discard;
+    highp vec3 m = vPos - uHullAt[3].xyz;
+    if (uHull > 0.0 && dot(m, m) < 6.0) {
+        // in the machine's own measures: between the black bands, over the deck, and not a hand's breadth further
+        m = m * mat3(uHullAt);
+        float along = (1.28 - m.z) / 3.10;
+        if (along > 0.0 && along < 1.0) {
+            float nose = pow(max((along - 0.35) / 0.65, 0.0), 2.3), wide = 0.60 * (0.94 + 0.06 * along) * sqrt(max(0.0, 1.0 - nose * nose * 0.985)), over = m.y - 0.58 - 0.09 * nose;
+            if (abs(m.x) < wide && over > 0.0 && over < uHull) discard;
+        }
     }
     highp vec2 q = vPos.xz;
     vec2 b = bed(q);
