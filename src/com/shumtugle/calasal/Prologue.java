@@ -157,7 +157,14 @@ final class Prologue {
             reading = false;
             return;
         }
-        if (hauls()) { hauled = HAUL; shook = -0.35f; return; }
+        if (hauls()) {
+            // a finger that was steering is not one that is in a hurry
+            if (hauled < 1.2f) return;
+            hauled = HAUL;
+            shook = -0.35f;
+            cam = null;
+            return;
+        }
         if (w.hunt.held()) { w.hunt.touch(); return; }
         if (w.folder.held()) { w.folder.touch(); return; }
         if (w.glass.held()) { w.glass.touch(); return; }
@@ -888,6 +895,8 @@ final class Prologue {
         } else if (hauled < HAUL) {
             haul(dt);
         } else {
+            // however that came to its end, the eye is its own again
+            if (cam == film) cam = null;
             M4.place(one, 0f, 0.98f, -1.02f, 0f, 0f, 0f);
             M4.mul(by, w.place, one);
         }

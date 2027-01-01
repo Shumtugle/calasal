@@ -2632,7 +2632,7 @@ final class Render {
         }
         if (w.tale.step != Prologue.TITLE && !w.book.open && !w.comic.open) likes(u);
         coached(u);
-        if (placed && buttons() > 1 && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
+        if (placed && !filmed && !w.book.open && !w.comic.open && letters != null) figures("X " + whole(-w.x) + "   Z " + whole(w.z) + "   H " + whole(w.y), u * 0.46f, sw - u * 0.55f, u * 3.05f, false);
         words(u);
         hand(u);
         glDisable(GL_BLEND);
