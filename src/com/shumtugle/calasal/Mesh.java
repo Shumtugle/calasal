@@ -24,6 +24,9 @@ final class Mesh {
     ByteBuffer v = ByteBuffer.allocate(1 << 15).order(ByteOrder.nativeOrder());
     int[] idx = new int[1 << 12];
     int verts, count;
+    /** For a face: where each corner goes as the eyes shut, and as it smiles; three numbers and a spare one each, 127 is REACH meters. */
+    byte[] alive;
+    static final float REACH = 0.016f;
     // the cell a triangle is counted to goes by its own middle, or, for all of a thing, by one spot
     private float[] spots = new float[1 << 11];
     private float spotX = Float.NaN, spotZ;

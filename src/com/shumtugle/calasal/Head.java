@@ -20,6 +20,16 @@ final class Head extends Clay {
         Face1 eyes(float eye, float slant, float lid, float down) { this.eye = eye; this.slant = slant; this.lid = lid; this.down = down; return this; }
         Face1 man(float brow, float beard) { man = 1f; this.brow = brow; this.beard = beard; brows = 1.5f; return this; }
         Face1 old(float age) { this.age = age; return this; }
+
+        /** The same face, its eyes shut so far and smiling so much more. */
+        Face1 as(float shut, float glad) {
+            Face1 o = new Face1().bones(wide, jaw, chin, cheek, full).nose(nose, nosewide, bridge).mouth(lips, mouth * (1f + 0.05f * glad), smile + 0.9f * glad).eyes(eye, slant, lid + (1.28f * eye - lid) * shut + 0.06f * glad, down).old(age);
+            o.man = man;
+            o.brow = brow;
+            o.brows = brows;
+            o.beard = beard;
+            return o;
+        }
     }
 
     static final int KNOT = 0, BOB = 1, LONG = 2, CROP = 3, THIN = 4, CURLS = 5, UPDO = 6, BARE = 7;
@@ -197,7 +207,8 @@ final class Head extends Clay {
             for (int j = 0; j <= n; j++) for (int i = 0; i <= 2 * n; i++) {
                 float t = 1.35f * j / n, g = 3.14159f * i / n, q = M4.sin(t), x = q * M4.cos(g), y = q * M4.sin(g), w = M4.cos(t);
                 // it bulges where the iris is
-                float r = BALL + 0.0006f * step(0.50f, 0.2f, t);
+                // (and gives way under a shut lid)
+                float r = BALL + 0.0006f * step(0.50f, 0.2f, t) - 0.0017f * step(0.7f, 1.1f, f.lid);
                 // both look a little down if so asked
                 m.corner((s * EYE_A + r * x) * f.wide, EYE_Y + r * y, -(EYE_F + r * w), x, y, -w, x, y + 0.42f * f.down);
             }
@@ -291,7 +302,8 @@ final class Head extends Clay {
 
         @Override
         void paint(Mesh m, float x, float y, float z, float nx, float ny, float nz, float[] o) {
-            m.of(0, 0, 0.45f, Mesh.SKIN);
+            // (how rough it says it is, is how one knows that light comes through it)
+            m.of(0, 0, 0.30f, Mesh.SKIN);
             float a = Math.abs(x) * 1000f - 70f * f.wide;
             tint(m, 0.45f, 0.55f * step(6f, 0f, a), 0f);
         }
@@ -417,6 +429,64 @@ final class Head extends Clay {
         void lay(Mesh m, float cell) {
             float low = style == LONG ? -0.20f : style == BOB ? -0.075f : -0.070f;
             net(m, -0.125f, low, -0.100f, 0.125f, 0.165f, 0.155f, cell);
+        }
+    }
+
+    /** The skin and the hair over it, whichever is farther out. */
+    private float over(Hair h, float x, float y, float z) { return Math.min(at(x, y, z), h.at(x, y, z)); }
+
+    private final float[] out = new float[3];
+
+    private void outward(Hair h, float x, float y, float z) {
+        float e = 0.0015f, a = over(h, x + e, y, z) - over(h, x - e, y, z), b = over(h, x, y + e, z) - over(h, x, y - e, z), c = over(h, x, y, z + e) - over(h, x, y, z - e), l = (float) Math.sqrt(a * a + b * b + c * c) + 1e-9f;
+        out[0] = a / l;
+        out[1] = b / l;
+        out[2] = c / l;
+    }
+
+    /**
+     * Strands laid over the hair, each along the way it grows and no two of one tone; half of them where it
+     * begins, their roots in the skin. They need nothing that is seen through: a strand is a narrow leaf.
+     */
+    void strands(Mesh m, Hair h, int many, int parts, float wide) {
+        float[] o = new float[2];
+        boolean hangs = h.style == BOB || h.style == LONG;
+        for (int i = 0, tries = 0; i < many && tries < many * 14; tries++) {
+            float u = Noise.hash(tries, 1, 9), v = Noise.hash(tries, 2, 9), turn = (u - 0.5f) * 6.2832f, up = (hangs ? -0.75f : -0.60f) + 2.1f * v;
+            if (up > 1.45f) continue;
+            boolean edge = !hangs && i % 4 == 0;
+            float dx = M4.sin(turn) * M4.cos(up), dy = M4.sin(up), dz = -M4.cos(turn) * M4.cos(up), r = 0.21f, x = 0f, y = 0f, z = 0f, d = 1f;
+            for (int s = 0; s < 40 && r > 0.05f; s++) { x = dx * r; y = 0.03f + dy * r; z = dz * r + 0.01f; d = over(h, x, y, z); if (d < 0.0005f) break; r -= d * 0.8f; }
+            if (d > 0.001f) continue;
+            float in = h.grows(Math.abs(x) * 1000f / f.wide, y * 1000f, -z * 1000f);
+            if (edge ? in < -3.5f || in > 5f : h.at(x, y, z) > 0.0015f) continue;
+            i++;
+            float step = (edge ? 0.030f : 0.046f) * (0.7f + 0.6f * Noise.hash(tries, 3, 9)) / parts, lift = 0.0005f + 0.0022f * Noise.hash(tries, 4, 9) * (edge ? 0.5f : 1f), tone = edge ? 0.35f + 0.5f * Noise.hash(tries, 5, 9) : 0.30f + 1.0f * Noise.hash(tries, 5, 9) * Noise.hash(tries, 8, 9) + 0.25f * Noise.hash(tries, 5, 9), broad = wide * (0.6f + 0.8f * Noise.hash(tries, 6, 9)), stray = 0.5f * (Noise.hash(tries, 7, 9) - 0.5f);
+            int base = m.verts;
+            for (int k = 0; k <= parts; k++) {
+                outward(h, x, y, z);
+                float nx = out[0], ny = out[1], nz = out[2];
+                h.lies(x * 1000f, y * 1000f, -z * 1000f, h.t);
+                float tx = h.t[0], ty = h.t[1], tz = -h.t[2], dot = tx * nx + ty * ny + tz * nz;
+                tx -= dot * nx; ty -= dot * ny; tz -= dot * nz;
+                float l = (float) Math.sqrt(tx * tx + ty * ty + tz * tz) + 1e-9f;
+                tx /= l; ty /= l; tz /= l;
+                // each goes a little its own way
+                float sx = ty * nz - tz * ny, sy = tz * nx - tx * nz, sz = tx * ny - ty * nx;
+                tx += sx * stray * 0.5f; ty += sy * stray * 0.5f; tz += sz * stray * 0.5f;
+                float q = k / (float) parts, w = broad * (k == 0 ? 0.35f : 1f - 0.85f * q * q), off = lift * 4f * q * (1f - q) + 0.0003f;
+                m.of(0, 0, 0.5f, Mesh.HAIR);
+                for (int e = -1; e <= 1; e += 2) {
+                    way(m, tx, ty, tz, tone, o);
+                    m.corner(x + nx * off + sx * w * e, y + ny * off + sy * w * e, z + nz * off + sz * w * e, nx + sx * 0.45f * e, ny + sy * 0.45f * e, nz + sz * 0.45f * e, o[0], o[1]);
+                }
+                if (hangs && z < -0.045f && Math.abs(x) < 0.052f && h.at(x + tx * step, y + ty * step, z + tz * step) > 0.002f) continue;
+                x += tx * step; y += ty * step; z += tz * step;
+                float far = over(h, x, y, z);
+                // off the end of a lock it hangs free
+                if (far < 0.006f) { outward(h, x, y, z); x -= out[0] * far; y -= out[1] * far; z -= out[2] * far; }
+            }
+            for (int k = 0; k < parts; k++) { int a = base + 2 * k; m.tri(a, a + 1, a + 3); m.tri(a, a + 3, a + 2); }
         }
     }
 

@@ -8,6 +8,8 @@ in vec2 vUv;
 in vec3 vOwn;
 in float vDay;
 uniform vec3 uSkin, uHair, uLips, uDress, uIris;       // whose it is: as light gives them back, not as they are written
+uniform vec4 uLive;                      // (the eyes shut, the smile;) where the eyes look, aside and up
+uniform highp vec4 uBack;                // the lamp behind her: where, how bright
 uniform mat4 uPut;
 uniform float uCast;                     // 1: not the thing itself but its shadow, along the boards of the stage; 2: as it is seen in the lacquer over the keys
 uniform highp vec4 uBoard;              // that board: which way it faces, how far that way it is
@@ -33,7 +35,7 @@ vec3 under(vec3 l, vec3 light) {
     if (kind == 14) {
         // red goes farthest in the flesh: the edge of a shadow is red
         vec3 w = vec3(0.40, 0.16, 0.09), d = clamp((mix(vec3(nl), vec3(dot(n, l)), vec3(0.8, 0.35, 0.2)) + w) / (1.0 + w), 0.0, 1.0);
-        float s = (0.030 + 0.97 * f) * (ggx(nh, 0.20) * 0.65 + ggx(nh, 0.085) * 0.35) * 0.40 * smoothstep(-0.02, 0.25, nl);
+        float s = (0.030 + 0.97 * f) * (ggx(nh, 0.24) * 0.80 + ggx(nh, 0.10) * 0.20) * 0.36 * smoothstep(-0.02, 0.25, nl);
         return light * (base * d * sqrt(d) + s * lay);
     }
     if (kind == 15) {
@@ -100,19 +102,19 @@ void main() {
         float a = vnoise(q * 420.0), b = vnoise(q * 1300.0 + 5.0), c1 = vnoise(q * 2900.0 + 11.0);
         lay = mix(a, a * 0.45 + b * 0.35 + c1 * 0.20, 0.35 + 0.65 * near);
         float deep = vTint.r;
-        base = uHair * (0.30 + 0.90 * deep) * (0.55 + 0.90 * lay);
+        base = uHair * (0.20 + 1.10 * deep * deep) * (0.45 + 1.05 * lay);
         spec2 = deep * deep * (0.35 + 1.3 * lay);
         ao *= 0.55 + 0.45 * deep;
     } else if (kind == 16) {
-        vec2 q = vUv;
+        vec2 q = vUv - uLive.zw;
         float r = length(q), g = atan(q.y, q.x), rim = smoothstep(0.50, 0.44, r), hole = smoothstep(0.215, 0.185, r);
         float rays = vnoise(vec3(g * 9.0, r * 5.0, 2.0)) * 0.6 + vnoise(vec3(g * 23.0, r * 9.0, 7.0)) * 0.4;
         vec3 iris = uIris * (0.45 + 1.1 * rays) * mix(1.5, 0.75, smoothstep(0.22, 0.44, r)) * (1.0 - 0.75 * smoothstep(0.37, 0.48, r));
         vec3 white = vec3(0.60, 0.55, 0.51) * mix(vec3(1.0), vec3(0.95, 0.66, 0.60), smoothstep(0.55, 1.05, abs(q.x)) * 0.8);
         base = mix(white, iris * (1.0 - hole), rim);
         // in the shadow of the lid and its lashes
-        ao *= smoothstep(0.50, -0.10, q.y * 0.9) * 0.75 + 0.25;
-        key *= 0.55 + 0.45 * smoothstep(0.45, 0.05, q.y);
+        ao *= smoothstep(0.50, -0.10, vUv.y * 0.9) * 0.75 + 0.25;
+        key *= 0.55 + 0.45 * smoothstep(0.45, 0.05, vUv.y);
         shineCol = vec3(0.05);
         rough1 = 0.13;
     } else if (kind == 17) {
@@ -164,6 +166,15 @@ void main() {
         // it comes back off the boards, from under
         c += base * light * vec3(0.16, 0.10, 0.06) * max(0.3 - n.y, 0.0) * ao * uKey.x;
     }
+    if (uBack.w > 0.01) {
+        highp vec3 l = uBack.xyz - vPos;
+        float d2 = dot(l, l);
+        l *= inversesqrt(d2);
+        vec3 light = vec3(0.74, 0.88, 1.0) * uBack.w * 210.0 / (d2 + 16.0);
+        c += under(l, light) * mix(0.35, 1.0, ao);
+        // through an ear, and the edge of thin flesh, it comes red
+        if (kind == 14) c += uSkin * vec3(1.0, 0.16, 0.06) * light * (vStuff.z < 0.35 ? 0.24 : 0.0) * max(dot(-n, l), 0.0);
+    }
     if (kind == 20) {
         // lacquer: the boards, the red cloth, the dark of the room, in it
         vec3 rd = reflect(-v, n);
@@ -181,8 +192,25 @@ void main() {
         c += in1 * f * 1.5 * mix(ao, 1.0, 0.5);
     }
     if (kind == 16) {
-        // wet
+        // wet: the lamps of the hall in it, each ring of them a ring; its five doors, with the night in them
         vec3 rd = reflect(-v, n);
+        if (far < 5.0) {
+            for (int i = 0; i < 3; i++) {
+                highp vec3 to = placed(BURN[i].xyz) - vPos;
+                float way = dot(to, rd);
+                if (way < 0.5) continue;
+                // where the look passes it, level with its ring
+                highp vec3 at = rd * (to.y / max(rd.y, 0.05)) - to;
+                float ring = length(at.xz), g = atan(at.z, at.x);
+                c += uRoom * uKey.y * 2.6 * burns(vPos) * smoothstep(0.55, 0.10, abs(ring - 1.3)) * (0.4 + 0.6 * smoothstep(-0.2, 0.7, cos(g * 12.0))) * step(0.05, rd.y);
+            }
+            highp vec2 w1 = vPos.xz - uHall.xy;
+            float u0 = w1.x * uHall.z + w1.y * uHall.w, v0 = w1.y * uHall.z - w1.x * uHall.w, ru = rd.x * uHall.z + rd.z * uHall.w, rv = rd.z * uHall.z - rd.x * uHall.w;
+            if (rv < -0.02) {
+                float t = (5.1 - v0) / rv, hu = u0 + ru * t, hy = vPos.y - uShaft.w + rd.y * t, k = clamp(floor((hu - 5.8) / 5.1 + 0.5), 0.0, 4.0);
+                c += vec3(0.05, 0.08, 0.14) * smoothstep(1.55, 1.25, abs(hu - 5.8 - 5.1 * k)) * smoothstep(5.6, 5.0, hy) * smoothstep(0.0, 0.3, hy);
+            }
+        }
         c += (uRoom * uKey.y * 0.5 + WARM * uHead.w * 0.4) * (0.03 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0)) * smoothstep(-0.2, 0.7, rd.y) * ao;
     }
     c = airTo(c, vPos);

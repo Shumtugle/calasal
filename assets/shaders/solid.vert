@@ -8,6 +8,11 @@ layout(location = 4) in vec2 aUv;
 layout(location = 5) in vec4 aAt;        // where it stands, its turn
 layout(location = 6) in vec4 aHow;       // its size, how brown, when it sways; or its lean two ways
 #endif
+#ifdef PEOPLE
+layout(location = 5) in vec4 aShut;      // where it goes as the eyes shut
+layout(location = 6) in vec4 aGlad;      // and as the face smiles
+uniform vec4 uLive;                      // how far of either; where the eyes look
+#endif
 uniform mat4 uVP;
 uniform mat4 uPut;
 uniform float uTime;
@@ -55,6 +60,9 @@ void main() {
     vNormal = n;
 #else
     vec3 p = aPos;
+#ifdef PEOPLE
+    p += (aShut.xyz * uLive.x + aGlad.xyz * uLive.y) * 0.016;
+#endif
     bool hair = uWet > 0.0 && aUv.y > 0.0 && int(aStuff.y + 0.5) == 5;
     if (hair) {
         // wet, the hair lies close and hangs together in points

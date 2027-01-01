@@ -2021,7 +2021,7 @@ final class Render {
             int[] v = head ? vHeads[i] : vBodies[i - h.heads.length];
             Mesh m = head ? h.heads[i][k] : h.bodies[i - h.heads.length][k];
             if (v[k] != 0 || m == null) continue;
-            v[k] = put(m, null);
+            v[k] = head ? living(m) : put(m, null);
             given++;
             n++;
         }
@@ -2029,7 +2029,7 @@ final class Render {
             Soloist o = h.soloist;
             vShe = put(o.body.mesh, null);
             bShe = bLast;
-            vCrown = put(o.head, null);
+            vCrown = living(o.head);
             for (int s = 0; s < 2; s++) vGrip[s] = put(o.hand[s], null);
             given++;
         }
@@ -2039,6 +2039,21 @@ final class Render {
     private static int fine(int[] v, int k) {
         while (k < v.length && v[k] == 0) k++;
         return k < v.length ? k : -1;
+    }
+
+    /** A head, and how its face moves. */
+    private int living(Mesh m) {
+        int v = put(m, null);
+        if (m.alive == null) return v;
+        glBindVertexArray(v);
+        glBindBuffer(GL_ARRAY_BUFFER, one(3));
+        ByteBuffer b = ByteBuffer.allocateDirect(m.alive.length).order(ByteOrder.nativeOrder());
+        b.put(m.alive);
+        b.flip();
+        glBufferData(GL_ARRAY_BUFFER, m.alive.length, b, GL_STATIC_DRAW);
+        for (int k = 0; k < 2; k++) { glVertexAttribPointer(5 + k, 4, GL_BYTE, true, 8, 4 * k); glEnableVertexAttribArray(5 + k); }
+        glBindVertexArray(0);
+        return v;
     }
 
     private static void of(Program p, float[] skin, float[] hair, float[] lips, float[] iris, float[] cloth) {
@@ -2052,6 +2067,9 @@ final class Render {
         Program p = scene(pPeople, eyeVP, 0f);
         hall(p, r.level);
         p.set("uGoes", M4.cos(a.yaw), M4.sin(a.yaw), a.x * M4.cos(a.yaw) + a.z * M4.sin(a.yaw) + (r.early() ? -40f : r.reach), r.early() ? 0.22f : r.low).set("uIn", 1f, 0.05f).set("uKey", 1f, 1f);
+        // a second lamp over the stage, behind her: it is for her alone
+        float back = r.phase == Recital.SEAT ? r.beam / MOODS[mood][9] : 0f;
+        p.set("uBack", a.wx(0.9f, 18.6f), a.floor + 5.6f, a.wz(0.9f, 18.6f), back);
         float u = a.wx(Odeon.PIANO_U, Odeon.BENCH_V), v = a.wz(Odeon.PIANO_U, Odeon.BENCH_V), y = a.floor + Odeon.UP;
         boolean stage = seen(u, y + 0.8f, v, 3.6f);
         Audience h = place.audience;
@@ -2080,12 +2098,13 @@ final class Render {
                     o.body.now.clear();
                     glBufferSubData(GL_ARRAY_BUFFER, 0, o.body.mesh.verts * Mesh.BYTES, o.body.now);
                 }
+                p.set("uLive", Math.max(r.hushed(), Audience.blink(w.time, 0.4f, 0.3f)), 0.25f + 0.2f * r.hushed(), 0.03f * M4.sin(w.time * 0.7f), -0.04f);
                 of(p, Soloist.SKIN, Soloist.HAIR, Soloist.LIPS, Soloist.IRIS, Soloist.GOWN);
                 put(p, pass, benchOwn, null);
                 draw(vShe, o.body.mesh.count);
                 put(p, pass, benchOwn, o.top);
                 // from afar, and for a shadow, any head with a knot will do
-                if (pass == 0 || d2(u, v) > 90f) draw(vHeads[6][pass == 0 ? 2 : 1], h.heads[6][pass == 0 ? 2 : 1].count); else draw(vCrown, o.head.count);
+                if (pass == 0 || d2(u, v) > 32f) draw(vHeads[6][pass == 0 ? 2 : 1], h.heads[6][pass == 0 ? 2 : 1].count); else draw(vCrown, o.head.count);
                 for (int k = 0; k < 2; k++) { put(p, pass, benchOwn, o.grip[k]); draw(vGrip[k], o.hand[k].count); }
             }
             // her hands again, in the lacquer over the keys
@@ -2105,8 +2124,8 @@ final class Render {
             p.set("uCast", 0f);
         }
         if (!full) return;
-        h.live(gone, w.time, w.foot && r.phase != Recital.SEAT && Odeon.in(w.x, w.y, w.z), w.x, w.z);
-        p.set("uKey", 0.5f, 1f);
+        h.live(gone, w.time, w.foot && r.phase != Recital.SEAT && Odeon.in(w.x, w.y, w.z), w.x, w.z, r.phase == Recital.LIGHT || r.phase == Recital.FREE ? 0.8f : 0.1f);
+        p.set("uKey", 0.5f, 1f).set("uBack", 0f, 0f, 0f, 0f);
         for (int i = 0; i < h.some; i++) {
             Audience.One o = h.all[i];
             float x = o.put[12], z = o.put[14], yy = o.put[13];
@@ -2115,6 +2134,7 @@ final class Render {
             int k = 0;
             while (k < Audience.FINE - 1 && d > Audience.FROM[k]) k++;
             of(p, o.skin, o.hair, o.lips, o.iris, o.cloth);
+            p.set("uLive", o.shut, o.glad, o.eyeX, o.eyeY);
             int b = fine(vBodies[o.body], k), c = fine(vHeads[o.head], k);
             if (b < 0 || c < 0) continue;
             p.matrix("uPut", o.put);

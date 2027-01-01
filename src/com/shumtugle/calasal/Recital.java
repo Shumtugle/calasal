@@ -49,6 +49,9 @@ final class Recital {
     /** Whether the rows are full. */
     boolean full() { return !play && (phase == CALL && w.comic.live >= 1 || phase >= DARK && phase <= FREE || phase == SEAT && !morning); }
 
+    /** How far she has shut her eyes, before the first of it. */
+    float hushed() { return phase != SEAT ? 0f : ease((t - FACE - 0.9f) / 0.55f) * (1f - ease((t - SECOND + 0.9f) / 0.35f)); }
+
     /** How far her hands are up from the lap, and then down toward the keys. */
     float lift() { return phase != SEAT ? 0f : ease((t - SECOND + 2.6f) / 1.7f); }
     float down() { return phase != SEAT ? 0f : ease((t - SECOND + 0.42f) / 0.42f); }
@@ -477,7 +480,7 @@ final class Recital {
             if (shot == 0) { float k = ease(t / FIRST); look(30.3f - 0.3f * k, 4.0f - 0.15f * k, Odeon.MID + 0.8f - 0.2f * k, 11f, 0.9f, Odeon.MID + 0.1f, 0.90f); }
             // she and the instrument; her face over it, under the lid; her hands
             else if (shot == 1) { float k = (t - FIRST) / (FACE - FIRST); look(8.5f - 0.5f * k, 2.15f, 16.8f - 0.2f * k, 4.1f, 1.95f, 15.85f, 0.54f); }
-            else if (shot == 4) { float k = (t - FACE) / (HANDS - FACE); look(5.25f + 0.10f * k, 2.42f, 14.35f + 0.12f * k, 4.10f, 2.26f, 16.15f, 0.42f); }
+            else if (shot == 4) { float k = (t - FACE) / (HANDS - FACE); look(5.25f + 0.10f * k, 2.42f, 14.35f + 0.12f * k, 4.12f, 2.28f, 16.10f, 0.27f); }
             else { float k = (t - HANDS) / (SECOND - HANDS); look(5.15f - 0.10f * k, 2.34f - 0.06f * k, 16.28f - 0.06f * k, 4.02f, 1.86f, 15.60f, 0.50f); }
             if (t >= SECOND) w.tale.dark = Math.max(w.tale.dark, ease((t - SECOND) / 0.12f));
             if (t < MORNING) return;

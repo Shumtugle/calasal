@@ -51,7 +51,7 @@ final class Audience {
     static final float[][] SKINS = {{0.60f, 0.36f, 0.25f}, {0.66f, 0.42f, 0.32f}, {0.48f, 0.27f, 0.165f}, {0.36f, 0.185f, 0.105f}, {0.19f, 0.088f, 0.048f}, {0.090f, 0.041f, 0.024f}, {0.58f, 0.37f, 0.24f}, {0.54f, 0.31f, 0.20f}};
     static final float[][] HAIRS = {{0.011f, 0.009f, 0.008f}, {0.028f, 0.014f, 0.008f}, {0.075f, 0.030f, 0.013f}, {0.140f, 0.042f, 0.014f}, {0.340f, 0.200f, 0.085f}, {0.20f, 0.19f, 0.18f}, {0.52f, 0.50f, 0.47f}};
     static final float[][] IRISES = {{0.085f, 0.038f, 0.016f}, {0.15f, 0.105f, 0.045f}, {0.11f, 0.18f, 0.25f}, {0.035f, 0.018f, 0.010f}, {0.10f, 0.15f, 0.08f}};
-    static final float[][] GOWNED = {{0.42f, 0.020f, 0.030f}, {0.020f, 0.085f, 0.22f}, {0.015f, 0.14f, 0.095f}, {0.55f, 0.44f, 0.30f}, {0.20f, 0.030f, 0.13f}, {0.014f, 0.014f, 0.018f}, {0.52f, 0.20f, 0.17f}, {0.28f, 0.34f, 0.44f}, {0.33f, 0.14f, 0.030f}, {0.055f, 0.030f, 0.10f}};
+    static final float[][] GOWNED = {{0.42f, 0.020f, 0.030f}, {0.020f, 0.085f, 0.22f}, {0.015f, 0.14f, 0.095f}, {0.55f, 0.44f, 0.30f}, {0.20f, 0.030f, 0.13f}, {0.014f, 0.014f, 0.018f}, {0.025f, 0.16f, 0.19f}, {0.28f, 0.34f, 0.44f}, {0.13f, 0.17f, 0.045f}, {0.055f, 0.030f, 0.10f}};
     static final float[][] SUITED = {{0.016f, 0.016f, 0.019f}, {0.020f, 0.027f, 0.055f}, {0.060f, 0.060f, 0.066f}, {0.050f, 0.030f, 0.020f}, {0.018f, 0.036f, 0.030f}, {0.14f, 0.13f, 0.12f}};
 
     /** By look and fineness; null, when handed over. */
@@ -67,6 +67,8 @@ final class Audience {
         int seat, head, body;
         float[] skin, hair, lips, iris, cloth;
         float tall, look, nod, want;
+        /** How far the eyes are shut; how glad; where they look, from where the face does, aside and up. */
+        float shut, glad, eyeX, eyeY;
         final float[] put = new float[16], top = new float[16];
     }
 
@@ -105,22 +107,46 @@ final class Audience {
 
     private static float[] tone(float[] c, float k) { return new float[]{c[0] * k, c[1] * k, c[2] * k}; }
 
-    /** One of the heads, where its neck's joint is the origin. */
+    /** One of the heads, where its neck's joint is the origin; near by it can shut its eyes and smile. */
     static Mesh head(Head.Face1 f, int style, int round, float cell, boolean close, float lx, float ly, float lz) {
+        boolean finest = round > 120;
         Head h = new Head(f);
         Head.Hair q = h.new Hair(style, close);
         h.hair = q;
         h.near = close ? 1f : 0.4f;
         Mesh m = new Mesh();
+        face(h, m, round, close);
+        int live = m.verts;
+        if (round > 15) h.ears(m, Math.max(0.0018f, cell * 0.42f));
+        if (style != Head.BARE) q.lay(m, cell);
+        if (close && style != Head.BARE) {
+            h.strands(m, q, finest ? 4200 : 520, finest ? 7 : 4, finest ? 0.00046f : 0.0010f);
+            h.loose(m, q, finest ? 700 : 60);
+        }
+        m.trim();
+        Clay.shade(m, null, round > 30 ? 24 : 12, lx, ly, lz);
+        if (round > 30) {
+            m.alive = new byte[m.verts * 8];
+            for (int k = 0; k < 2; k++) {
+                Head g = new Head(k == 0 ? f.as(1f, 0f) : f.as(0f, 1f));
+                Mesh o = new Mesh();
+                face(g, o, round, close);
+                // laid in the same order, corner for corner
+                if (o.verts != live) continue;
+                for (int i = 0; i < live; i++) for (int c = 0; c < 3; c++) {
+                    float d = (o.v.getFloat(i * Mesh.BYTES + c * 4) - m.v.getFloat(i * Mesh.BYTES + c * 4)) / Mesh.REACH;
+                    m.alive[i * 8 + k * 4 + c] = (byte) Math.round(127f * Math.max(-1f, Math.min(1f, d)));
+                }
+            }
+        }
+        return m;
+    }
+
+    /** What of a head moves in itself: the skin, the eyes, the lashes and the brows. */
+    private static void face(Head h, Mesh m, int round, boolean close) {
         h.skin(m, round);
         if (round > 15) h.eyes(m, close ? 9 : round > 30 ? 5 : 3);
         if (round > 30) h.lashes(m, round > 120);
-        if (round > 15) h.ears(m, Math.max(0.0018f, cell * 0.42f));
-        if (style != Head.BARE) q.lay(m, cell);
-        if (close) h.loose(m, q, round > 120 ? 900 : 90);
-        m.trim();
-        Clay.shade(m, null, round > 30 ? 24 : 12, lx, ly, lz);
-        return m;
     }
 
     private int next;
@@ -185,7 +211,7 @@ final class Audience {
     }
 
     /** Where they sit now and whither they look; he who walks there is at x, z, if he is there. */
-    void live(float dt, float time, boolean there, float x, float z) {
+    void live(float dt, float time, boolean there, float x, float z, float glad) {
         Lot a = Odeon.lot;
         for (int i = 0; i < some; i++) {
             One o = all[i];
@@ -207,10 +233,26 @@ final class Audience {
             }
             o.look += (o.want - o.look) * Math.min(1f, dt * (2.0f + 2f * r));
             o.nod += (nod - o.nod) * Math.min(1f, dt * 2f);
+            // the eyes are there before the head is; they never rest quite still
+            float beat2 = time * (0.9f + 0.5f * r) + 11f * r2, dart = Noise.hash((int) beat2, o.seat, 21) - 0.5f, dart2 = Noise.hash((int) beat2, o.seat, 22) - 0.5f;
+            float ex = Math.max(-0.42f, Math.min(0.42f, (o.want - o.look) * 1.1f + 0.16f * dart)), ey = 0.10f * dart2 - 0.4f * (nod - o.nod);
+            o.eyeX += (ex - o.eyeX) * Math.min(1f, dt * 22f);
+            o.eyeY += (ey - o.eyeY) * Math.min(1f, dt * 22f);
+            o.shut = blink(time, r, r2);
+            float joy = glad * (0.5f + 0.5f * r2) + (Math.abs(o.want - toStage) > 0.4f ? 0.35f * r : 0f);
+            o.glad += (joy - o.glad) * Math.min(1f, dt * 1.6f);
             float[] n = neck[o.body];
             if (n != null) turned(o.top, o.put, 0f, n[0], n[1], o.look, o.nod, 0.05f * (r2 - 0.5f));
         }
     }
+
+    /** How far eyes are shut: every few seconds, all but at once, each in its own time; now and then twice. */
+    static float blink(float time, float r, float r2) {
+        float every = 2.8f + 2.6f * r, t = time + 17f * r2, k = t % every, more = Noise.hash((int) (t / every), (int) (r * 999f), 5) < 0.18f ? 0.30f : 9f;
+        return Math.max(wink(k), wink(k - more));
+    }
+
+    private static float wink(float t) { return t < 0f || t > 0.20f ? 0f : t < 0.06f ? t / 0.06f : t < 0.09f ? 1f : (0.20f - t) / 0.11f; }
 
     private static final float[] own = new float[16];
 

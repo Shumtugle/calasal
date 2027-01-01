@@ -7,7 +7,7 @@ package com.shumtugle.calasal;
  */
 final class Soloist {
     private static final int HIPS = 0, CHEST = 1, UP_L = 2, FORE_L = 3, UP_R = 4, FORE_R = 5;
-    static final float[] SKIN = {0.58f, 0.355f, 0.245f}, HAIR = {0.060f, 0.026f, 0.013f}, LIPS = {0.34f, 0.035f, 0.040f}, IRIS = {0.10f, 0.13f, 0.075f}, GOWN = {0.78f, 0.42f, 0.045f};
+    static final float[] SKIN = {0.58f, 0.355f, 0.245f}, HAIR = {0.052f, 0.025f, 0.013f}, LIPS = {0.34f, 0.035f, 0.040f}, IRIS = {0.10f, 0.13f, 0.075f}, GOWN = {0.78f, 0.42f, 0.045f};
     /** The light over the stage, as it comes to her. */
     private static final float LX = 0.57f, LY = 0.82f, LZ = -0.04f;
 
