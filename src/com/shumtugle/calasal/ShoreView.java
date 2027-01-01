@@ -107,6 +107,11 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
         try { return new String(all(home.getAssets(), "lang/" + l + ".txt"), "UTF-8"); } catch (IOException e) { return null; }
     }
 
+    /** After how long one is told again what there was and what is next. */
+    private static final long AWAY = 30 * 60000L;
+    private String spot;
+    private long spotAt;
+
     private boolean settled;
     private boolean keptHome, keptRode, keptSlept, keptIce, keptInvited, keptPlayed, keptHunted, keptFolded, keptFound, keptGlass;
     private String tongue;
@@ -229,7 +234,7 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
                 if (world.house.slept && world.tale.step == Prologue.OVER) world.house.put(true);
                 if (world.glass.done && world.cars != null) { world.cars.truck.cabin = kept.getBoolean("cabin", true); world.cars.truck.garage(); }
                 world.tale.dark = 0f;
-                if (told) world.tale.resume();
+                if (told) world.tale.resume(kept.getString("spot", null), System.currentTimeMillis() - kept.getLong("left", 0) > AWAY);
                 world.tale.titled();
                 render.dawn = 1f;
             }
@@ -272,6 +277,17 @@ final class ShoreView extends GLSurfaceView implements GLSurfaceView.Renderer {
             dt = Math.min(dt, 0.05f);
             world.update(dt);
             render.frame(dt);
+            if (now - spotAt > 2000000000L) {
+                // where one goes about, every other second; the time with it
+                spotAt = now;
+                String s = world.stay.take();
+                if (s != null) { spot = s; kept.edit().putString("spot", s).putLong("left", System.currentTimeMillis()).apply(); }
+            }
+            if (told && world.tale.step != Prologue.OVER && !world.tale.home) {
+                // all of it again: and that, too, begins at its beginning if it is left halfway
+                told = false;
+                kept.edit().putBoolean("told", false).remove("spot").apply();
+            }
             if (!told && (world.tale.step == Prologue.OVER || world.tale.home)) {
                 told = true;
                 kept.edit().putBoolean("told", true).apply();

@@ -83,7 +83,7 @@ public final class Stand {
                 world.folder.done = d[6];
                 world.glass.done = d[7];
                 if (d[3]) world.house.put(true);
-                world.tale.resume();
+                world.tale.resume(null, true);
                 world.update(1f / 60f);
             } else if (c[0].equals("bell")) {
                 world.bell.take();

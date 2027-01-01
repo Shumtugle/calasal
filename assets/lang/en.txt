@@ -146,3 +146,5 @@ back.3.head=Next: glass
 back.3=The storm has broken the lamps along the boulevard.||Whenever you like: the bell on the left.
 back.free.head=The town is yours
 back.free=Everything is done.||Any of it can be done again: a thing from each day lies on the shelf by the hearth.
+back.home.head=The puppy is safe
+back.home=Your new home is waiting, the top floor of it: the sign with the house leads there.||The town is waiting, too: the bell on the left.

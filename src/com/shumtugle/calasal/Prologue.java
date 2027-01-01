@@ -54,12 +54,12 @@ final class Prologue {
     // on coming back to it: which card tells where one is
     private String back;
 
-    /** Come back to after a while: there, where the next thing to do is, and a word on what that is. */
-    void resume() {
+    /** Come back to: where one was last, or else where the next thing to do is; and, after a good while, a word on what that is. */
+    void resume(String where, boolean told) {
         if (step != OVER) return;
         w.bell.flows = false;
-        boolean house = home && rode && Loft.lot != null;
-        if (!w.house.slept && house) {
+        boolean house = home && rode && Loft.lot != null, there = w.stay.back(where);
+        if (there) { /* so it is */ } else if (!w.house.slept && house) {
             // on the pavement before one's own door
             Lot a = Loft.base;
             float u = a.hall.cx + 1.2f, v = -4.6f;
@@ -70,10 +70,11 @@ final class Prologue {
         }
         w.eye.cut();
         int n = w.bell.next();
-        back = "back." + (!home ? "vets" : !rode ? "pickup" : !w.house.slept && !w.hunt.done ? "there" : n < 0 ? "free" : String.valueOf(n));
-        reading = true;
+        back = "back." + (!home ? "vets" : !rode ? "pickup" : !w.house.slept && !w.hunt.done ? there ? "home" : "there" : n < 0 ? "free" : String.valueOf(n));
+        w.log.say("come back: " + back + (there ? ", where it was" : ""));
+        reading = told;
         written = 1f;
-        w.log.say("come back: " + back);
+        if (!told) back = null;
     }
 
     void begin() {
