@@ -212,6 +212,8 @@ final class Operator {
             wantFar = small ? 3.9f : 5.2f;
             wantRise = small ? 0.16f : 0.13f;
             wantLook = 1.7f;
+            // over the shoulder: who sits behind the counter is not to be hidden by who stands before it
+            if (small && Math.cos(w.yaw - Council.lot.yaw + 1.5708f) > 0.5f) { wantRound = 0.40f; wantFar = 2.9f; wantRise = 0.20f; }
         }
         boolean still = w.tale.step == Prologue.OVER && !w.down && f.state == Foot.GROUND && w.speed < 0.2f;
         idle = still ? idle + dt : 0f;

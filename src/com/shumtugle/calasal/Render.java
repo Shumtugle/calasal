@@ -36,7 +36,7 @@ final class Render {
     private boolean dirty, moody;
     private int mood = -1;
     // programs
-    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart, pBeacon, pDream;
+    private Program pPaint, pRelief, pSky, pSolid, pPlant, pBuoy, pLand, pBack, pWater, pFall, pSpray, pDepth, pDepths, pRipple, pTrail, pGlow, pRays, pFinal, pHud, pText, pRain, pHeart, pBeacon, pDream, pSaid;
     // what stands: arrays and counts
     private int vFall, vBody, vBar, vBuoy, vWater, vSpray, vNone;
     private Part town, townNear, townFar, rocks, rocksFar, land, stream;
@@ -138,7 +138,7 @@ final class Render {
     private volatile int madeAside;
     private volatile boolean doneAside, wrongAside, stopAside;
     private boolean started;
-    private static final int PROGRAMS = 29;
+    private static final int PROGRAMS = 30;
 
     /** All programs but the lighthouse's, and the stuffs they paint: what holds a thread up longest. */
     private final Runnable making = new Runnable() {
@@ -248,6 +248,7 @@ final class Render {
             case 24: pBuoy.cut = new Program(files, "buoy", "solid.vert", "solid.frag", "", S + " digits", "#define INSTANCED\n#define BUOY\n#define CUT"); return true;
             case 25: pLand.cut = new Program(files, "land", "land.vert", "land.frag", "", S, "#define CUT"); return true;
             case 28: pDream = new Program(files, "dream", "dream.vert", "dream.frag", "", "", ""); return true;
+            case 29: pSaid = new Program(files, "said", "said.vert", "said.frag", "", "", ""); return true;
             case 27: pText = new Program(files, "text", "hud.vert", "text.frag", "", "", ""); return true;
             case 26: pFall.cut = new Program(files, "fall", "fall.vert", "fall.frag", "", S, "#define CUT"); return true;
             default: return false;
@@ -3118,7 +3119,8 @@ final class Render {
         set(p, y - p[2] * 0.5f, 99f, 0.96f, 0.94f, 0.90f, hinted);
     }
 
-    /** What somebody says, over whose head it is said: a balloon of paper, its tail down to the mouth. */
+    /** What somebody says, over whose head it is said: no paper of a comic, for
+     * this is no page: the air there, a little thicker, in the colours of what is behind it. */
     private void aloud(float u) {
         float[] m = w.tale.mouth;
         float dx = m[0] - w.eyeX, dy = m[1] - w.eyeY, dz = m[2] - w.eyeZ;
@@ -3126,13 +3128,18 @@ final class Render {
         if (ahead < 0.3f || m[3] <= 0f) return;
         float px = (a / ahead / (tanY * aspect) * 0.5f + 0.5f) * sw, py = (0.5f - b / ahead / tanY * 0.5f) * sh;
         int[] p = page(w.tale.said, u * 0.92f, Math.round(Math.min(sw * 0.74f, u * 12f)), Letters.PRINT, true);
-        float half = letters(w.tale.said, p) * 0.5f + u * 0.8f, high = p[2] * 0.5f + u * 0.5f, tail = u * 1.5f;
+        float half = letters(w.tale.said, p) * 0.5f + u * 1.15f, high = p[2] * 0.5f + u * 0.72f, tail = u * 1.5f;
         // to the side where there is room, and wholly in the picture
         float x = Math.max(half + u * 0.4f, Math.min(sw - half - u * 0.4f, px + (px < sw * 0.5f ? 1f : -1f) * half * 0.35f)), y = Math.max(u * 3.4f + high, py - tail - high);
         float wide = half + u * 0.3f + Math.max(0f, Math.abs(px - x) - half), deep = Math.max(high, py - y) + u * 0.3f;
-        pText.set("uInkCol", 0.99f, 0.98f, 0.94f, m[3]).set("uRound", Math.min(high, u * 0.85f)).set("uWritten", Math.max(2f, u * 0.075f)).set("uBox", half, high).set("uTail", px - x, y - py);
-        lay(11, x, y, wide * 2f, deep * 2f);
-        ink(p, x, y, 1f, 99f, 0.07f, 0.06f, 0.06f, m[3]);
+        bind(0, GL_TEXTURE_2D, tScene);
+        float[] mm = MOODS[mood];
+        pSaid.use().set("uScene", 0).set("uExpose", mm[9]).set("uWarm", mm[16], mm[17], mm[18]).set("uTime", w.time % 600f).set("uMuch", m[3]);
+        pSaid.set("uRound", Math.min(high, u * 1.3f)).set("uSoft", u * 0.26f).set("uBox", half, high).set("uTail", px - x, y - py).set("uHalf", wide, deep);
+        pSaid.set("uRect", x / sw * 2f - 1f, 1f - y / sh * 2f, wide * 2f / sw, deep * 2f / sh);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        pText.use();
+        ink(p, x, y, 1f, 99f, 0.97f, 0.95f, 0.90f, m[3]);
     }
 
     // ---- a page of a comic ----
